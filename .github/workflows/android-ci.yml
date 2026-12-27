@@ -47,6 +47,10 @@ jobs:
   instrumented:
     needs: verify
     runs-on: ubuntu-latest
+    env:
+      # GitHub-hosted Linux runners do not expose KVM to the Android emulator.
+      # Explicitly allow the emulator's TCG software CPU backend.
+      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - name: Checkout
         uses: actions/checkout@v5
