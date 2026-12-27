@@ -1,6 +1,7 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,13 +27,13 @@ class MainNavigationTest {
 
     @Test
     fun switchingPrimaryTabsShowsTheExpectedScreen() {
-        composeRule.onAllNodesWithText("选股").onFirst().performClick()
+        composeRule.onAllNodesWithText("选股").filter(hasClickAction()).onFirst().performClick()
         composeRule.onNodeWithText("把筛选条件变成可解释的研究结果").assertIsDisplayed()
 
-        composeRule.onAllNodesWithText("策略").onFirst().performClick()
+        composeRule.onAllNodesWithText("策略").filter(hasClickAction()).onFirst().performClick()
         composeRule.onNodeWithText("研究、验证，而不是自动交易").assertIsDisplayed()
 
-        composeRule.onAllNodesWithText("行情").onFirst().performClick()
+        composeRule.onAllNodesWithText("行情").filter(hasClickAction()).onFirst().performClick()
         composeRule.onNodeWithText("市场概览").assertIsDisplayed()
     }
 }
