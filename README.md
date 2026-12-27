@@ -31,7 +31,7 @@
 - compileSdk 36 / targetSdk 36 / minSdk 26
 - Compose BOM 2025.12.00（Compose 1.10 / Material 3 1.4）
 - Activity Compose 1.12.2、AndroidX Core 1.17.0、Lifecycle 2.10.0
-- Navigation Compose 2.10.2、kotlinx.serialization 1.13.0
+- Navigation Compose 2.9.8（兼容 compileSdk 36）、kotlinx.serialization 1.13.0
 
 依赖升级必须核对实际发布状态、compileSdk 要求和许可证，并由 CI 验证。
 
