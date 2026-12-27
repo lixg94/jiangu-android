@@ -25,8 +25,8 @@ android {
 }
 
 dependencies {
-    // Compose 1.11 is the newest stable line before the API 37 requirement in 1.12.
-    val composeBom = platform("androidx.compose:compose-bom:2026.07.00")
+    // Stable December 2025 BOM: Compose 1.10 / Material 3 1.4.
+    val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
