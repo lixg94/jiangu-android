@@ -19,21 +19,21 @@
 - 删除功能/数据及重大不可逆事项须用户拍板。
 - 签名文件、密钥和凭据不得入库。
 
-## 技术基线（候选，CI 验证中）
+## 技术基线（CI 验证中）
 
 - JDK 17
 - Android Gradle Plugin 9.4.1
 - Gradle 9.6.0
 - Kotlin Compose compiler plugin 2.4.10（AGP built-in Kotlin）
 - compileSdk 36 / targetSdk 36 / minSdk 26
-- Compose BOM 2026.07.00（Compose 1.11 稳定线）
+- Compose BOM 2025.12.00（Compose 1.10 / Material 3 1.4 稳定版）
 - Activity Compose 1.12.2、AndroidX Core 1.17.0、Lifecycle 2.10.0
 
-Compose 1.12（BOM 2026.08.00）起要求 compileSdk 37；由于 CI 的 API 37 SDK 平台当前不可用，本工程暂时固定在 Compose 1.11 稳定线和 API 36。后续升级必须在 SDK 可用且 CI 验证通过后进行。
+采用已正式发布的 Compose 2025.12.00 BOM；后续依赖升级必须核对 Maven Central / Google Maven 实际发布状态、compileSdk 要求，并由 CI 验证，不以未发布版本号作为基线。
 
 ## 构建状态
 
-Gradle Wrapper 配置文件已提交；wrapper 脚本与 JAR 尚未正式入库。CI 当前临时生成 Wrapper 后执行测试、Lint 和 Debug 构建。当前没有任何成功构建证据，不得将本工程描述为构建通过。
+Gradle Wrapper 配置文件已提交；wrapper 脚本与 JAR 尚未正式入库。CI 当前临时生成 Wrapper 后执行测试、Lint 和 Debug 构建。当前尚无成功构建证据，不得将本工程描述为构建通过。
 
 ## 架构约束
 
