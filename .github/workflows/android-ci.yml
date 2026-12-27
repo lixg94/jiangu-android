@@ -74,13 +74,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           disk-size: 2048M
-          pre-emulator-launch-script: |
-            set -eu
-            config="$HOME/.android/avd/test.avd/config.ini"
-            sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=2048M/' "$config"
-            echo "Effective AVD data partition configuration:"
-            grep '^disk.dataPartition.size=' "$config"
-            test "$(grep -c '^disk.dataPartition.size=2048M$' "$config")" -ge 1
+          pre-emulator-launch-script: config="$HOME/.android/avd/test.avd/config.ini"; sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=2048M/' "$config"; echo "Effective AVD data partition configuration:"; grep '^disk.dataPartition.size=' "$config"; test "$(grep -c '^disk.dataPartition.size=2048M$' "$config")" -ge 1
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
             adb shell am force-stop cn.jiangu.app
