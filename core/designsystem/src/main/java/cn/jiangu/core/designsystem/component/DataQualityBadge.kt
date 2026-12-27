@@ -31,7 +31,7 @@ fun DataQualityBadge(
         DataQualityState.MISSING, DataQualityState.INVALID -> Negative700
     }
     val background = when (state) {
-        DataQualityState.VERIFIED -> Color(0xFFE3F3EA)
+        DataQualityState.REALTIME -> Color(0xFFE3F3EA)
         DataQualityState.DELAYED, DataQualityState.STALE -> Color(0xFFFFF1D6)
         DataQualityState.MISSING, DataQualityState.INVALID -> Color(0xFFFCE8E6)
     }
