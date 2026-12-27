@@ -25,10 +25,11 @@
 - Android Gradle Plugin 9.4.1
 - Gradle 9.6.0
 - Kotlin Compose compiler plugin 2.4.10（AGP built-in Kotlin）
-- compileSdk 37 / targetSdk 36 / minSdk 26
-- Compose BOM 2026.12.00
+- compileSdk 36 / targetSdk 36 / minSdk 26
+- Compose BOM 2026.07.00（Compose 1.11 稳定线）
+- Activity Compose 1.12.2、AndroidX Core 1.17.0、Lifecycle 2.10.0
 
-Compose BOM 2026.12.00 解析出的 AndroidX / Compose 依赖要求 compileSdk 37 或更高，因此工程 compileSdk 与 CI SDK 安装均统一到 API 37。只有完整 CI 成功后才锁定该组合。
+Compose 1.12（BOM 2026.08.00）起要求 compileSdk 37；由于 CI 的 API 37 SDK 平台当前不可用，本工程暂时固定在 Compose 1.11 稳定线和 API 36。后续升级必须在 SDK 可用且 CI 验证通过后进行。
 
 ## 构建状态
 
