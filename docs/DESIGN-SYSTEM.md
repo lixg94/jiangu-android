@@ -18,7 +18,7 @@ Reusable Compose tokens and components live in `:core:designsystem`. Feature scr
 ## Shared components
 - `JianguTheme`: global Material 3 color and shape scheme.
 - `JianguSpacing`: named spacing tokens.
-- `DataQualityBadge`: explicit verified / delayed / stale / missing / invalid state.
+- `DataQualityBadge`: explicit realtime / delayed / stale / missing / invalid state.
 - `MarketValueText`: signed market value presentation with explicit direction.
 - `SectionHeader`: consistent section title and supporting text.
 - `EmptyState`: consistent no-content explanation.
