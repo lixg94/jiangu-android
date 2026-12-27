@@ -2,19 +2,21 @@
 
 ## P0 — reproducible build baseline
 - [x] Commit Gradle wrapper scripts, JAR and properties.
-- [x] Run unit tests, Android lint and Debug build on CI.
+- [x] Pin Gradle distribution checksum and validate wrapper in CI.
+- [x] Run unit tests, Android lint and Debug build on CI for the starter baseline.
+- [ ] Confirm latest modular build and tests are green.
 - [ ] Add dependency locking and dependency verification.
 - [ ] Add release build and emulator/instrumentation smoke test.
-- [ ] Add Kotlin static analysis as a blocking CI check.
 
-## P1 — domain and design system boundaries
-- [ ] Extract :core:domain as a pure Kotlin module.
-- [ ] Extract :core:designsystem for tokens and reusable Compose components.
+## P1 — shared foundations
+- [x] Extract :core:domain as a pure Kotlin module.
+- [x] Extract :core:designsystem with theme, tokens and shared components.
+- [ ] Add Compose screenshot/previews and accessibility tests.
 - [ ] Introduce typed navigation routes and saved-state restoration.
 - [ ] Add architecture tests preventing UI-to-data-source coupling.
 
 ## P2 — data foundation
-- [x] Define initial quote integrity contract and deterministic structural checks.
+- [x] Define quote integrity contract and deterministic structural checks.
 - [ ] Security master schema and import/update pipeline.
 - [ ] Quote source interface, adapters and deterministic quality scoring.
 - [ ] Room database only after schema/version/backup/integrity design is approved.
