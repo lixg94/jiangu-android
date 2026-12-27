@@ -19,7 +19,7 @@
 - 删除功能/数据及重大不可逆事项须用户拍板。
 - 签名文件、密钥和凭据不得入库。
 
-## 技术基线（暂定，必须经 CI 验证）
+## 技术基线（候选，CI 验证中）
 
 - JDK 17
 - Android Gradle Plugin 9.4.1
@@ -28,11 +28,11 @@
 - compileSdk 37 / targetSdk 36 / minSdk 26
 - Compose BOM 2026.12.00
 
-这些版本目前仅为候选组合，必须通过干净环境的 Gradle 构建和 CI 验证后才能锁定。
+Compose BOM 2026.12.00 解析出的 AndroidX / Compose 依赖要求 compileSdk 37 或更高，因此工程 compileSdk 与 CI SDK 安装均统一到 API 37。只有完整 CI 成功后才锁定该组合。
 
 ## 构建状态
 
-当前交付包含 Gradle Wrapper 配置文件，但尚未包含 wrapper 脚本和 wrapper JAR；当前执行环境没有可用的 Gradle 命令。因此尚未完成真实 Gradle Build、Lint、Unit Test、模拟器或真机验证。不得将本工程描述为构建通过。
+Gradle Wrapper 配置文件已提交；wrapper 脚本与 JAR 尚未正式入库。CI 当前临时生成 Wrapper 后执行测试、Lint 和 Debug 构建。当前没有任何成功构建证据，不得将本工程描述为构建通过。
 
 ## 架构约束
 
