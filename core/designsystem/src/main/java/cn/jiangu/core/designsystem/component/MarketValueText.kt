@@ -25,8 +25,7 @@ fun MarketValueText(
         text = value,
         modifier = modifier,
         color = color,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
-        fontFeatureSettings = "tnum"
+        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.SemiBold
     )
 }
