@@ -6,8 +6,8 @@
 
 - Kotlin + Jetpack Compose 应用壳
 - 五个一级入口：行情 / 选股 / 策略 / 自选 / 我的
-- 证券与行情的初始领域契约
-- 金额使用整数分（fen），行情带来源、时间戳和质量状态
+- 证券与行情的初始领域契约及确定性行情完整性校验
+- 金额使用整数分（fen），行情携带来源、时间戳和质量状态
 - 尚未接入网络行情，不生成或伪造真实行情
 - 持久化、备份与恢复在设计完成前不启用
 
@@ -23,17 +23,23 @@
 
 - JDK 17
 - Android Gradle Plugin 9.4.1
-- Gradle 9.6.0
+- Gradle 9.6.0（Gradle Wrapper 已入库）
 - Kotlin Compose compiler plugin 2.4.10（AGP built-in Kotlin）
 - compileSdk 36 / targetSdk 36 / minSdk 26
-- Compose BOM 2025.12.00（Compose 1.10 / Material 3 1.4 稳定版）
+- Compose BOM 2025.12.00（Compose 1.10 / Material 3 1.4）
 - Activity Compose 1.12.2、AndroidX Core 1.17.0、Lifecycle 2.10.0
 
-采用已正式发布的 Compose 2025.12.00 BOM；后续依赖升级必须核对 Maven Central / Google Maven 实际发布状态、compileSdk 要求，并由 CI 验证，不以未发布版本号作为基线。
+采用已正式发布的 Compose 2025.12.00 BOM；后续依赖升级必须核对实际发布状态、compileSdk 要求，并由 CI 验证。
 
-## 构建状态
+## 构建与验证
 
-Gradle Wrapper 配置文件已提交；wrapper 脚本与 JAR 尚未正式入库。CI 当前临时生成 Wrapper 后执行测试、Lint 和 Debug 构建。当前尚无成功构建证据，不得将本工程描述为构建通过。
+仓库已包含标准 Gradle Wrapper 脚本、JAR 和配置。克隆仓库后可直接运行：
+
+```bash
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
+
+CI Run #14 已对基础工程完成单元测试、Android Lint 和 Debug 构建并通过。行情完整性校验新增测试正在后续 CI 中验证；不能将尚未完成的最新运行视为通过。
 
 ## 架构约束
 
