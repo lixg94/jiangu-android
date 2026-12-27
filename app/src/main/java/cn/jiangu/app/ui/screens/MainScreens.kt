@@ -9,10 +9,11 @@ import cn.jiangu.core.designsystem.component.DataQualityBadge
 import cn.jiangu.core.designsystem.component.DataQualityState
 import cn.jiangu.core.designsystem.component.EmptyState
 import cn.jiangu.core.designsystem.component.SectionHeader
+import cn.jiangu.core.designsystem.theme.JianguSpacing
 
 @Composable
 private fun PageFrame(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
-    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = JianguSpacing.lg, vertical = JianguSpacing.md)) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(6.dp))
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
