@@ -39,7 +39,7 @@ fun DataQualityBadge(
         modifier = modifier
             .background(background, RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 5.dp)
-            .semantics { contentDescription = listOf("数据状态：$label") }
+            .semantics { contentDescription = "数据状态：$label" }
     ) {
         Text(
             text = label,
