@@ -4,9 +4,18 @@ JIANGU is a modular monolith with strict dependency direction.
 
 ## Current modules
 
-- `:app`: Android application, navigation, feature screens and composition root.
+- `:app`: Android application, typed navigation graph, feature screens and composition root.
 - `:core:domain`: pure Kotlin/JVM security and quote models, repository contracts, quote integrity rules and unit tests.
 - `:core:designsystem`: reusable Compose theme, design tokens and presentation components. It depends on Android/Compose UI APIs but never on domain or data implementations.
+
+## Navigation contract
+
+- Use Navigation Compose with serializable typed route objects/data classes; avoid stringly-typed route construction.
+- The five primary destinations are Market, Screening, Strategy, Watchlist and Settings.
+- Switching primary tabs uses single-top navigation and saves/restores each tab's back stack.
+- Security detail is a typed cross-feature destination carrying a stable security identifier; it is not a sixth primary tab.
+- Navigation state is owned by the app navigation host, not by individual screen composables.
+- Feature screens receive callbacks or typed route events; they do not construct arbitrary route strings.
 
 ## Dependency direction
 
