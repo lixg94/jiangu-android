@@ -2,7 +2,8 @@ package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -21,19 +22,19 @@ class MainNavigationTest {
     fun startsOnMarketAndShowsFivePrimaryTabs() {
         composeRule.onNodeWithText("市场概览").assertIsDisplayed()
         listOf("行情", "选股", "策略", "自选", "我的").forEach { label ->
-            composeRule.onAllNodesWithText(label).onFirst().assertIsDisplayed()
+            composeRule.onNodeWithText(label).assertIsDisplayed()
         }
     }
 
     @Test
     fun switchingPrimaryTabsShowsTheExpectedScreen() {
-        composeRule.onAllNodesWithText("选股").filter(hasClickAction()).onFirst().performClick()
+        composeRule.onNode(hasText("选股") and hasClickAction()).performClick()
         composeRule.onNodeWithText("把筛选条件变成可解释的研究结果").assertIsDisplayed()
 
-        composeRule.onAllNodesWithText("策略").filter(hasClickAction()).onFirst().performClick()
+        composeRule.onNode(hasText("策略") and hasClickAction()).performClick()
         composeRule.onNodeWithText("研究、验证，而不是自动交易").assertIsDisplayed()
 
-        composeRule.onAllNodesWithText("行情").filter(hasClickAction()).onFirst().performClick()
+        composeRule.onNode(hasText("行情") and hasClickAction()).performClick()
         composeRule.onNodeWithText("市场概览").assertIsDisplayed()
     }
 }
