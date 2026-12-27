@@ -39,5 +39,16 @@ jobs:
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 9.6.0 --distribution-type bin
 
+      - name: Preserve generated Gradle wrapper
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-wrapper-generated
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/gradle-wrapper.jar
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Run unit tests, lint and debug build
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
