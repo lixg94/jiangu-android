@@ -25,6 +25,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:domain"))
+
     // Stable December 2025 BOM: Compose 1.10 / Material 3 1.4.
     val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
     implementation(composeBom)
