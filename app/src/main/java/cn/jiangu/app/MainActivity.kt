@@ -9,7 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cn.jiangu.app.ui.JianguApp
-import cn.jiangu.app.ui.theme.JianguTheme
+import cn.jiangu.core.designsystem.theme.JianguTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
