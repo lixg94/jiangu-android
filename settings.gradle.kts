@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "Jiangu"
-include(":app")
+include(":app", ":core:domain")
