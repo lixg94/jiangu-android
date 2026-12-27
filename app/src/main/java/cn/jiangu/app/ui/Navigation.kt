@@ -1,20 +1,51 @@
 package cn.jiangu.app.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navOptions
+import androidx.navigation.toRoute
 import cn.jiangu.app.ui.screens.*
+import kotlinx.serialization.Serializable
 
-private enum class MainDestination(val label: String, val icon: ImageVector) {
+@Serializable
+data object MarketRoute
+
+@Serializable
+data object ScreeningRoute
+
+@Serializable
+data object StrategyRoute
+
+@Serializable
+data object WatchlistRoute
+
+@Serializable
+data object SettingsRoute
+
+@Serializable
+data class SecurityDetailRoute(val securityId: String)
+
+private enum class MainTab(val label: String, val icon: ImageVector) {
     Market("行情", Icons.Outlined.ShowChart),
     Screening("选股", Icons.Outlined.FilterAlt),
     Strategy("策略", Icons.Outlined.Tune),
@@ -24,27 +55,63 @@ private enum class MainDestination(val label: String, val icon: ImageVector) {
 
 @Composable
 fun JianguApp() {
-    var selected by rememberSaveable { mutableStateOf(MainDestination.Market) }
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+
     Scaffold(
         bottomBar = {
             NavigationBar {
-                MainDestination.entries.forEach { destination ->
+                MainTab.entries.forEach { tab ->
+                    val selected = when (tab) {
+                        MainTab.Market -> currentDestination?.hasRoute<MarketRoute>() == true
+                        MainTab.Screening -> currentDestination?.hasRoute<ScreeningRoute>() == true
+                        MainTab.Strategy -> currentDestination?.hasRoute<StrategyRoute>() == true
+                        MainTab.Watchlist -> currentDestination?.hasRoute<WatchlistRoute>() == true
+                        MainTab.Settings -> currentDestination?.hasRoute<SettingsRoute>() == true
+                    }
                     NavigationBarItem(
-                        selected = selected == destination,
-                        onClick = { selected = destination },
-                        icon = { Icon(destination.icon, contentDescription = destination.label) },
-                        label = { Text(destination.label) }
+                        selected = selected,
+                        onClick = {
+                            val options = navOptions {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                            when (tab) {
+                                MainTab.Market -> navController.navigate(MarketRoute, options)
+                                MainTab.Screening -> navController.navigate(ScreeningRoute, options)
+                                MainTab.Strategy -> navController.navigate(StrategyRoute, options)
+                                MainTab.Watchlist -> navController.navigate(WatchlistRoute, options)
+                                MainTab.Settings -> navController.navigate(SettingsRoute, options)
+                            }
+                        },
+                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        label = { Text(tab.label) }
                     )
                 }
             }
         }
     ) { innerPadding ->
-        when (selected) {
-            MainDestination.Market -> MarketScreen(Modifier.padding(innerPadding))
-            MainDestination.Screening -> ScreeningScreen(Modifier.padding(innerPadding))
-            MainDestination.Strategy -> StrategyScreen(Modifier.padding(innerPadding))
-            MainDestination.Watchlist -> WatchlistScreen(Modifier.padding(innerPadding))
-            MainDestination.Settings -> SettingsScreen(Modifier.padding(innerPadding))
+        NavHost(
+            navController = navController,
+            startDestination = MarketRoute,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable<MarketRoute> { MarketScreen() }
+            composable<ScreeningRoute> { ScreeningScreen() }
+            composable<StrategyRoute> { StrategyScreen() }
+            composable<WatchlistRoute> { WatchlistScreen() }
+            composable<SettingsRoute> { SettingsScreen() }
+            composable<SecurityDetailRoute> { entry ->
+                val route = entry.toRoute<SecurityDetailRoute>()
+                SecurityDetailScreen(
+                    securityId = route.securityId,
+                    onBack = navController::navigateUp
+                )
+            }
         }
     }
 }
