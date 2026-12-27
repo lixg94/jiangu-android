@@ -17,7 +17,7 @@ import cn.jiangu.core.designsystem.theme.Negative700
 import cn.jiangu.core.designsystem.theme.Positive700
 import cn.jiangu.core.designsystem.theme.Warning700
 
-enum class DataQualityState { VERIFIED, DELAYED, STALE, MISSING, INVALID }
+enum class DataQualityState { REALTIME, DELAYED, STALE, MISSING, INVALID }
 
 @Composable
 fun DataQualityBadge(
@@ -26,7 +26,7 @@ fun DataQualityBadge(
     modifier: Modifier = Modifier
 ) {
     val foreground = when (state) {
-        DataQualityState.VERIFIED -> Positive700
+        DataQualityState.REALTIME -> Positive700
         DataQualityState.DELAYED, DataQualityState.STALE -> Warning700
         DataQualityState.MISSING, DataQualityState.INVALID -> Negative700
     }
