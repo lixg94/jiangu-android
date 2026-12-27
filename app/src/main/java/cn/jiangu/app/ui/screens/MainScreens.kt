@@ -1,6 +1,8 @@
 package cn.jiangu.app.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,7 +15,12 @@ import cn.jiangu.core.designsystem.theme.JianguSpacing
 
 @Composable
 private fun PageFrame(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
-    Column(modifier.fillMaxSize().padding(horizontal = JianguSpacing.lg, vertical = JianguSpacing.md)) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = JianguSpacing.lg, vertical = JianguSpacing.md)
+    ) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(6.dp))
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
