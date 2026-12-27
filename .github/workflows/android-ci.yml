@@ -65,6 +65,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Free unused runner disk space
+        run: |
+          echo "Disk space before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sudo rm -rf /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
+          echo "Disk space after cleanup:"
+          df -h /
+
       - name: Run Compose UI tests on Android 36 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
