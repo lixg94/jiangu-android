@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "cn.jiangu.app"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "cn.jiangu.app"
