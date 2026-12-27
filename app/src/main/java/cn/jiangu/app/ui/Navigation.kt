@@ -58,39 +58,42 @@ fun JianguApp() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val isSecurityDetail = currentDestination?.hasRoute<SecurityDetailRoute>() == true
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                MainTab.entries.forEach { tab ->
-                    val selected = when (tab) {
-                        MainTab.Market -> currentDestination?.hasRoute<MarketRoute>() == true
-                        MainTab.Screening -> currentDestination?.hasRoute<ScreeningRoute>() == true
-                        MainTab.Strategy -> currentDestination?.hasRoute<StrategyRoute>() == true
-                        MainTab.Watchlist -> currentDestination?.hasRoute<WatchlistRoute>() == true
-                        MainTab.Settings -> currentDestination?.hasRoute<SettingsRoute>() == true
-                    }
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            val options = navOptions {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (!isSecurityDetail) {
+                NavigationBar {
+                    MainTab.entries.forEach { tab ->
+                        val selected = when (tab) {
+                            MainTab.Market -> currentDestination?.hasRoute<MarketRoute>() == true
+                            MainTab.Screening -> currentDestination?.hasRoute<ScreeningRoute>() == true
+                            MainTab.Strategy -> currentDestination?.hasRoute<StrategyRoute>() == true
+                            MainTab.Watchlist -> currentDestination?.hasRoute<WatchlistRoute>() == true
+                            MainTab.Settings -> currentDestination?.hasRoute<SettingsRoute>() == true
+                        }
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                val options = navOptions {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                            when (tab) {
-                                MainTab.Market -> navController.navigate(MarketRoute, options)
-                                MainTab.Screening -> navController.navigate(ScreeningRoute, options)
-                                MainTab.Strategy -> navController.navigate(StrategyRoute, options)
-                                MainTab.Watchlist -> navController.navigate(WatchlistRoute, options)
-                                MainTab.Settings -> navController.navigate(SettingsRoute, options)
-                            }
-                        },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) }
-                    )
+                                when (tab) {
+                                    MainTab.Market -> navController.navigate(MarketRoute, options)
+                                    MainTab.Screening -> navController.navigate(ScreeningRoute, options)
+                                    MainTab.Strategy -> navController.navigate(StrategyRoute, options)
+                                    MainTab.Watchlist -> navController.navigate(WatchlistRoute, options)
+                                    MainTab.Settings -> navController.navigate(SettingsRoute, options)
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
+                    }
                 }
             }
         }
