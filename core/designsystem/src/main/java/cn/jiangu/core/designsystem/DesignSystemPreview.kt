@@ -29,7 +29,7 @@ private fun DesignSystemPreview() {
                 SectionHeader("市场概览", supportingText = "指数与市场宽度")
                 DataQualityBadge(DataQualityState.REALTIME, "实时数据")
                 DataQualityBadge(DataQualityState.MISSING, "数据未接入")
-                MarketValueText("示例数值不代表真实行情", PriceDirection.NEUTRAL)
+                MarketValueText("—", PriceDirection.NEUTRAL)
                 EmptyState("暂无数据", "接入并校验数据源后展示真实行情。")
             }
         }
