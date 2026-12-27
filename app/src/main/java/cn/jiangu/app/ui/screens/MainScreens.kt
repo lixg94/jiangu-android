@@ -95,3 +95,22 @@ fun SettingsScreen(modifier: Modifier = Modifier) = PageFrame("我的", "数据�
         ListItem(headlineContent = { Text(it) })
     }
 }
+
+@Composable
+fun SecurityDetailScreen(
+    securityId: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) = PageFrame("证券详情", "跨模块研究上下文", modifier) {
+    TextButton(onClick = onBack) { Text("返回") }
+    SectionHeader("证券标识")
+    Text(securityId, style = MaterialTheme.typography.titleLarge)
+    Spacer(Modifier.height(12.dp))
+    DataQualityBadge(DataQualityState.MISSING, "行情未接入")
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "证券详情页将汇总行情、基本资料、策略验证、自选状态与研究笔记。当前仅建立导航和页面边界。",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
