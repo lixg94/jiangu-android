@@ -34,7 +34,7 @@
 ## P2 — data foundation
 - [x] Define quote integrity contract and deterministic structural checks.
 - [x] Evaluate candidate market-data providers and document access/usage constraints in DATA-SOURCE-EVALUATION.md.
-- [ ] Confirm the user's authorized provider account, exact endpoint permissions, usage scope and current terms before selecting a production source.
+- [ ] Decide whether/when a personal market-data source is useful; no provider integration is required for the offline-first watchlist MVP.
 - [ ] Security master schema and import/update pipeline.
 - [ ] Define provider-neutral quote source contract only after the source rights and field semantics are verified.
 - [ ] Build provider adapter only after authorization, availability, data-contract, quality and security gates pass.
@@ -46,11 +46,11 @@
 - [ ] Screening rule builder with explanation.
 - [ ] Security overview and chart contracts.
 - [ ] Strategy DSL and deterministic backtest engine.
-- [ ] Watchlist groups, notes and research timeline.
+- [ ] Implement the local-first Watchlist MVP in [WATCHLIST-MVP.md](WATCHLIST-MVP.md): add/remove securities, notes, durable storage, export/import, and recovery.
 
 ## Current execution order
-1. Complete screenshot-based design-system visual QA and accessibility checks on a real device/emulator.
-2. Independently review dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
-3. Close provider authorization and account-permission questions; do not assume free real-time access.
-4. Add app-layer unit tests when testable non-UI app business logic is introduced; continue expanding domain contract tests as new rules are implemented.
-5. Begin the first market-data vertical only with a verified source and contract.
+1. Implement the local-first Watchlist MVP defined in WATCHLIST-MVP.md, including versioned storage and recovery tests.
+2. Capture screenshot-based visual QA for empty, populated, validation-error, and note-edit states; add accessibility semantics/tests.
+3. Add securities detail and research-note integration using the watchlist domain model.
+4. Independently review direct dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
+5. Consider personal market-data integration only after the offline research workflow is usable; do not block local watchlist development on a provider.
