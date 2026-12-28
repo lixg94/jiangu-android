@@ -2,12 +2,9 @@ package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasRole
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -40,9 +37,9 @@ class MainNavigationTest {
         )
 
         destinations.forEach { (tab, screenContent, selectedTab) ->
-            composeRule.onNode(hasText(tab) and hasRole(Role.Tab)).performClick()
+            composeRule.onNodeWithTag("nav_$tab").performClick()
             composeRule.onNodeWithText(screenContent).assertIsDisplayed()
-            composeRule.onNode(hasText(selectedTab) and hasRole(Role.Tab)).assertIsSelected()
+            composeRule.onNodeWithTag("nav_$selectedTab").assertIsSelected()
         }
     }
 }

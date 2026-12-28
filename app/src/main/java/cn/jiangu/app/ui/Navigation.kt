@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -73,6 +74,7 @@ fun JianguApp() {
                             MainTab.Settings -> currentDestination?.hasRoute<SettingsRoute>() == true
                         }
                         NavigationBarItem(
+                            modifier = Modifier.testTag("nav_${tab.label}"),
                             selected = selected,
                             onClick = {
                                 val options = navOptions {
