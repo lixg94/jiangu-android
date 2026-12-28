@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(22);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
