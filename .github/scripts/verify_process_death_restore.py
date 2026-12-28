@@ -78,8 +78,7 @@ def save_screenshot(name: str) -> None:
 
 def main() -> None:
     # Start the launcher activity and prove the initial screen is responsive.
-    adb("shell", "monkey", "-p", PACKAGE, "-c",
-        "android.intent.category.LAUNCHER", "1")
+    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     root = wait_for_ui(lambda tree: has_text(tree, "市场概览"), "Market screen")
     before_pid = pid()
     if before_pid is None:
@@ -129,10 +128,10 @@ def main() -> None:
             f"am kill did not terminate the background app process (pid={after_kill_pid})"
         )
 
-    # Launch through the launcher category to resume the existing task, not a
-    # force-stopped/cleared task. The new PID proves process replacement.
-    adb("shell", "monkey", "-p", PACKAGE, "-c",
-        "android.intent.category.LAUNCHER", "1")
+    # Start the explicit launcher Activity. Android resolves the existing task
+    # for this component; this avoids relying on Monkey's category discovery.
+    # The new PID proves process replacement.
+    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     root = wait_for_ui(
         lambda tree: has_text(tree, "还没有添加自选证券"),
         "Watchlist state restored after OS process death",
