@@ -67,8 +67,8 @@ select is(
 );
 
 select throws_ok(
-    $delete from public.watchlist_entries
-      where id = '10000000-0000-0000-0000-000000000001'$,
+    $$delete from public.watchlist_entries
+      where id = '10000000-0000-0000-0000-000000000001'$$,
     '42501',
     'permission denied for table watchlist_entries',
     'clients cannot physically delete rows and bypass tombstone synchronization'
@@ -201,7 +201,7 @@ select ok(
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
 
 select throws_ok(
-    $select * from public.watchlist_change_log$,
+    $$select * from public.watchlist_change_log$$,
     '42501',
     'permission denied for table watchlist_change_log',
     'authenticated clients cannot read the private change log directly'
