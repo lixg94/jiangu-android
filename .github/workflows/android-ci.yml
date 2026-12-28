@@ -44,6 +44,9 @@ jobs:
       - name: Resolve dependencies and generate lock/checksum metadata
         run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
+      - name: Validate generated dependency governance metadata
+        run: python3 .github/scripts/validate_dependency_metadata.py
+
       - name: Upload generated dependency governance files
         uses: actions/upload-artifact@v4
         with:
