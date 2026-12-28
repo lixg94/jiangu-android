@@ -1,7 +1,7 @@
-# Jiangu Product Baseline 0.1
+# Jiangu Product Baseline 0.2
 
 ## Product promise
-A local-first A-share research workbench for data-trustworthy screening, stock analysis, strategy validation, watchlist tracking and research notes. It is not an auto-trading app.
+A local-first, cloud-synchronized personal A-share research workbench for data-trustworthy screening, stock analysis, strategy validation, watchlist tracking and research notes. It is not an auto-trading app.
 
 ## Primary navigation
 1. 行情
@@ -15,6 +15,14 @@ Individual security analysis is a contextual second-level destination, not a six
 ## Research loop
 行情 → 选股 → 个股透视 → 策略验证 → 自选跟踪 → 研究记录
 
+## Local-first and cloud sync
+- The app remains fully usable offline and without signing in.
+- Supabase provides account sign-in and cloud storage for the user's own research data.
+- Authenticated devices synchronize watchlists, notes, strategy definitions and user preferences.
+- Local changes are durable immediately and synchronize asynchronously.
+- Sync must detect conflicts and must never silently discard user-authored content.
+- Private data is protected by database Row Level Security; privileged server credentials never ship in the app.
+
 ## Non-negotiable data principles
 - Every quote has source, as-of time and quality.
 - Units are explicit; monetary values use integer fen in domain contracts.
@@ -24,5 +32,5 @@ Individual security analysis is a contextual second-level destination, not a six
 
 ## Initial exclusions
 - No order placement or brokerage integration.
-- No auto-sync or cloud account requirement.
 - No fabricated market data.
+- No synchronization of third-party market quotes, provider credentials, or device-only diagnostics as personal records.
