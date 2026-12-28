@@ -17,6 +17,7 @@ from pathlib import Path
 ADB = os.environ.get("ADB", "adb")
 PACKAGE = "cn.jiangu.app"
 OUTPUT = Path("artifacts")
+APK = Path("app/build/outputs/apk/debug/app-debug.apk")
 TIMEOUT_SECONDS = 45
 
 
@@ -77,6 +78,18 @@ def save_screenshot(name: str) -> None:
 
 
 def main() -> None:
+    # connectedAndroidTest may leave the target APK absent on some runner
+    # configurations. Reinstall the already-built debug APK without clearing
+    # app data, then verify Android registered the expected package.
+    if not APK.is_file():
+        raise AssertionError(f"Expected debug APK does not exist: {APK}")
+    adb("install", "-r", str(APK), timeout=120)
+    installed = adb("shell", "pm", "path", PACKAGE, check=False)
+    if not installed.startswith("package:"):
+        raise AssertionError(
+            f"Debug APK installation did not register package {PACKAGE}: {installed}"
+        )
+
     # Start the launcher activity and prove the initial screen is responsive.
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     root = wait_for_ui(lambda tree: has_text(tree, "市场概览"), "Market screen")
