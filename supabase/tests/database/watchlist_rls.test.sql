@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(21);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -163,6 +163,48 @@ select is(
     )),
     'conflict',
     'user B cannot mutate user A entry through the security-definer RPC'
+);
+
+
+-- The private change feed exposes only this user's ordered changes.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+
+select is(
+    (select count(*)::int from public.pull_watchlist_changes(0, 500)),
+    4,
+    'user A receives every committed own change, including the initial row and tombstone revisions'
+);
+
+select is(
+    (select count(*)::int from public.pull_watchlist_changes(0, 2)),
+    2,
+    'change feed respects the requested page size'
+);
+
+select is(
+    (select count(*)::int from public.pull_watchlist_changes(
+        (select max(change_id) from public.pull_watchlist_changes(0, 2)),
+        2
+    )),
+    2,
+    'change feed resumes strictly after the last returned change ID'
+);
+
+select ok(
+    (select (entry ->> 'deleted_at') is not null
+     from public.pull_watchlist_changes(0, 500)
+     where entry_id = '40000000-0000-0000-0000-000000000004'
+     order by change_id desc
+     limit 1),
+    'change feed retains the latest deleted-entry tombstone snapshot'
+);
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
+
+select is(
+    (select count(*)::int from public.pull_watchlist_changes(0, 500)),
+    1,
+    'user B change feed contains only user B changes'
 );
 
 select * from finish();
