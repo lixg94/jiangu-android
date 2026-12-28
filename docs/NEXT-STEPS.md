@@ -15,7 +15,7 @@
 - [x] Add typed Navigation Compose routes for the five primary tabs and security detail.
 - [x] Preserve tab back stacks with save/restore state and single-top navigation.
 - [ ] Add Compose screenshot/previews and accessibility tests; preview exists but visual acceptance requires screenshot-based review.
-- [ ] Add architecture tests preventing UI-to-data-source coupling.
+- [x] Add CI architecture boundary validation for domain, design-system and app source imports; keep data/network adapters out of presentation modules.
 - [ ] Review navigation behavior on device, including process recreation and Android back behavior.
 
 ## P2 — data foundation
@@ -37,7 +37,7 @@
 
 ## Current execution order
 1. Materialize the complete reviewed lock/checksum artifact from successful CI run #112 in the branch, then enable strict dependency verification and rerun CI.
-2. Add architecture tests preventing UI-to-data-source coupling.
+2. Expand architecture checks as data/network modules are introduced; current CI guard protects existing source-import boundaries.
 3. Complete design-system visual QA and accessibility checks using actual device screenshots.
 4. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
 5. Close provider authorization and account-permission questions; do not assume free real-time access.
