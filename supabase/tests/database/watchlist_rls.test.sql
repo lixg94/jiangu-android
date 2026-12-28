@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(16);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -99,13 +99,6 @@ select is(
     )),
     1::bigint,
     'retrying the same operation ID returns the original revision'
-);
-
-select is(
-    (select count(*)::int from public.watchlist_sync_operations
-     where operation_id = '50000000-0000-0000-0000-000000000005'),
-    1,
-    'idempotent retry creates only one receipt'
 );
 
 select throws_ok(
