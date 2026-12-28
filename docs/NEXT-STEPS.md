@@ -18,7 +18,7 @@
 - [x] Expand domain quote-integrity tests with four edge cases. CI #168 passed the complete verification pipeline on the implementation baseline.
 - [x] Validate schema-v4 account binding and offline outbox isolation; Android CI #195 passed on `c56e3dd`.
 - [x] Validate account-scoped conflict read/resolve APIs and five conflict repository instrumentation tests; Android CI #196 passed on `fecb9a0`.
-- [ ] Validate the new explicit conflict-review Compose screen and its confirmation-flow instrumentation test; implementation is on the current integration branch and awaits CI.
+- [ ] Validate the explicit conflict-review Compose screen and confirmation-flow instrumentation test. CI #197 compiled the code but failed two instrumentation tests: the screen test asserted off-screen scroll content without scrolling; the Android Back test lost window focus while using Espresso pressBack. Both tests have been adjusted and await a fresh CI run.
 - [ ] Add pure app-layer unit tests when non-UI app business logic exists.
 - [ ] Capture and inspect actual device screenshots across primary screens; process-restoration screenshots alone do not constitute visual acceptance.
 
@@ -63,11 +63,11 @@
 - [ ] Complete fail-closed coverage for future push transport and auth/session lifecycle; pull, cursor, acknowledgement and conflict read/resolve paths validate the persisted binding.
 - [x] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #195 passed on `c56e3dd`).
 - [x] Pass the conflict read/compare/resolve instrumentation suite (Android CI #196 passed on `fecb9a0`).
-- [ ] Pass the new conflict-resolution screen confirmation-flow instrumentation test; the screen is not yet connected to an authenticated account/session.
+- [ ] Pass the conflict-resolution screen confirmation-flow instrumentation test; the UI is not yet connected to an authenticated account/session.
 - [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Complete CI validation for the new conflict-review Compose screen and confirmation behavior.
+1. Re-run Android CI for the conflict-review screen and revised Android Back test; inspect every instrumentation result before acceptance.
 2. Wire the screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
 3. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
 4. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
