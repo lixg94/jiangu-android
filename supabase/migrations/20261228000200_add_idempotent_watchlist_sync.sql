@@ -8,6 +8,7 @@ create table if not exists public.watchlist_sync_operations (
     request_hash text not null,
     entry_id uuid not null,
     result_revision bigint not null check (result_revision > 0),
+    result_entry jsonb not null,
     created_at timestamptz not null default now(),
     primary key (user_id, operation_id)
 );
@@ -37,12 +38,13 @@ declare
     v_receipt public.watchlist_sync_operations%rowtype;
     v_hash text;
     v_revision bigint;
+    v_result_entry jsonb;
     v_deleted_at timestamptz;
 begin
     if v_user_id is null then
         raise exception 'authentication required' using errcode = '42501';
     end if;
-    if p_operation_id is null or p_entry is null
+    if p_operation_id is null or p_entry is null or p_operation is null
        or p_operation not in ('UPSERT', 'DELETE') then
         raise exception 'invalid watchlist mutation';
     end if;
@@ -78,9 +80,7 @@ begin
             raise exception 'operation id reused with different payload';
         end if;
         return query
-        select 'applied'::text, v_receipt.result_revision,
-               (select to_jsonb(e) from public.watchlist_entries e
-                where e.id = v_receipt.entry_id and e.user_id = v_user_id);
+        select 'applied'::text, v_receipt.result_revision, v_receipt.result_entry;
         return;
     end if;
 
@@ -133,14 +133,15 @@ begin
         end if;
     end if;
 
-    insert into public.watchlist_sync_operations (
-        user_id, operation_id, request_hash, entry_id, result_revision
-    ) values (v_user_id, p_operation_id, v_hash, v_entry_id, v_revision);
+    select to_jsonb(e) into v_result_entry
+    from public.watchlist_entries e
+    where e.id = v_entry_id and e.user_id = v_user_id;
 
-    return query
-    select 'applied'::text, v_revision,
-           (select to_jsonb(e) from public.watchlist_entries e
-            where e.id = v_entry_id and e.user_id = v_user_id);
+    insert into public.watchlist_sync_operations (
+        user_id, operation_id, request_hash, entry_id, result_revision, result_entry
+    ) values (v_user_id, p_operation_id, v_hash, v_entry_id, v_revision, v_result_entry);
+
+    return query select 'applied'::text, v_revision, v_result_entry;
 end;
 $$;
 
