@@ -54,19 +54,20 @@
 - [ ] Add market overview with explicit source/freshness/quality state; no fabricated quotes.
 
 ## P0 — cloud account isolation gate
-- [ ] Implement a persisted single-account binding for the device-local workspace before Android auth or sync transport is connected.
-- [ ] Keep first-time local data unclaimed until the user explicitly confirms associating it with the authenticated account; claim workspace and outbox atomically.
-- [ ] Add account ownership to outbox rows; scope pending reads and acknowledgements to the bound account.
-- [ ] Fail closed on account mismatch for push, pull, cursor updates, conflict reads and acknowledgements; sign-out preserves binding and local data.
-- [ ] Add instrumentation coverage for first-link claim, sign-out/offline edits, cross-account login rejection, cross-account push/pull rejection and local-data preservation.
-- [ ] Keep automatic upload/download and WorkManager scheduling disabled until the above tests pass.
+- [x] Implement a persisted single-account binding for the device-local workspace (SQLite schema v4).
+- [x] Keep first-time local data unclaimed until explicit adoption confirmation; claim workspace and existing outbox rows atomically.
+- [x] Add account ownership to outbox rows; scope pending reads, acknowledgements and retry updates to the bound account.
+- [ ] Complete fail-closed coverage for every sync surface, including future push and conflict read/resolve APIs; pull, cursor and acknowledgement paths already validate the binding.
+- [ ] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #193 pending).
+- [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Implement and test the P0 device-local account-binding/isolation gate; do not enable sync transport before it passes.
-2. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
-3. Implement email OTP and secure session handling only after account binding is in place.
-4. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
-5. Complete visual QA and accessibility for watchlist states.
-6. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
-7. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
-8. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
+1. Complete Android CI #193 and resolve any schema-v4/account-isolation test failures.
+2. Implement conflict snapshot read/compare/resolve APIs and tests, preserving both local and remote versions.
+3. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
+4. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
+5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
+6. Complete visual QA and accessibility for watchlist states.
+7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
+8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
+9. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
