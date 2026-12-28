@@ -353,7 +353,12 @@ class WatchlistDatabaseTest {
 
         assertEquals("用户在冲突页打开后又编辑了本地内容", repository.listActive().single().note)
         assertEquals(1, repository.conflicts(workspaceAccount).size)
-        assertEquals(2, repository.pending(workspaceAccount).size)
+        assertEquals(1, repository.pending(workspaceAccount).size)
+        val queuedCount = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox WHERE entry_id = ?",
+            arrayOf(local.id.toString())
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(2, queuedCount)
     }
 
     @Test fun olderConflictRevisionCannotBeResolvedAfterANewerSnapshotArrives() = runBlocking {
