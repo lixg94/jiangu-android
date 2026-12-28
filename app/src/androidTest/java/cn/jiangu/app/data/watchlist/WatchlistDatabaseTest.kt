@@ -130,4 +130,25 @@ class WatchlistDatabaseTest {
         assertEquals(before, repository.pending().size)
         assertEquals(1, repository.listActive().size)
     }
+    @Test fun corruptionHandlerQuarantinesDatabaseBeforeDefaultCleanup() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = database.readableDatabase
+        val recoveryDir = java.io.File(context.filesDir, "database-recovery")
+        database.onCorruption(source)
+        assertTrue("Recovery directory should be created", recoveryDir.isDirectory)
+        assertTrue(
+            "A quarantined database copy should exist",
+            recoveryDir.listFiles()?.any { it.name.endsWith(".db") } == true
+        )
+        assertTrue(
+            "Recovery manifest should exist",
+            recoveryDir.listFiles()?.any { it.name.endsWith(".txt") } == true
+        )
+        database.close()
+        recoveryDir.deleteRecursively()
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        database = WatchlistDatabase(context)
+        repository = SqliteWatchlistRepository(database)
+    }
+
 }
