@@ -13,6 +13,7 @@ import cn.jiangu.app.domain.model.SyncOperationType
 import cn.jiangu.app.domain.model.WatchlistEntry
 import cn.jiangu.app.domain.model.WatchlistValidator
 import cn.jiangu.app.domain.model.WatchlistValidationResult
+import cn.jiangu.app.domain.repository.PendingSyncRepository
 import cn.jiangu.app.domain.repository.WatchlistRepository
 import org.json.JSONObject
 import java.time.Instant
@@ -23,10 +24,7 @@ import java.util.UUID
  * together; callers must not write either table independently.
  */
 class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
-    context.applicationContext,
-    DATABASE_NAME,
-    null,
-    DATABASE_VERSION
+    context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION
 ) {
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -35,49 +33,29 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            """CREATE TABLE watchlist_entries (
-                id TEXT PRIMARY KEY NOT NULL,
-                security_id TEXT NOT NULL,
-                symbol TEXT NOT NULL,
-                security_name TEXT NOT NULL,
-                exchange_code TEXT NOT NULL,
-                board TEXT,
-                note TEXT NOT NULL,
-                sort_order INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                deleted_at TEXT,
-                remote_revision INTEGER
-            )""".trimIndent()
-        )
-        db.execSQL(
-            """CREATE UNIQUE INDEX index_watchlist_active_security
-                ON watchlist_entries(security_id) WHERE deleted_at IS NULL""".trimIndent()
-        )
-        db.execSQL(
-            """CREATE TABLE sync_outbox (
-                operation_id TEXT PRIMARY KEY NOT NULL,
-                entry_id TEXT NOT NULL,
-                operation_type TEXT NOT NULL CHECK(operation_type IN ('UPSERT','DELETE')),
-                base_remote_revision INTEGER,
-                payload TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                attempt_count INTEGER NOT NULL DEFAULT 0,
-                last_error TEXT,
-                FOREIGN KEY(entry_id) REFERENCES watchlist_entries(id)
-            )""".trimIndent()
-        )
-        db.execSQL("CREATE INDEX index_sync_outbox_created ON sync_outbox(created_at)")
+        db.execSQL("""CREATE TABLE watchlist_entries (
+            id TEXT PRIMARY KEY NOT NULL, security_id TEXT NOT NULL, symbol TEXT NOT NULL,
+            security_name TEXT NOT NULL, exchange_code TEXT NOT NULL, board TEXT,
+            note TEXT NOT NULL, sort_order INTEGER NOT NULL, created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL, deleted_at TEXT, remote_revision INTEGER
+        )""".trimIndent())
+        db.execSQL("""CREATE UNIQUE INDEX index_watchlist_active_security
+            ON watchlist_entries(security_id) WHERE deleted_at IS NULL""".trimIndent())
+        db.execSQL("""CREATE TABLE sync_outbox (
+            operation_id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL,
+            operation_type TEXT NOT NULL CHECK(operation_type IN ('UPSERT','DELETE')),
+            base_remote_revision INTEGER, payload TEXT NOT NULL, created_at TEXT NOT NULL,
+            attempt_count INTEGER NOT NULL DEFAULT 0, last_error TEXT,
+            FOREIGN KEY(entry_id) REFERENCES watchlist_entries(id)
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX index_sync_outbox_created ON sync_outbox(created_at, operation_id)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Never drop user research data. Add explicit, sequential migrations here.
         throw IllegalStateException("Unsupported database migration: $oldVersion -> $newVersion")
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // A downgrade must not silently recreate an empty database.
         throw IllegalStateException("Database downgrade is not supported: $oldVersion -> $newVersion")
     }
 
@@ -87,49 +65,84 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         enqueue(db, entry, SyncOperationType.UPSERT)
     }
 
-    fun updateEntryAndOutbox(entry: WatchlistEntry, operation: SyncOperationType) = inTransaction { db ->
-        requireValid(entry)
-        val changed = db.update(
-            "watchlist_entries",
-            entryValues(entry),
-            "id = ?",
-            arrayOf(entry.id.toString())
-        )
-        check(changed == 1) { "Watchlist entry does not exist: ${entry.id}" }
-        enqueue(db, entry, operation)
+    /** Read, validate, transform, persist and enqueue under one write transaction. */
+    fun mutateEntryAndOutbox(
+        entryId: UUID,
+        operation: SyncOperationType,
+        transform: (WatchlistEntry) -> WatchlistEntry?
+    ) = inTransaction { db ->
+        val current = findById(db, entryId) ?: error("自选记录不存在")
+        val updated = transform(current) ?: return@inTransaction
+        require(updated.id == current.id) { "Mutation cannot change entry identity" }
+        requireValid(updated)
+        val changed = db.update("watchlist_entries", entryValues(updated), "id = ?", arrayOf(entryId.toString()))
+        check(changed == 1) { "Watchlist entry does not exist: $entryId" }
+        enqueue(db, updated, operation)
     }
 
-    fun getActiveEntries(): List<WatchlistEntry> {
-        val db = readableDatabase
-        return db.query(
+    fun getActiveEntries(): List<WatchlistEntry> =
+        readableDatabase.query(
             "watchlist_entries", null, "deleted_at IS NULL", null, null, null,
             "sort_order ASC, created_at ASC"
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toEntry()) } }
-    }
 
-    fun findActive(securityId: SecurityId): WatchlistEntry? {
-        return readableDatabase.query(
+    fun findActive(securityId: SecurityId): WatchlistEntry? =
+        readableDatabase.query(
             "watchlist_entries", null, "security_id = ? AND deleted_at IS NULL",
             arrayOf(securityId.value), null, null, null, "1"
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toEntry() else null }
-    }
 
-    fun findById(id: UUID): WatchlistEntry? {
+    private fun findById(db: SQLiteDatabase, id: UUID): WatchlistEntry? =
+        db.query("watchlist_entries", null, "id = ?", arrayOf(id.toString()), null, null, null, "1")
+            .use { cursor -> if (cursor.moveToFirst()) cursor.toEntry() else null }
+
+    fun pending(limit: Int): List<SyncMutation> {
+        require(limit > 0) { "limit must be positive" }
         return readableDatabase.query(
-            "watchlist_entries", null, "id = ?", arrayOf(id.toString()),
-            null, null, null, "1"
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.toEntry() else null }
+            "sync_outbox", null, null, null, null, null,
+            "created_at ASC, operation_id ASC", limit.toString()
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(SyncMutation(
+                        operationId = UUID.fromString(cursor.getString(cursor.getColumnIndexOrThrow("operation_id"))),
+                        entryId = UUID.fromString(cursor.getString(cursor.getColumnIndexOrThrow("entry_id"))),
+                        operation = SyncOperationType.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("operation_type"))),
+                        baseRemoteRevision = cursor.nullableLong("base_remote_revision"),
+                        entry = JSONObject(cursor.getString(cursor.getColumnIndexOrThrow("payload"))).toEntry(),
+                        createdAt = Instant.parse(cursor.getString(cursor.getColumnIndexOrThrow("created_at")))
+                    ))
+                }
+            }
+        }
     }
 
-    fun enqueue(db: SQLiteDatabase, entry: WatchlistEntry, operation: SyncOperationType) {
-        val mutation = SyncMutation(
-            operationId = UUID.randomUUID(),
-            entryId = entry.id,
-            operation = operation,
-            baseRemoteRevision = entry.remoteRevision,
-            entry = entry,
-            createdAt = Instant.now()
+    fun acknowledge(remoteRevisionsByEntry: Map<UUID, Long>, operationIds: Set<UUID>) = inTransaction { db ->
+        require(remoteRevisionsByEntry.values.all { it > 0L }) { "云端版本号必须大于 0" }
+        remoteRevisionsByEntry.forEach { (entryId, revision) ->
+            db.execSQL(
+                "UPDATE watchlist_entries SET remote_revision = MAX(COALESCE(remote_revision, 0), ?) WHERE id = ?",
+                arrayOf(revision, entryId.toString())
+            )
+        }
+        operationIds.forEach { operationId ->
+            db.delete("sync_outbox", "operation_id = ?", arrayOf(operationId.toString()))
+        }
+    }
+
+    fun recordFailure(operationId: UUID, message: String) = inTransaction { db ->
+        val values = ContentValues().apply {
+            put("attempt_count", "attempt_count + 1")
+            put("last_error", message.take(2_000))
+        }
+        db.execSQL(
+            "UPDATE sync_outbox SET attempt_count = attempt_count + 1, last_error = ? WHERE operation_id = ?",
+            arrayOf(message.take(2_000), operationId.toString())
         )
+    }
+
+    private fun enqueue(db: SQLiteDatabase, entry: WatchlistEntry, operation: SyncOperationType) {
+        val mutation = SyncMutation(UUID.randomUUID(), entry.id, operation, entry.remoteRevision, entry, Instant.now())
         val values = ContentValues().apply {
             put("operation_id", mutation.operationId.toString())
             put("entry_id", mutation.entryId.toString())
@@ -175,10 +188,14 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         if (entry.remoteRevision == null) putNull("remote_revision") else put("remote_revision", entry.remoteRevision)
     }
 
+    private fun Cursor.nullableLong(column: String): Long? {
+        val index = getColumnIndexOrThrow(column)
+        return if (isNull(index)) null else getLong(index)
+    }
+
     private fun Cursor.toEntry(): WatchlistEntry {
         val boardIndex = getColumnIndexOrThrow("board")
         val deletedIndex = getColumnIndexOrThrow("deleted_at")
-        val revisionIndex = getColumnIndexOrThrow("remote_revision")
         return WatchlistEntry(
             id = UUID.fromString(getString(getColumnIndexOrThrow("id"))),
             security = Security(
@@ -193,7 +210,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             createdAt = Instant.parse(getString(getColumnIndexOrThrow("created_at"))),
             updatedAt = Instant.parse(getString(getColumnIndexOrThrow("updated_at"))),
             deletedAt = if (isNull(deletedIndex)) null else Instant.parse(getString(deletedIndex)),
-            remoteRevision = if (isNull(revisionIndex)) null else getLong(revisionIndex)
+            remoteRevision = nullableLong("remote_revision")
         )
     }
 
@@ -212,47 +229,69 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         put("remoteRevision", remoteRevision)
     }
 
+    private fun JSONObject.toEntry(): WatchlistEntry {
+        val deleted = optString("deletedAt").takeIf { it.isNotEmpty() && it != "null" }
+        val revision = if (isNull("remoteRevision")) null else optLong("remoteRevision")
+        val board = optString("board").takeIf { it.isNotEmpty() && it != "null" }
+        return WatchlistEntry(
+            id = UUID.fromString(getString("id")),
+            security = Security(
+                id = SecurityId(getString("securityId")),
+                symbol = getString("symbol"),
+                name = getString("securityName"),
+                exchange = Exchange.valueOf(getString("exchange")),
+                board = board
+            ),
+            note = getString("note"),
+            sortOrder = getLong("sortOrder"),
+            createdAt = Instant.parse(getString("createdAt")),
+            updatedAt = Instant.parse(getString("updatedAt")),
+            deletedAt = deleted?.let(Instant::parse),
+            remoteRevision = revision
+        )
+    }
+
     companion object {
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 1
     }
 }
 
-/** Android implementation of the domain contract; all mutations are durable and atomic. */
+/** Android implementation of both durable local watchlist and outbox contracts. */
 class SqliteWatchlistRepository(
     private val database: WatchlistDatabase
-) : WatchlistRepository {
+) : WatchlistRepository, PendingSyncRepository {
     override suspend fun listActive(): List<WatchlistEntry> = database.getActiveEntries()
-
-    override suspend fun add(entry: WatchlistEntry) {
-        database.insertEntryAndOutbox(entry)
-    }
+    override suspend fun add(entry: WatchlistEntry) = database.insertEntryAndOutbox(entry)
 
     override suspend fun updateNote(entryId: UUID, note: String) {
         require(note.length <= 2_000) { "研究备注不能超过 2000 个字符" }
-        val current = requireNotNull(database.findById(entryId)) { "自选记录不存在" }
-        require(current.deletedAt == null) { "已删除的自选记录不能编辑" }
-        val updated = current.copy(note = note, updatedAt = Instant.now())
-        database.updateEntryAndOutbox(updated, SyncOperationType.UPSERT)
+        database.mutateEntryAndOutbox(entryId, SyncOperationType.UPSERT) { current ->
+            require(current.deletedAt == null) { "已删除的自选记录不能编辑" }
+            current.copy(note = note, updatedAt = Instant.now())
+        }
     }
 
     override suspend fun remove(entryId: UUID) {
-        val current = requireNotNull(database.findById(entryId)) { "自选记录不存在" }
-        if (current.deletedAt != null) return
-        val now = Instant.now()
-        database.updateEntryAndOutbox(
-            current.copy(updatedAt = now, deletedAt = now),
-            SyncOperationType.DELETE
-        )
+        database.mutateEntryAndOutbox(entryId, SyncOperationType.DELETE) { current ->
+            if (current.deletedAt != null) null
+            else Instant.now().let { now -> current.copy(updatedAt = now, deletedAt = now) }
+        }
     }
 
     override suspend fun restore(entryId: UUID) {
-        val current = requireNotNull(database.findById(entryId)) { "自选记录不存在" }
-        require(current.deletedAt != null) { "自选记录未删除" }
-        val restored = current.copy(updatedAt = Instant.now(), deletedAt = null)
-        database.updateEntryAndOutbox(restored, SyncOperationType.UPSERT)
+        database.mutateEntryAndOutbox(entryId, SyncOperationType.UPSERT) { current ->
+            require(current.deletedAt != null) { "自选记录未删除" }
+            current.copy(updatedAt = Instant.now(), deletedAt = null)
+        }
     }
 
     override suspend fun findActiveBySecurityId(securityId: SecurityId): WatchlistEntry? =
         database.findActive(securityId)
+
+    override suspend fun pending(limit: Int): List<SyncMutation> = database.pending(limit)
+    override suspend fun acknowledge(remoteRevisionsByEntry: Map<UUID, Long>, operationIds: Set<UUID>) =
+        database.acknowledge(remoteRevisionsByEntry, operationIds)
+    override suspend fun recordFailure(operationId: UUID, message: String) =
+        database.recordFailure(operationId, message)
 }
