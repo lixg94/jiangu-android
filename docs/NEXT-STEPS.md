@@ -6,7 +6,7 @@
 - [x] Run unit tests, Android lint and Debug build on CI for the starter baseline.
 - [x] Confirm modular build and tests are green (GitHub Actions run #109).
 - [x] Generate, structurally review, and commit the three module lockfiles and SHA-256 verification metadata on the dependency-governance branch.
-- [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; awaiting clean CI confirmation on the latest branch revision.
+- [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
 - [ ] Add release build and emulator/instrumentation smoke test.
 
 ## P1 — shared foundations
@@ -37,9 +37,7 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Confirm strict dependency locking and verification pass on a clean CI run using only committed metadata.
-2. Verify the direct module dependency allowlist in CI; add transitive dependency policy only when adapter/data modules are introduced.
-3. Complete design-system visual QA and accessibility checks using actual device screenshots.
-4. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
-5. Close provider authorization and account-permission questions; do not assume free real-time access.
-6. Begin the first market-data vertical only with a verified source and contract.
+1. Complete design-system visual QA and accessibility checks using actual device screenshots.
+2. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
+3. Close provider authorization and account-permission questions; do not assume free real-time access.
+4. Begin the first market-data vertical only with a verified source and contract.
