@@ -4,6 +4,7 @@ import android.content.ContentValues
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cn.jiangu.app.domain.model.Exchange
+import cn.jiangu.app.domain.model.ConflictResolution
 import cn.jiangu.app.domain.model.RemoteWatchlistChange
 import cn.jiangu.app.domain.model.Security
 import cn.jiangu.app.domain.model.SecurityId
@@ -227,6 +228,160 @@ class WatchlistDatabaseTest {
             arrayOf(account.toString(), local.id.toString())
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
         assertEquals(1, conflictCount)
+    }
+
+    @Test fun conflictRepositoryShowsNewestSnapshotAndRejectsOtherAccounts() = runBlocking {
+        val local = entry("600031")
+        repository.add(local)
+        val firstRemote = local.copy(note = "远端版本一", remoteRevision = 1L)
+        repository.applyRemotePage(
+            workspaceAccount, 0L, 30L,
+            listOf(RemoteWatchlistChange(30L, local.id, 1L, firstRemote))
+        )
+        val secondRemote = local.copy(note = "远端版本二", remoteRevision = 2L)
+        repository.applyRemotePage(
+            workspaceAccount, 30L, 31L,
+            listOf(RemoteWatchlistChange(31L, local.id, 2L, secondRemote))
+        )
+
+        val conflicts = repository.conflicts(workspaceAccount)
+        assertEquals(1, conflicts.size)
+        assertEquals(local.id, conflicts.single().entryId)
+        assertEquals(2L, conflicts.single().remoteRevision)
+        assertEquals("远端版本二", conflicts.single().remoteEntry.note)
+        assertEquals("初始研究", conflicts.single().localEntry.note)
+
+        try {
+            repository.conflicts(UUID.randomUUID())
+            fail("A different account must not inspect conflict snapshots")
+        } catch (_: IllegalStateException) {
+            // Conflict reads enforce the immutable workspace-account binding.
+        }
+    }
+
+    @Test fun keepLocalResolutionRebasesPendingMutationsAndClearsConflict() = runBlocking {
+        val local = entry("600032")
+        repository.add(local)
+        repository.updateNote(local.id, "本地保留的最新研究")
+        val remote = local.copy(note = "另一设备的研究", remoteRevision = 4L)
+        repository.applyRemotePage(
+            workspaceAccount, 0L, 40L,
+            listOf(RemoteWatchlistChange(40L, local.id, 4L, remote))
+        )
+
+        val conflict = repository.conflicts(workspaceAccount).single()
+        repository.resolve(
+            workspaceAccount, local.id, conflict.remoteRevision,
+            conflict.localEntry.updatedAt, ConflictResolution.KEEP_LOCAL
+        )
+
+        assertTrue(repository.conflicts(workspaceAccount).isEmpty())
+        val kept = repository.listActive().single()
+        assertEquals("本地保留的最新研究", kept.note)
+        assertEquals(4L, kept.remoteRevision)
+        val nextMutation = repository.pending(workspaceAccount).single()
+        assertEquals(4L, nextMutation.baseRemoteRevision)
+        assertEquals(4L, nextMutation.entry.remoteRevision)
+
+        val queuedBaselines = database.readableDatabase.rawQuery(
+            "SELECT DISTINCT base_remote_revision FROM sync_outbox WHERE entry_id = ?",
+            arrayOf(local.id.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+        assertEquals(4L, queuedBaselines)
+    }
+
+    @Test fun acceptRemoteResolutionReplacesLocalSnapshotAndDiscardsQueuedMutations() = runBlocking {
+        val local = entry("600033")
+        repository.add(local)
+        repository.updateNote(local.id, "本地待解决修改")
+        val deletedAt = Instant.parse("2026-12-28T11:00:00Z")
+        val remote = local.copy(
+            note = "远端删除前的最终内容",
+            updatedAt = deletedAt,
+            deletedAt = deletedAt,
+            remoteRevision = 5L
+        )
+        repository.applyRemotePage(
+            workspaceAccount, 0L, 50L,
+            listOf(RemoteWatchlistChange(50L, local.id, 5L, remote))
+        )
+
+        val conflict = repository.conflicts(workspaceAccount).single()
+        repository.resolve(
+            workspaceAccount, local.id, conflict.remoteRevision,
+            conflict.localEntry.updatedAt, ConflictResolution.ACCEPT_REMOTE
+        )
+
+        assertTrue(repository.listActive().isEmpty())
+        assertTrue(repository.pending(workspaceAccount).isEmpty())
+        val stored = database.readableDatabase.query(
+            "watchlist_entries", arrayOf("note", "deleted_at", "remote_revision"),
+            "id = ?", arrayOf(local.id.toString()), null, null, null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            Triple(cursor.getString(0), cursor.getString(1), cursor.getLong(2))
+        }
+        assertEquals("远端删除前的最终内容", stored.first)
+        assertEquals(deletedAt.toString(), stored.second)
+        assertEquals(5L, stored.third)
+        assertTrue(repository.conflicts(workspaceAccount).isEmpty())
+    }
+
+    @Test fun staleConflictDecisionCannotOverwriteLocalEditsMadeAfterInspection() = runBlocking {
+        val local = entry("600034")
+        repository.add(local)
+        val remote = local.copy(note = "远端竞争版本", remoteRevision = 6L)
+        repository.applyRemotePage(
+            workspaceAccount, 0L, 60L,
+            listOf(RemoteWatchlistChange(60L, local.id, 6L, remote))
+        )
+        val conflict = repository.conflicts(workspaceAccount).single()
+
+        repository.updateNote(local.id, "用户在冲突页打开后又编辑了本地内容")
+        try {
+            repository.resolve(
+                workspaceAccount, local.id, conflict.remoteRevision,
+                conflict.localEntry.updatedAt, ConflictResolution.ACCEPT_REMOTE
+            )
+            fail("A stale conflict decision must not replace a newer local edit")
+        } catch (_: IllegalStateException) {
+            // The compare-and-set guard leaves both local data and conflict snapshot intact.
+        }
+
+        assertEquals("用户在冲突页打开后又编辑了本地内容", repository.listActive().single().note)
+        assertEquals(1, repository.conflicts(workspaceAccount).size)
+        assertEquals(2, repository.pending(workspaceAccount).size)
+    }
+
+    @Test fun olderConflictRevisionCannotBeResolvedAfterANewerSnapshotArrives() = runBlocking {
+        val local = entry("600035")
+        repository.add(local)
+        val firstRemote = local.copy(note = "远端一", remoteRevision = 1L)
+        repository.applyRemotePage(
+            workspaceAccount, 0L, 70L,
+            listOf(RemoteWatchlistChange(70L, local.id, 1L, firstRemote))
+        )
+        val staleDecision = repository.conflicts(workspaceAccount).single()
+        val newerRemote = local.copy(note = "远端二", remoteRevision = 2L)
+        repository.applyRemotePage(
+            workspaceAccount, 70L, 71L,
+            listOf(RemoteWatchlistChange(71L, local.id, 2L, newerRemote))
+        )
+
+        try {
+            repository.resolve(
+                workspaceAccount, local.id, staleDecision.remoteRevision,
+                staleDecision.localEntry.updatedAt, ConflictResolution.KEEP_LOCAL
+            )
+            fail("An older remote snapshot must not be used after a newer one arrives")
+        } catch (_: IllegalStateException) {
+            // Resolution must target the newest server revision.
+        }
+        assertEquals(2L, repository.conflicts(workspaceAccount).single().remoteRevision)
+        assertEquals(1, repository.pending(workspaceAccount).size)
     }
 
     @Test fun anyRemotePageWriteFailureRollsBackEarlierRowsAndCursor() = runBlocking {
