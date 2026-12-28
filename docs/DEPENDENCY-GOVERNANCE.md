@@ -19,6 +19,19 @@ Make dependency resolution reproducible and make dependency integrity reviewable
 4. Remove metadata-generation flags from normal CI and run the same verification build in strict verification mode.
 5. Confirm a clean build passes using only committed lock/checksum metadata.
 
+### Artifact review record (CI run #110)
+
+The generated artifact was downloaded and structurally inspected before adoption:
+
+- `app/gradle.lockfile`: 255 dependency entries.
+- `core/designsystem/gradle.lockfile`: 217 dependency entries.
+- `core/domain/gradle.lockfile`: 31 dependency entries.
+- `gradle/verification-metadata.xml`: 462 unique component coordinates and 753 SHA-256 artifact checksums; all checksum values are 64-character lowercase hexadecimal strings.
+- No dynamic-version selectors or SNAPSHOT markers were found in the generated lock entries.
+- The metadata sets `verify-metadata=true` and `verify-signatures=false`. Signature verification is therefore not part of this baseline; checksum verification only protects against unexpected artifact-byte changes relative to the reviewed metadata.
+
+This is a structural review, not a semantic approval of every transitive dependency. The baseline remains uncommitted until the complete generated files are placed in the branch and reviewed as source changes.
+
 Generated metadata is not trusted merely because CI produced it. It must be reviewed before it becomes the committed integrity baseline.
 
 ## Policy
