@@ -9,7 +9,7 @@ Requirements: Docker Engine (or Docker-compatible runtime), Supabase CLI v2.
 The repository already includes `supabase/config.toml` and three ordered migrations. The test file enables pgTAP in the local database before running the transaction-scoped assertions.
 
 ```bash
-supabase start -x studio,inbucket,storage-api,imgproxy,edge-runtime,logflare,vector
+supabase start
 supabase test db
 supabase stop --no-backup
 ```
