@@ -3,6 +3,7 @@ package cn.jiangu.app.data.supabase
 import cn.jiangu.app.domain.model.Exchange
 import cn.jiangu.app.domain.model.Security
 import cn.jiangu.app.domain.model.SecurityId
+import cn.jiangu.app.domain.model.RemoteWatchlistChange
 import cn.jiangu.app.domain.model.SyncMutation
 import cn.jiangu.app.domain.model.SyncOperationType
 import cn.jiangu.app.domain.model.WatchlistEntry
@@ -153,4 +154,25 @@ internal fun SupabaseWatchlistEntryDto.toDomain(expectedAccountId: UUID): Watchl
         "Supabase entry violates the local watchlist domain contract"
     }
     return mapped
+}
+
+
+/** Validate the envelope against its embedded snapshot before cursor application. */
+internal fun SupabaseWatchlistChangeDto.toDomain(expectedAccountId: UUID): RemoteWatchlistChange {
+    require(changeId > 0L) { "Change-feed IDs must be positive" }
+    val mappedEntry = entry.toDomain(expectedAccountId)
+    val mappedEntryId = UUID.fromString(entryId)
+    require(mappedEntryId == mappedEntry.id) {
+        "Change-feed entry ID does not match its embedded snapshot"
+    }
+    require(revision == mappedEntry.remoteRevision) {
+        "Change-feed revision does not match its embedded snapshot"
+    }
+    Instant.parse(changedAt) // Reject malformed server timestamps at the boundary.
+    return RemoteWatchlistChange(
+        changeId = changeId,
+        entryId = mappedEntryId,
+        revision = revision,
+        entry = mappedEntry
+    )
 }
