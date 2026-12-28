@@ -382,7 +382,9 @@ class WatchlistDatabaseTest {
 
         assertEquals(operation.operationId, repository.pending(workspaceAccount).single().operationId)
         repository.updateNote(local.id, "退出登录期间的离线修改")
-        assertEquals("退出登录期间的离线修改", repository.pending(workspaceAccount).single().entry.note)
+        assertEquals("退出登录期间的离线修改", repository.listActive().single().note)
+        // The oldest mutation remains at the head until its predecessor is acknowledged.
+        assertEquals(operation.operationId, repository.pending(workspaceAccount).single().operationId)
 
         database.close()
         database = WatchlistDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
