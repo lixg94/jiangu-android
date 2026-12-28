@@ -47,9 +47,9 @@ Initial tables:
 Constraints:
 - Unique (user_id, security_id) for active watchlist membership, with deliberate tombstone/re-add policy.
 - Stable UUIDs generated on device so offline-created records retain identity.
-- Server timestamps/revisions are authoritative for accepted remote mutations.
+- Server timestamps/revisions are authoritative for accepted remote mutations. `watchlist_change_log` is private; clients can read it only through the authenticated cursor RPC.
 - Keep schema migrations in version-controlled SQL under supabase/migrations/.
-- RLS enabled and tested for every user-data table. Policies allow a user to select/insert/update/delete only rows where user_id = auth.uid().
+- RLS enabled and tested for every user-data table. Direct table reads/inserts/updates are scoped to `auth.uid()`; watchlist deletes are performed only through the authenticated tombstone RPC, and direct physical DELETE is revoked.
 - Never ship service-role key, database password, or privileged token in APK, Gradle files, source control, logs, or CI artifacts. Public anon/publishable key is not a secret; RLS is the security boundary.
 - No public bucket or public storage object for private notes.
 
@@ -60,8 +60,9 @@ Separate local persistence from remote transport:
 - Local store is the immediate source of truth for UI reads and writes.
 - Durable outbox records pending create/update/delete operations in the same local transaction as each local change.
 - A sync worker processes the outbox when authenticated and online; use Android WorkManager with network constraints and unique work.
-- Pull remote changes using a stable server cursor/revision; do not rely solely on device wall-clock timestamps.
-- Operations are idempotent using stable record IDs and operation IDs.
+- Pull remote changes through `pull_watchlist_changes(after_change_id, limit)` using the per-user monotonic `change_id` cursor; do not rely solely on device wall-clock timestamps. The cursor advances only after the corresponding page has been applied locally in a transaction.
+- Push operations use `apply_watchlist_mutation(operation_id, operation, entry, base_revision)`; operation receipts make retries idempotent, and compare-and-set revisions reject stale writes.
+- Every accepted watchlist insert/update (including tombstones) is captured in a private per-user change log. A BEFORE-row trigger takes a transaction-scoped per-user advisory lock before the AFTER trigger allocates the change ID, preventing a later transaction from committing a lower cursor value.
 - Retry transient network/server failures with bounded exponential backoff and jitter. Do not retry permanent validation/auth failures indefinitely.
 - Do not mark an operation synced until the remote server confirms it.
 - Preserve tombstones so deletes propagate; do not resurrect deleted records during merge.
