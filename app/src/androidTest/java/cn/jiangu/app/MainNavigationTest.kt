@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.espresso.Espresso.pressBack
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +30,10 @@ class MainNavigationTest {
     fun androidBackReturnsToMarketAfterSwitchingTabs() {
         composeRule.onNodeWithTag("nav_选股").performClick()
         composeRule.onNodeWithText("把筛选条件变成可解释的研究结果").assertIsDisplayed()
-        pressBack()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("市场概览").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_行情").assertIsSelected()
     }
