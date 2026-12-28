@@ -27,6 +27,8 @@ import java.util.UUID
 class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION
 ) {
+    private val appContext = context.applicationContext
+
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
@@ -40,7 +42,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
      */
     override fun onCorruption(db: SQLiteDatabase) {
         val source = File(db.path)
-        val recoveryDir = File(contextFilesDir(), RECOVERY_DIRECTORY)
+        val recoveryDir = File(appContext.filesDir, RECOVERY_DIRECTORY)
         val stamp = System.currentTimeMillis()
         try {
             check(recoveryDir.exists() || recoveryDir.mkdirs()) {
@@ -65,7 +67,6 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         super.onCorruption(db)
     }
 
-    private fun contextFilesDir(): File = applicationContext.filesDir
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE watchlist_entries (
