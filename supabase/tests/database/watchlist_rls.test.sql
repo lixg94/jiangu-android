@@ -1,3 +1,6 @@
+-- Ensure pgTAP is available in the ephemeral local database before running assertions.
+create extension if not exists pgtap with schema extensions;
+
 begin;
 select plan(22);
 
