@@ -390,7 +390,8 @@ class WatchlistDatabaseTest {
         database = WatchlistDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         repository = SqliteWatchlistRepository(database)
         assertEquals(workspaceAccount, repository.boundAccountId())
-        assertEquals("退出登录期间的离线修改", repository.pending(workspaceAccount).single().entry.note)
+        assertEquals("退出登录期间的离线修改", repository.listActive().single().note)
+        assertEquals(operation.operationId, repository.pending(workspaceAccount).single().operationId)
     }
 
 
