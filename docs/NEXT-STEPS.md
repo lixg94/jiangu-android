@@ -10,8 +10,10 @@
 - [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
 - [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI run #142 passed and compiled the instrumentation APK under strict dependency locking and verification.
 - [x] Add Android emulator execution of `:app:connectedDebugAndroidTest` to CI.
-- [x] Diagnose CI run #145 emulator startup failure: the default AVD userdata partition required 7.3 GB while only 5.6 GB was available; cap the emulator data partition at 2048M on the integration branch.
-- [ ] Confirm the corrected emulator run executes the tests and inspect the uploaded instrumentation reports.
+- [x] Diagnose CI run #145: default AVD userdata required 7.3 GB while only 5.6 GB was available; cap emulator data partition at 2048M.
+- [x] Diagnose CI run #147: disk constraint was resolved, but emulator 37.3.10 rejected `-accel off` without explicit TCG opt-in because the runner did not have accessible KVM.
+- [x] Add a KVM permission setup step and an explicit `ANDROID_I_WANT_MY_TCG=yes` fallback when KVM is unavailable; increase emulator boot timeout to 900 seconds.
+- [ ] Confirm the next emulator run boots and executes tests; inspect uploaded instrumentation reports.
 - [ ] Add app unit tests; current CI reports `:app:testDebugUnitTest NO-SOURCE`, so no app unit tests are currently executed.
 - [ ] Capture and inspect actual device screenshots; no visual screenshot acceptance has been completed.
 
@@ -43,7 +45,7 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Validate the corrected emulator run and inspect its reports.
+1. Validate the KVM/TCG-corrected emulator run and inspect its reports.
 2. Add process recreation, Android Back, and accessibility coverage.
 3. Complete screenshot-based design-system visual QA on a real device/emulator.
 4. Close provider authorization and account-permission questions; do not assume free real-time access.
