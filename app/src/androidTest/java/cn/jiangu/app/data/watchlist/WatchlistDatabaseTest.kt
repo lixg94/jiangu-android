@@ -99,6 +99,23 @@ class WatchlistDatabaseTest {
         assertEquals(7L, repository.listActive().first { it.id == first.id }.remoteRevision)
     }
 
+    @Test fun sameEntryMutationsAreSerializedAndInheritAcknowledgedRevision() = runBlocking {
+        val item = entry()
+        repository.add(item)
+        repository.updateNote(item.id, "第一次修改")
+        repository.updateNote(item.id, "第二次修改")
+
+        val first = repository.pending()
+        assertEquals("Only the oldest mutation for an entry may be dispatched", 1, first.size)
+        assertNull(first.single().baseRemoteRevision)
+
+        repository.acknowledge(mapOf(first.single().operationId to 7L))
+        val next = repository.pending()
+        assertEquals(1, next.size)
+        assertEquals("第二次修改", next.single().entry.note)
+        assertEquals(7L, next.single().baseRemoteRevision)
+    }
+
     @Test fun failureIncrementsAttemptAndKeepsMutationPending() = runBlocking {
         val item = entry()
         repository.add(item)
