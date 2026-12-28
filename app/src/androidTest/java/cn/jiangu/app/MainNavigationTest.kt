@@ -5,9 +5,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
-import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -25,13 +22,6 @@ class MainNavigationTest {
         composeRule.onNodeWithText("行情").assertIsSelected()
         listOf("行情", "选股", "策略", "自选", "我的").forEach { label ->
             composeRule.onNodeWithText(label).assertIsDisplayed()
-        }
-
-        // Capture the actual app screen while the instrumented test owns the foreground.
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val output = File(instrumentation.targetContext.getExternalFilesDir(null), "jiangu-market.png")
-        check(UiDevice.getInstance(instrumentation).takeScreenshot(output)) {
-            "Failed to capture emulator screenshot"
         }
     }
 
