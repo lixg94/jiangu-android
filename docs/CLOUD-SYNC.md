@@ -75,9 +75,9 @@ Separate local persistence from remote transport:
 - A never-linked workspace can continue to be used offline. Linking a non-empty local workspace requires explicit adoption confirmation; the binding and assignment of all unclaimed outbox rows happen in one SQLite transaction.
 - Once bound, the local database cannot be reassigned to a different account. Outbox reads, acknowledgements, retry updates, pull-cursor reads and remote-page application verify the bound account and scope mutations by `account_id`. Sign-out does not clear the binding; local edits continue to queue for that same account.
 - Schema-v3-to-v4 migration preserves existing local entries and leaves old outbox rows unclaimed until the user explicitly adopts the workspace.
-- Instrumentation coverage now includes explicit adoption confirmation, account-switch rejection, cross-account sync rejection, offline edits after sign-out/reopen, and v3 migration preservation. Android CI run #193 is validating this implementation; do not treat the gate as passed until its emulator tests finish.
+- Instrumentation coverage now includes explicit adoption confirmation, account-switch rejection, cross-account sync rejection, offline edits after sign-out/reopen, and v3 migration preservation. Android CI run #195 passed the schema-v4/account-isolation instrumentation and process-restoration pipeline on code commit `c56e3dd`. The subsequent conflict repository work is a separate change and must pass its own CI run before acceptance.
 - Supabase CI run #19 passed 22 pgTAP assertions across the three migrations, including RLS isolation, idempotent mutation receipts, stale-revision conflicts, tombstones, and change-feed pagination/private-access controls.
-- **Still not implemented:** Android Supabase authentication/transport, WorkManager scheduling, conflict snapshot read/resolve APIs and UI, sign-out/session lifecycle wiring, and live two-device synchronization. Automatic cloud upload/download remains disabled. A passing local database test is not proof of end-to-end sync.
+- **Still not implemented:** Android Supabase authentication/transport, WorkManager scheduling, conflict-resolution UI, sign-out/session lifecycle wiring, and live two-device synchronization. Provider-neutral conflict snapshot inspection and explicit local/remote resolution APIs are now implemented with account, revision and stale-local-edit guards; the new instrumentation coverage is awaiting CI. Automatic cloud upload/download remains disabled. A passing local database test is not proof of end-to-end sync.
 
 
 ## Device-local account binding and isolation
@@ -90,10 +90,10 @@ A per-account pull cursor alone does **not** isolate account data. The current M
 - Sign-out pauses sync but preserves the binding and all local data. Offline edits while signed out remain queued for the already-bound account; they must never be reassigned to another account.
 - Signing into a different account on the same local database is blocked. Do not offer a silent account switch, automatic reassignment, or cross-account merge. A future multi-account feature requires explicit separate local workspaces and account-scoped watchlist entries, outbox, conflicts and cursors.
 - Store account ownership on each outbox row as a defensive invariant (nullable only while the workspace is unbound); pending reads, acknowledgements and retry updates are account-scoped. Remote page application validates the persisted workspace binding and does not trust a caller-supplied UUID by itself.
-- These local binding and account-scoping mechanisms are implemented in schema v4 and covered by new instrumentation tests; CI #194 is the current validation run for code commit `ad625ab`.
-- Conflict snapshots are stored per account, but read/compare/resolve APIs are not implemented yet. The future conflict repository must enforce the same bound-account check.
+- These local binding and account-scoping mechanisms are implemented in schema v4 and passed Android CI #195 on code commit `c56e3dd`.
+- Conflict snapshots are stored per account. The provider-neutral conflict repository now exposes the newest snapshot per dirty entry and supports explicit KEEP_LOCAL rebasing or ACCEPT_REMOTE replacement. Both operations enforce the bound account, reject stale local timestamps and reject resolution of an older snapshot when a newer remote revision exists. A conflict-resolution UI is still pending.
 
-**Release gate:** Keep automatic cloud upload/download, auth-to-sync wiring and WorkManager scheduling disabled until CI #194 passes, conflict read/resolve is implemented, and auth/session lifecycle is wired to reject a mismatched account before any sync call.
+**Release gate:** Keep automatic cloud upload/download, auth-to-sync wiring and WorkManager scheduling disabled until the conflict repository tests pass CI, conflict-resolution UI exists, and auth/session lifecycle is wired to reject a mismatched account before any sync call.
 
 ## Conflict policy
 
