@@ -7,7 +7,9 @@
 - [x] Confirm modular build and tests are green (GitHub Actions run #109).
 - [x] Generate, structurally review, and commit the three module lockfiles and SHA-256 verification metadata on the dependency-governance branch.
 - [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
-- [ ] Add release build and emulator/instrumentation smoke test.
+- [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
+- [x] Add Compose instrumentation coverage for the five primary tabs on the navigation QA branch; tests compile, but have not yet been executed on a real/KVM-capable device.
+- [ ] Execute instrumentation tests on a real/KVM-capable device and inspect the captured screenshot; emulator smoke test remains outstanding.
 
 ## P1 — shared foundations
 - [x] Extract :core:domain as a pure Kotlin module.
