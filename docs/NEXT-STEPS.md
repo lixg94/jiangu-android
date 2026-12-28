@@ -18,7 +18,7 @@
 - [x] Expand domain quote-integrity tests with four edge cases. CI #168 passed the complete verification pipeline on the implementation baseline.
 - [x] Validate schema-v4 account binding and offline outbox isolation; Android CI #195 passed on `c56e3dd`.
 - [x] Validate account-scoped conflict read/resolve APIs and five conflict repository instrumentation tests; Android CI #196 passed on `fecb9a0`.
-- [ ] Validate the explicit conflict-review Compose screen and confirmation-flow instrumentation test. CI #197 compiled the code but failed two instrumentation tests: the screen test asserted off-screen scroll content without scrolling; the Android Back test lost window focus while using Espresso pressBack. Both tests have been adjusted and await a fresh CI run.
+- [x] Validate the explicit conflict-review Compose screen and confirmation-flow instrumentation test. Android CI #203 passed all 27 instrumentation tests (0 failures, 0 errors, 0 skipped), including conflict review, navigation, database, and process-restoration checks.
 - [ ] Add pure app-layer unit tests when non-UI app business logic exists.
 - [ ] Capture and inspect actual device screenshots across primary screens; process-restoration screenshots alone do not constitute visual acceptance.
 
@@ -38,7 +38,7 @@
 - [x] Extend WATCHLIST-MVP.md with durable outbox, tombstones, conflict handling and two-device acceptance criteria.
 - [x] Add initial Supabase watchlist SQL migration with per-user RLS policies and revision trigger.
 - [x] Add pgTAP coverage for cross-user read/write isolation; it has not yet been executed against a live/local Supabase database.
-- [ ] Add Supabase CLI project config and reproducible local database test execution in CI.
+- [x] Add Supabase CLI project config (`supabase/config.toml`) and a dedicated reproducible local database CI workflow; the first workflow run remains pending.
 - [ ] Finalize provider-neutral domain records, local persistence and atomic durable outbox.
 - [ ] Add Supabase project schema migrations, RLS integration tests and auth email OTP.
 - [ ] Implement WorkManager-based idempotent push/pull sync, server cursor, retries, tombstones and conflict recovery.
@@ -63,15 +63,14 @@
 - [ ] Complete fail-closed coverage for future push transport and auth/session lifecycle; pull, cursor, acknowledgement and conflict read/resolve paths validate the persisted binding.
 - [x] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #195 passed on `c56e3dd`).
 - [x] Pass the conflict read/compare/resolve instrumentation suite (Android CI #196 passed on `fecb9a0`).
-- [ ] Pass the conflict-resolution screen confirmation-flow instrumentation test; the UI is not yet connected to an authenticated account/session.
+- [x] Pass the conflict-resolution screen confirmation-flow instrumentation test (Android CI #203: 27/27 passed); the UI is not yet connected to an authenticated account/session.
 - [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Re-run Android CI for the conflict-review screen and revised Android Back test; inspect every instrumentation result before acceptance.
-2. Wire the screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
-3. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
-4. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
-5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
+1. Run the new Supabase Database CI workflow; inspect migration replay and every pgTAP result before accepting the local database baseline.
+2. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
+3. Wire the conflict screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
+4. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
 6. Complete visual QA and accessibility for watchlist and conflict states.
 7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
 8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
