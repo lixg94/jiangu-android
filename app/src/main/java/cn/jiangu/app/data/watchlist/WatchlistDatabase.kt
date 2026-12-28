@@ -57,6 +57,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         createRemoteConflictTable(db)
         createWorkspaceStateTable(db)
         db.execSQL("ALTER TABLE sync_outbox ADD COLUMN account_id TEXT")
+        createOutboxAccountIndex(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -68,6 +69,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE sync_outbox ADD COLUMN account_id TEXT")
             createWorkspaceStateTable(db)
+            createOutboxAccountIndex(db)
         }
     }
 
@@ -83,6 +85,11 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         )""".trimIndent())
         db.execSQL("""CREATE INDEX IF NOT EXISTS index_sync_remote_conflicts_account
             ON sync_remote_conflicts(account_id, change_id)""".trimIndent())
+    }
+
+    private fun createOutboxAccountIndex(db: SQLiteDatabase) {
+        db.execSQL("""CREATE INDEX IF NOT EXISTS index_sync_outbox_account_created
+            ON sync_outbox(account_id, created_at, operation_id)""".trimIndent())
     }
 
     private fun createWorkspaceStateTable(db: SQLiteDatabase) {
@@ -120,6 +127,12 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             return@inTransaction
         }
 
+        val hasUnexpectedOwnedMutations = db.rawQuery(
+            "SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE account_id IS NOT NULL)", null
+        ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
+        check(!hasUnexpectedOwnedMutations) {
+            "Unbound workspace contains already-accounted outbox rows; refusing ambiguous adoption"
+        }
         val hasLocalEntries = db.rawQuery(
             "SELECT EXISTS(SELECT 1 FROM watchlist_entries)", null
         ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
