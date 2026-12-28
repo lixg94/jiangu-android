@@ -16,6 +16,7 @@ import cn.jiangu.app.domain.model.WatchlistValidationResult
 import cn.jiangu.app.domain.repository.PendingSyncRepository
 import cn.jiangu.app.domain.repository.WatchlistRepository
 import org.json.JSONObject
+import java.io.File
 import java.time.Instant
 import java.util.UUID
 
@@ -31,6 +32,40 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         db.setForeignKeyConstraintsEnabled(true)
         db.enableWriteAheadLogging()
     }
+
+    /**
+     * Preserve the damaged database and SQLite sidecars before Android's default
+     * corruption handler removes them. Recovery is deliberately explicit: never
+     * replace a damaged store with an empty database or a cloud snapshot silently.
+     */
+    override fun onCorruption(db: SQLiteDatabase) {
+        val source = File(db.path)
+        val recoveryDir = File(contextFilesDir(), RECOVERY_DIRECTORY)
+        val stamp = System.currentTimeMillis()
+        try {
+            check(recoveryDir.exists() || recoveryDir.mkdirs()) {
+                "Cannot create local database recovery directory"
+            }
+            check(source.isFile) { "Corrupt database file is unavailable for recovery" }
+            source.copyTo(File(recoveryDir, "$DATABASE_NAME.$stamp.db"), overwrite = false)
+            listOf("-wal", "-shm").forEach { suffix ->
+                val sidecar = File(source.path + suffix)
+                if (sidecar.isFile) {
+                    sidecar.copyTo(File(recoveryDir, "$DATABASE_NAME.$stamp$suffix"), overwrite = false)
+                }
+            }
+            File(recoveryDir, "$DATABASE_NAME.$stamp.txt").writeText(
+                "A local database corruption was detected. Files are quarantined for explicit recovery. " +
+                    "Do not delete these files until the user has exported or recovered their data."
+            )
+        } catch (failure: Exception) {
+            // Fail closed: retaining the original damaged database is safer than deleting it.
+            throw IllegalStateException("Unable to preserve the damaged local database", failure)
+        }
+        super.onCorruption(db)
+    }
+
+    private fun contextFilesDir(): File = applicationContext.filesDir
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE watchlist_entries (
@@ -250,6 +285,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     companion object {
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 1
+        private const val RECOVERY_DIRECTORY = "database-recovery"
     }
 }
 
