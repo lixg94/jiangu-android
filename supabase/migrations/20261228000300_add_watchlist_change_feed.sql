@@ -10,6 +10,9 @@ create table if not exists public.watchlist_change_log (
     changed_at timestamptz not null default clock_timestamp()
 );
 
+-- Physical deletion would bypass the tombstone/change-feed contract; clients must use the DELETE RPC.
+revoke delete on public.watchlist_entries from public, anon, authenticated;
+
 create index if not exists watchlist_change_log_user_cursor_idx
     on public.watchlist_change_log(user_id, change_id);
 
