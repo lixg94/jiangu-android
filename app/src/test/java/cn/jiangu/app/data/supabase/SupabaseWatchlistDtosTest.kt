@@ -8,6 +8,7 @@ import cn.jiangu.app.domain.model.SyncOperationType
 import cn.jiangu.app.domain.model.WatchlistEntry
 import java.time.Instant
 import java.util.UUID
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
