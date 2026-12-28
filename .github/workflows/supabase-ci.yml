@@ -33,7 +33,7 @@ jobs:
           version: latest
 
       - name: Start local Supabase database
-        run: supabase start -x studio,inbucket,storage-api,imgproxy,edge-runtime,logflare,vector
+        run: supabase start -x studio,mailpit,storage-api,imgproxy,edge-runtime,logflare,vector
 
       - name: Apply migrations and run pgTAP tests
         run: supabase test db
