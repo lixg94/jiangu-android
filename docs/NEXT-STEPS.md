@@ -13,7 +13,7 @@
 - [x] Diagnose CI run #145: default AVD userdata required 7.3 GB while only 5.6 GB was available; cap emulator data partition at 2048M.
 - [x] Diagnose CI run #147: disk constraint was resolved, but emulator 37.3.10 rejected `-accel off` without explicit TCG opt-in because the runner did not have accessible KVM.
 - [x] Add a KVM permission setup step and an explicit `ANDROID_I_WANT_MY_TCG=yes` fallback when KVM is unavailable; increase emulator boot timeout to 900 seconds.
-- [ ] Confirm the next emulator run boots and executes tests; inspect uploaded instrumentation reports.
+- [x] Confirm CI run [#155](https://github.com/lixg94/jiangu-android/actions/runs/52235413386) boots the API 35 emulator, executes `:app:connectedDebugAndroidTest`, and uploads the instrumentation report. The report records 2 tests, 0 failures, 0 skipped: `startsOnMarketAndShowsFivePrimaryTabs` and `everyPrimaryTabNavigatesToItsOwnScreenAndUpdatesSelection`.
 - [ ] Add app unit tests; current CI reports `:app:testDebugUnitTest NO-SOURCE`, so no app unit tests are currently executed.
 - [ ] Capture and inspect actual device screenshots; no visual screenshot acceptance has been completed.
 
@@ -45,8 +45,9 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Validate the KVM/TCG-corrected emulator run and inspect its reports.
-2. Add process recreation, Android Back, and accessibility coverage.
-3. Complete screenshot-based design-system visual QA on a real device/emulator.
-4. Close provider authorization and account-permission questions; do not assume free real-time access.
-5. Begin the first market-data vertical only with a verified source and contract.
+1. Extend navigation instrumentation with Android Back, tab back-stack restoration, and process recreation; current CI coverage is limited to initial launch and five-tab navigation/selection.
+2. Add app unit tests; `:app:testDebugUnitTest` still reports `NO-SOURCE`.
+3. Complete screenshot-based design-system visual QA and accessibility checks on a real device/emulator.
+4. Independently review dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
+5. Close provider authorization and account-permission questions; do not assume free real-time access.
+6. Begin the first market-data vertical only with a verified source and contract.
