@@ -22,12 +22,14 @@ import java.util.UUID
 class WatchlistDatabaseTest {
     private lateinit var database: WatchlistDatabase
     private lateinit var repository: SqliteWatchlistRepository
+    private val workspaceAccount = UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 
     @Before fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
         database = WatchlistDatabase(context)
         repository = SqliteWatchlistRepository(database)
+        repository.claim(workspaceAccount, confirmedLocalDataAdoption = false)
     }
 
     @After fun tearDown() {
@@ -52,7 +54,7 @@ class WatchlistDatabaseTest {
         val item = entry()
         repository.add(item)
         assertEquals(listOf(item), repository.listActive())
-        val mutations = repository.pending()
+        val mutations = repository.pending(workspaceAccount)
         assertEquals(1, mutations.size)
         assertEquals(item.id, mutations.single().entryId)
         assertEquals(SyncOperationType.UPSERT, mutations.single().operation)
@@ -67,7 +69,7 @@ class WatchlistDatabaseTest {
         )
         repository = SqliteWatchlistRepository(database)
         assertEquals(item, repository.listActive().single())
-        assertEquals(item.id, repository.pending().single().entryId)
+        assertEquals(item.id, repository.pending(workspaceAccount).single().entryId)
     }
 
     @Test fun removeWritesTombstoneAndDeleteMutationThenRestoreQueuesUpsert() = runBlocking {
@@ -76,20 +78,20 @@ class WatchlistDatabaseTest {
         repository.remove(item.id)
         assertTrue(repository.listActive().isEmpty())
 
-        val create = repository.pending().single()
+        val create = repository.pending(workspaceAccount).single()
         assertEquals(SyncOperationType.UPSERT, create.operation)
-        repository.acknowledge(mapOf(create.operationId to 1L))
-        val deleted = repository.pending().single()
+        repository.acknowledge(workspaceAccount, mapOf(create.operationId to 1L))
+        val deleted = repository.pending(workspaceAccount).single()
         assertEquals(SyncOperationType.DELETE, deleted.operation)
         assertNotNull(deleted.entry.deletedAt)
         assertEquals(1L, deleted.baseRemoteRevision)
 
         repository.restore(item.id)
-        val deleteOperation = repository.pending().single()
+        val deleteOperation = repository.pending(workspaceAccount).single()
         assertEquals(SyncOperationType.DELETE, deleteOperation.operation)
-        repository.acknowledge(mapOf(deleteOperation.operationId to 2L))
+        repository.acknowledge(workspaceAccount, mapOf(deleteOperation.operationId to 2L))
         assertEquals(item.id, repository.listActive().single().id)
-        val restored = repository.pending().single()
+        val restored = repository.pending(workspaceAccount).single()
         assertEquals(SyncOperationType.UPSERT, restored.operation)
         assertNull(restored.entry.deletedAt)
         assertEquals(2L, restored.baseRemoteRevision)
@@ -100,11 +102,11 @@ class WatchlistDatabaseTest {
         val second = entry("600001")
         repository.add(first)
         repository.add(second)
-        val operations = repository.pending()
+        val operations = repository.pending(workspaceAccount)
         val selected = operations.first()
-        repository.acknowledge(mapOf(selected.operationId to 7L))
+        repository.acknowledge(workspaceAccount, mapOf(selected.operationId to 7L))
 
-        val remaining = repository.pending()
+        val remaining = repository.pending(workspaceAccount)
         assertEquals(1, remaining.size)
         assertEquals(second.id, remaining.single().entryId)
         assertEquals(7L, repository.listActive().first { it.id == first.id }.remoteRevision)
@@ -116,16 +118,16 @@ class WatchlistDatabaseTest {
         repository.updateNote(item.id, "第一次修改")
         repository.updateNote(item.id, "第二次修改")
 
-        val create = repository.pending().single()
+        val create = repository.pending(workspaceAccount).single()
         assertNull(create.baseRemoteRevision)
-        repository.acknowledge(mapOf(create.operationId to 6L))
+        repository.acknowledge(workspaceAccount, mapOf(create.operationId to 6L))
 
-        val firstUpdate = repository.pending().single()
+        val firstUpdate = repository.pending(workspaceAccount).single()
         assertEquals("第一次修改", firstUpdate.entry.note)
         assertEquals(6L, firstUpdate.baseRemoteRevision)
-        repository.acknowledge(mapOf(firstUpdate.operationId to 7L))
+        repository.acknowledge(workspaceAccount, mapOf(firstUpdate.operationId to 7L))
 
-        val secondUpdate = repository.pending().single()
+        val secondUpdate = repository.pending(workspaceAccount).single()
         assertEquals("第二次修改", secondUpdate.entry.note)
         assertEquals(7L, secondUpdate.baseRemoteRevision)
     }
@@ -135,7 +137,7 @@ class WatchlistDatabaseTest {
         repository.add(item)
         repository.updateNote(item.id, "后续修改")
 
-        val create = repository.pending().single()
+        val create = repository.pending(workspaceAccount).single()
         val update = database.readableDatabase.query(
             "sync_outbox", arrayOf("operation_id"), "entry_id = ?",
             arrayOf(item.id.toString()), null, null, "rowid ASC", "1, 1"
@@ -145,52 +147,49 @@ class WatchlistDatabaseTest {
         }
 
         try {
-            repository.acknowledge(mapOf(update to 2L))
+            repository.acknowledge(workspaceAccount, mapOf(update to 2L))
             fail("A successor mutation must not be acknowledged before its predecessor")
         } catch (_: IllegalStateException) {
             // Out-of-order acknowledgement is rejected atomically.
         }
 
-        assertEquals(create.operationId, repository.pending().single().operationId)
-        repository.acknowledge(mapOf(create.operationId to 1L))
-        val successor = repository.pending().single()
+        assertEquals(create.operationId, repository.pending(workspaceAccount).single().operationId)
+        repository.acknowledge(workspaceAccount, mapOf(create.operationId to 1L))
+        val successor = repository.pending(workspaceAccount).single()
         assertEquals(update, successor.operationId)
         assertEquals(1L, successor.baseRemoteRevision)
     }
 
-    @Test fun remotePageAndCursorCommitTogetherAndAreAccountScoped() = runBlocking {
-        val accountA = UUID.randomUUID()
-        val accountB = UUID.randomUUID()
+    @Test fun remotePageAndCursorCommitTogetherWithinBoundWorkspace() = runBlocking {
         val remoteA = entry("600010").copy(remoteRevision = 1L)
-        val remoteB = entry("600011").copy(remoteRevision = 1L)
 
         val appliedA = repository.applyRemotePage(
-            accountA, 0L, 42L,
+            workspaceAccount, 0L, 42L,
             listOf(RemoteWatchlistChange(42L, remoteA.id, 1L, remoteA))
         )
         assertTrue(appliedA.cursorMatched)
         assertEquals(1, appliedA.appliedCount)
-        assertEquals(42L, repository.pullCursor(accountA))
-        assertEquals(0L, repository.pullCursor(accountB))
+        assertEquals(42L, repository.pullCursor(workspaceAccount))
 
-        val appliedB = repository.applyRemotePage(
-            accountB, 0L, 9L,
-            listOf(RemoteWatchlistChange(9L, remoteB.id, 1L, remoteB))
-        )
-        assertTrue(appliedB.cursorMatched)
-        assertEquals(9L, repository.pullCursor(accountB))
+        val otherAccount = UUID.randomUUID()
+        try {
+            repository.pullCursor(otherAccount)
+            fail("A different account must not read this workspace cursor")
+        } catch (_: IllegalStateException) {
+            // One local workspace has exactly one cloud-account binding.
+        }
 
         database.close()
         database = WatchlistDatabase(
             InstrumentationRegistry.getInstrumentation().targetContext
         )
         repository = SqliteWatchlistRepository(database)
-        assertEquals(42L, repository.pullCursor(accountA))
-        assertEquals(9L, repository.pullCursor(accountB))
+        assertEquals(workspaceAccount, repository.boundAccountId())
+        assertEquals(42L, repository.pullCursor(workspaceAccount))
     }
 
     @Test fun repeatedOrStaleRemoteRevisionCannotOverwriteNewerLocalSnapshot() = runBlocking {
-        val account = UUID.randomUUID()
+        val account = workspaceAccount
         val item = entry("600020")
         val revisionTwo = item.copy(note = "云端版本二", remoteRevision = 2L)
         val first = repository.applyRemotePage(
@@ -210,7 +209,7 @@ class WatchlistDatabaseTest {
     }
 
     @Test fun pendingLocalMutationIsPreservedAndRemoteSnapshotBecomesConflict() = runBlocking {
-        val account = UUID.randomUUID()
+        val account = workspaceAccount
         val local = entry("600030")
         repository.add(local)
         val remote = local.copy(note = "另一设备的修改", remoteRevision = 1L)
@@ -221,7 +220,7 @@ class WatchlistDatabaseTest {
 
         assertEquals(1, result.conflictCount)
         assertEquals("初始研究", repository.listActive().single().note)
-        assertEquals(1, repository.pending().size)
+        assertEquals(1, repository.pending(workspaceAccount).size)
         assertEquals(12L, repository.pullCursor(account))
         val conflictCount = database.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM sync_remote_conflicts WHERE account_id = ? AND entry_id = ?",
@@ -231,7 +230,7 @@ class WatchlistDatabaseTest {
     }
 
     @Test fun anyRemotePageWriteFailureRollsBackEarlierRowsAndCursor() = runBlocking {
-        val account = UUID.randomUUID()
+        val account = workspaceAccount
         val existing = entry("600040")
         repository.add(existing)
 
@@ -259,7 +258,7 @@ class WatchlistDatabaseTest {
     }
 
     @Test fun staleWorkerCannotApplyPageAfterAnotherWorkerAdvancedCursor() = runBlocking {
-        val account = UUID.randomUUID()
+        val account = workspaceAccount
         val item = entry("600050").copy(remoteRevision = 1L)
         val first = repository.applyRemotePage(
             account, 0L, 20L,
@@ -281,10 +280,10 @@ class WatchlistDatabaseTest {
     @Test fun failureIncrementsAttemptAndKeepsMutationPending() = runBlocking {
         val item = entry()
         repository.add(item)
-        val operation = repository.pending().single()
-        repository.recordFailure(operation.operationId, "network unavailable")
+        val operation = repository.pending(workspaceAccount).single()
+        repository.recordFailure(workspaceAccount, operation.operationId, "network unavailable")
 
-        assertEquals(1, repository.pending().size)
+        assertEquals(1, repository.pending(workspaceAccount).size)
         val cursor = database.readableDatabase.query(
             "sync_outbox", arrayOf("attempt_count", "last_error"),
             "operation_id = ?", arrayOf(operation.operationId.toString()),
@@ -299,16 +298,93 @@ class WatchlistDatabaseTest {
 
     @Test fun duplicateActiveSecurityRollsBackEntryAndOutboxInsert() = runBlocking {
         repository.add(entry())
-        val before = repository.pending().size
+        val before = repository.pending(workspaceAccount).size
         try {
             repository.add(entry())
             fail("Expected duplicate active security to be rejected")
         } catch (_: android.database.SQLException) {
             // Unique partial index rejects the duplicate; transaction must roll back.
         }
-        assertEquals(before, repository.pending().size)
+        assertEquals(before, repository.pending(workspaceAccount).size)
         assertEquals(1, repository.listActive().size)
     }
+
+    @Test fun existingLocalWorkspaceRequiresConfirmationBeforeAccountClaim() = runBlocking {
+        database.close()
+        InstrumentationRegistry.getInstrumentation().targetContext
+            .deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        database = WatchlistDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        repository = SqliteWatchlistRepository(database)
+
+        val local = entry("600060")
+        repository.add(local)
+        assertNull(repository.boundAccountId())
+        val unclaimedCount = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox WHERE account_id IS NULL", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(1, unclaimedCount)
+
+        try {
+            repository.claim(workspaceAccount, confirmedLocalDataAdoption = false)
+            fail("Existing local data must not be adopted without explicit confirmation")
+        } catch (_: IllegalArgumentException) {
+            // No account binding or outbox ownership may be written on rejection.
+        }
+        assertNull(repository.boundAccountId())
+        assertEquals(1, database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox WHERE account_id IS NULL", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
+
+        repository.claim(workspaceAccount, confirmedLocalDataAdoption = true)
+        assertEquals(workspaceAccount, repository.boundAccountId())
+        assertEquals(local.id, repository.pending(workspaceAccount).single().entryId)
+        assertEquals(0, database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox WHERE account_id IS NULL", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
+    }
+
+    @Test fun boundWorkspaceRejectsCrossAccountSyncAndPreservesOfflineEdits() = runBlocking {
+        val local = entry("600061")
+        repository.add(local)
+        val operation = repository.pending(workspaceAccount).single()
+        val otherAccount = UUID.randomUUID()
+
+        try {
+            repository.pending(otherAccount)
+            fail("A different account must not read pending mutations")
+        } catch (_: IllegalStateException) {
+            // Fail closed before exposing the outbox.
+        }
+        try {
+            repository.acknowledge(otherAccount, mapOf(operation.operationId to 1L))
+            fail("A different account must not acknowledge this mutation")
+        } catch (_: IllegalStateException) {
+            // Fail closed before changing local revision or deleting the outbox row.
+        }
+        try {
+            repository.applyRemotePage(otherAccount, 0L, 1L, emptyList())
+            fail("A different account must not apply a remote page")
+        } catch (_: IllegalStateException) {
+            // Fail closed before reading or advancing the other account's cursor.
+        }
+        try {
+            repository.claim(otherAccount, confirmedLocalDataAdoption = true)
+            fail("A bound workspace cannot be reassigned to another account")
+        } catch (_: IllegalStateException) {
+            // Binding is immutable.
+        }
+
+        assertEquals(operation.operationId, repository.pending(workspaceAccount).single().operationId)
+        repository.updateNote(local.id, "退出登录期间的离线修改")
+        assertEquals("退出登录期间的离线修改", repository.pending(workspaceAccount).single().entry.note)
+
+        database.close()
+        database = WatchlistDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        repository = SqliteWatchlistRepository(database)
+        assertEquals(workspaceAccount, repository.boundAccountId())
+        assertEquals("退出登录期间的离线修改", repository.pending(workspaceAccount).single().entry.note)
+    }
+
 
 
 }
