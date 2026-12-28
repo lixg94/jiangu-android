@@ -74,14 +74,24 @@ class WatchlistDatabaseTest {
         repository.add(item)
         repository.remove(item.id)
         assertTrue(repository.listActive().isEmpty())
-        val deleted = repository.pending().last()
+
+        val create = repository.pending().single()
+        assertEquals(SyncOperationType.UPSERT, create.operation)
+        repository.acknowledge(mapOf(create.operationId to 1L))
+        val deleted = repository.pending().single()
         assertEquals(SyncOperationType.DELETE, deleted.operation)
         assertNotNull(deleted.entry.deletedAt)
+        assertEquals(1L, deleted.baseRemoteRevision)
 
         repository.restore(item.id)
+        val deleteOperation = repository.pending().single()
+        assertEquals(SyncOperationType.DELETE, deleteOperation.operation)
+        repository.acknowledge(mapOf(deleteOperation.operationId to 2L))
         assertEquals(item.id, repository.listActive().single().id)
-        assertEquals(SyncOperationType.UPSERT, repository.pending().last().operation)
-        assertNull(repository.pending().last().entry.deletedAt)
+        val restored = repository.pending().single()
+        assertEquals(SyncOperationType.UPSERT, restored.operation)
+        assertNull(restored.entry.deletedAt)
+        assertEquals(2L, restored.baseRemoteRevision)
     }
 
     @Test fun acknowledgeRemovesOnlySelectedOperationAndStoresRevision() = runBlocking {
@@ -105,15 +115,18 @@ class WatchlistDatabaseTest {
         repository.updateNote(item.id, "第一次修改")
         repository.updateNote(item.id, "第二次修改")
 
-        val first = repository.pending()
-        assertEquals("Only the oldest mutation for an entry may be dispatched", 1, first.size)
-        assertNull(first.single().baseRemoteRevision)
+        val create = repository.pending().single()
+        assertNull(create.baseRemoteRevision)
+        repository.acknowledge(mapOf(create.operationId to 6L))
 
-        repository.acknowledge(mapOf(first.single().operationId to 7L))
-        val next = repository.pending()
-        assertEquals(1, next.size)
-        assertEquals("第二次修改", next.single().entry.note)
-        assertEquals(7L, next.single().baseRemoteRevision)
+        val firstUpdate = repository.pending().single()
+        assertEquals("第一次修改", firstUpdate.entry.note)
+        assertEquals(6L, firstUpdate.baseRemoteRevision)
+        repository.acknowledge(mapOf(firstUpdate.operationId to 7L))
+
+        val secondUpdate = repository.pending().single()
+        assertEquals("第二次修改", secondUpdate.entry.note)
+        assertEquals(7L, secondUpdate.baseRemoteRevision)
     }
 
     @Test fun failureIncrementsAttemptAndKeepsMutationPending() = runBlocking {
