@@ -16,7 +16,7 @@
 - [x] Confirm CI run [#155](https://github.com/lixg94/jiangu-android/actions/runs/52235413386) boots the API 35 emulator, executes `:app:connectedDebugAndroidTest`, and uploads the instrumentation report. The report records 2 tests, 0 failures, 0 skipped.
 - [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI run [#157](https://github.com/lixg94/jiangu-android/actions/runs/52239825656) passed on the API 35 emulator; the XML report records 5 tests, 0 failures, 0 errors, 0 skipped.
 - [x] Re-run the full verification pipeline after documenting the expanded test coverage. CI run [#158](https://github.com/lixg94/jiangu-android/actions/runs/52241347509) passed, including strict dependency verification, architecture validation, emulator boot, the 5-test instrumentation suite (0 failures/errors/skips), and report upload.
-- [ ] Add app unit tests; current CI reports `:app:testDebugUnitTest NO-SOURCE`, so no app unit tests are currently executed.
+- [ ] Add pure app-layer unit tests when non-UI app business logic exists; current screens/navigation are Compose UI and navigation is covered by instrumentation, so `:app:testDebugUnitTest NO-SOURCE` is not by itself a defect. Domain unit tests live in `:core:domain`.
 - [ ] Capture and inspect actual device screenshots; no visual screenshot acceptance has been completed.
 
 ## P1 — shared foundations
@@ -48,7 +48,7 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Add app unit tests; `:app:testDebugUnitTest` still reports `NO-SOURCE`.
+1. Expand and maintain domain contract tests; add app-layer unit tests only when testable non-UI app logic is introduced. `:app:testDebugUnitTest NO-SOURCE` is currently expected.
 2. Complete screenshot-based design-system visual QA and accessibility checks on a real device/emulator.
 3. Independently review dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
 4. Close provider authorization and account-permission questions; do not assume free real-time access.

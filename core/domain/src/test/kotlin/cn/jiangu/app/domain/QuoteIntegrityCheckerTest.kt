@@ -62,4 +62,41 @@ class QuoteIntegrityCheckerTest {
         val result = QuoteIntegrityChecker.inspect(quote(quality = QuoteQuality.MISSING))
         assertTrue(result.issues.contains(QuoteIssue.MISSING_QUALITY_WITH_PRICE))
     }
+    @Test fun rejectsNonPositivePricesAndChangeWithoutValidPreviousClose() {
+        val result = QuoteIntegrityChecker.inspect(
+            quote(lastPrice = 0L, previousClose = 0L, change = 1)
+        )
+        assertEquals(
+            setOf(
+                QuoteIssue.NON_POSITIVE_LAST_PRICE,
+                QuoteIssue.NON_POSITIVE_PREVIOUS_CLOSE,
+                QuoteIssue.CHANGE_WITHOUT_PREVIOUS_CLOSE
+            ),
+            result.issues.toSet()
+        )
+    }
+
+    @Test fun rejectsInvalidQualityEvenWhenOtherFieldsArePresent() {
+        val result = QuoteIntegrityChecker.inspect(quote(quality = QuoteQuality.INVALID))
+        assertEquals(listOf(QuoteIssue.INVALID_QUALITY), result.issues)
+    }
+
+    @Test fun acceptsMissingQuoteWithoutPriceOrProviderMetadata() {
+        val result = QuoteIntegrityChecker.inspect(
+            quote(
+                lastPrice = null,
+                asOf = null,
+                source = null,
+                quality = QuoteQuality.MISSING,
+                change = null
+            )
+        )
+        assertTrue(result.isStructurallyValid)
+    }
+
+    @Test fun acceptsEqualTimestampsAsNotOutOfOrder() {
+        val result = QuoteIntegrityChecker.inspect(quote(), previousAsOf = timestamp)
+        assertTrue(result.isStructurallyValid)
+    }
+
 }
