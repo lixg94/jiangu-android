@@ -14,7 +14,6 @@ import cn.jiangu.app.domain.model.WatchlistEntry
 import cn.jiangu.app.domain.model.WatchlistValidator
 import cn.jiangu.app.domain.model.WatchlistValidationResult
 import cn.jiangu.app.domain.repository.PendingSyncRepository
-import cn.jiangu.app.domain.repository.SyncCursorRepository
 import cn.jiangu.app.domain.repository.WatchlistRepository
 import org.json.JSONObject
 import java.time.Instant
@@ -50,49 +49,11 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             FOREIGN KEY(entry_id) REFERENCES watchlist_entries(id)
         )""".trimIndent())
         db.execSQL("CREATE INDEX index_sync_outbox_created ON sync_outbox(created_at, operation_id)")
-        createSyncStateTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2 && newVersion >= 2) {
-            createSyncStateTable(db)
-        } else {
-            throw IllegalStateException("Unsupported database migration: $oldVersion -> $newVersion")
-        }
+        throw IllegalStateException("Unsupported database migration: $oldVersion -> $newVersion")
     }
-
-    private fun createSyncStateTable(db: SQLiteDatabase) {
-        db.execSQL("""CREATE TABLE IF NOT EXISTS sync_state (
-            state_key TEXT PRIMARY KEY NOT NULL,
-            long_value INTEGER NOT NULL CHECK(long_value >= 0)
-        )""".trimIndent())
-    }
-
-    fun getPullCursor(accountId: UUID): Long {
-        val key = "watchlist_pull_cursor:$accountId"
-        return readableDatabase.query(
-            "sync_state", arrayOf("long_value"), "state_key = ?",
-            arrayOf(key), null, null, null, "1"
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
-    }
-
-    fun advancePullCursor(accountId: UUID, expectedCursor: Long, newCursor: Long): Boolean =
-        inTransaction { db ->
-            require(expectedCursor >= 0L) { "expected cursor cannot be negative" }
-            require(newCursor > expectedCursor) { "new cursor must advance monotonically" }
-            val key = "watchlist_pull_cursor:$accountId"
-            val initial = ContentValues().apply {
-                put("state_key", key)
-                put("long_value", 0L)
-            }
-            db.insertWithOnConflict("sync_state", null, initial, SQLiteDatabase.CONFLICT_IGNORE)
-            val update = ContentValues().apply { put("long_value", newCursor) }
-            db.update(
-                "sync_state", update,
-                "state_key = ? AND long_value = ?",
-                arrayOf(key, expectedCursor.toString())
-            ) == 1
-        }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         throw IllegalStateException("Database downgrade is not supported: $oldVersion -> $newVersion")
@@ -210,13 +171,12 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         db.insertOrThrow("sync_outbox", null, values)
     }
 
-    private inline fun <T> inTransaction(block: (SQLiteDatabase) -> T): T {
+    private inline fun inTransaction(block: (SQLiteDatabase) -> Unit) {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val result = block(db)
+            block(db)
             db.setTransactionSuccessful()
-            return result
         } finally {
             db.endTransaction()
         }
@@ -309,14 +269,14 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "jiangu-local.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 1
     }
 }
 
 /** Android implementation of both durable local watchlist and outbox contracts. */
 class SqliteWatchlistRepository(
     private val database: WatchlistDatabase
-) : WatchlistRepository, PendingSyncRepository, SyncCursorRepository {
+) : WatchlistRepository, PendingSyncRepository {
     override suspend fun listActive(): List<WatchlistEntry> = database.getActiveEntries()
     override suspend fun add(entry: WatchlistEntry) = database.insertEntryAndOutbox(entry)
 
@@ -350,13 +310,4 @@ class SqliteWatchlistRepository(
         database.acknowledge(remoteRevisionByOperation)
     override suspend fun recordFailure(operationId: UUID, message: String) =
         database.recordFailure(operationId, message)
-
-    override suspend fun pullCursor(accountId: UUID): Long =
-        database.getPullCursor(accountId)
-
-    override suspend fun advancePullCursor(
-        accountId: UUID,
-        expectedCursor: Long,
-        newCursor: Long
-    ): Boolean = database.advancePullCursor(accountId, expectedCursor, newCursor)
 }
