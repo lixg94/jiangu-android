@@ -24,7 +24,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 begin
     -- Acquire the per-user lock BEFORE the row's AFTER-trigger allocates
     -- its identity value, preserving commit/cursor order across transactions.
@@ -33,7 +33,7 @@ begin
     );
     return new;
 end;
-$;
+$function$;
 
 revoke all on function public.lock_watchlist_change_feed() from public, anon, authenticated;
 
