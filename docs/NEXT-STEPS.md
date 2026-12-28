@@ -58,11 +58,11 @@
 - [x] Keep first-time local data unclaimed until explicit adoption confirmation; claim workspace and existing outbox rows atomically.
 - [x] Add account ownership to outbox rows; scope pending reads, acknowledgements and retry updates to the bound account.
 - [ ] Complete fail-closed coverage for every sync surface, including future push and conflict read/resolve APIs; pull, cursor and acknowledgement paths already validate the binding.
-- [ ] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #193 pending).
+- [ ] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #194 pending).
 - [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Complete Android CI #193 and resolve any schema-v4/account-isolation test failures.
+1. Complete Android CI #194 and resolve any schema-v4/account-isolation test failures.
 2. Implement conflict snapshot read/compare/resolve APIs and tests, preserving both local and remote versions.
 3. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
 4. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
