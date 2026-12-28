@@ -1,12 +1,11 @@
 # Watchlist MVP — Personal Research List
 
 **Status: implementation specification**
-**Product mode: single-user, local-first personal A-share research workspace.**
+**Product mode: single-user, local-first personal A-share research workspace with cloud sync.**
 
 ## Product decision
 
-The first usable vertical is a durable personal securities watchlist. It is not a trading list and must not place orders.
-The feature must work without a market-data provider. A user can maintain securities and research context even while quote data is unavailable.
+The first usable vertical is a durable personal securities watchlist. It is not a trading list and must not place orders. The feature works without a market-data provider, without login, and without network access. When the user signs in, the same personal watchlist synchronizes across devices according to docs/CLOUD-SYNC.md.
 
 ## MVP user outcomes
 
@@ -16,7 +15,8 @@ The feature must work without a market-data provider. A user can maintain securi
 4. Remove a security with an undo opportunity.
 5. Add and edit a short research note per security.
 6. Retain the list and notes after app restart and process death.
-7. Clearly distinguish locally entered/static security identity from unavailable market quotes.
+7. Use the list offline and sync it across authenticated devices.
+8. Clearly distinguish locally entered/static security identity from unavailable market quotes.
 
 ## Scope
 
@@ -25,15 +25,15 @@ The feature must work without a market-data provider. A user can maintain securi
 - Watchlist membership and deterministic ordering.
 - Optional user note and created/updated timestamps.
 - Add, edit note, remove, and restore after accidental removal.
-- Empty, loading, normal, and storage-error states.
+- Empty, loading, normal, storage-error, and sync-status states.
 - Local persistence, schema version, corruption handling, and user-controlled export/import.
+- Durable outbox and provider-neutral sync contracts.
 - Accessibility semantics for actions and list rows.
 
-### Excluded from MVP
-- Live or delayed market quotes.
-- Automatic security-master downloads.
+### Excluded from this vertical
+- Live or delayed market quotes and automatic security-master downloads.
 - Brokerage accounts, order placement, or trading.
-- Cloud accounts, login, synchronization, collaboration, or multi-user support.
+- Collaboration and multi-user shared lists.
 - AI-generated buy/sell decisions.
 - Complex groups, tags, alerts, screening rules, and charting.
 
@@ -42,81 +42,96 @@ The feature must work without a market-data provider. A user can maintain securi
 Use platform-independent Kotlin domain types.
 - SecurityId: canonical exchange-qualified identifier, never code-only.
 - Security: SecurityId, display name, exchange, and optional market segment.
-- WatchlistEntry: stable entry ID, Security, note, created-at, updated-at, and sort position.
+- WatchlistEntry: stable UUID, Security, note, created-at, updated-at, and deterministic sort key.
 - WatchlistSnapshot: schema version and ordered entries.
+- SyncMutation: stable operation UUID, record UUID, operation type, base revision, payload reference, and creation time.
+- SyncMetadata: remote revision/cursor and last acknowledged mutation metadata; no credentials.
 
-Normalize identifiers at the boundary. Reject blank names, malformed codes, unsupported exchanges, and duplicate SecurityId values. Do not silently merge two different exchange-qualified securities.
-The first version supports Shanghai, Shenzhen, and Beijing A-share identifiers. Do not infer exchange from an ambiguous code when the user has not supplied enough information; ask for the exchange or provide an explicit selection.
+Normalize identifiers at the boundary. Reject blank names, malformed codes, unsupported exchanges, and duplicate active SecurityId values. Do not silently merge two different exchange-qualified securities. The first version supports Shanghai, Shenzhen, and Beijing A-share identifiers. Do not infer exchange from an ambiguous code when the user has not supplied enough information; ask for the exchange or provide an explicit selection.
 
-## Persistence decision
+## Local persistence
 
-Use a small versioned JSON document in app-private storage for the first local-only implementation. The project already includes Kotlin serialization. Do not introduce Room or a network stack for this feature.
+Use a versioned local data store as the immediate source of truth for UI reads and writes. It must persist both the watchlist and durable sync outbox. The implementation may begin with the existing Kotlin serialization JSON support, but it must support atomic snapshot replacement and transactional consistency between a user edit and its outbox mutation. If a single-file JSON design cannot guarantee that consistency, introduce a small local database with formal schema migrations rather than shipping a lossy outbox.
 
 Requirements:
-- Store only in app-private internal storage.
-- Include an explicit schema version.
-- Serialize a complete snapshot and write to a temporary file.
-- Flush and atomically replace the prior snapshot where the platform filesystem supports it.
-- Keep the last known-good snapshot until the replacement is complete.
+- Store in app-private internal storage; protect sensitive local session material separately using platform secure storage.
+- Include explicit schema versions and migration tests.
+- Write complete snapshots to temporary storage and atomically replace prior snapshots where supported.
+- Keep the last known-good snapshot until replacement is complete.
 - On read, validate schema version, identifiers, duplicate IDs, and required fields.
 - Never silently overwrite corrupt data with an empty list.
-- If parsing or validation fails, preserve the damaged file, surface a recoverable storage error, and offer export/restore or reset with explicit user confirmation.
+- If parsing or validation fails, preserve damaged data, surface a recoverable error, and offer export/restore or reset with explicit confirmation.
 - Unknown future schema versions must not be rewritten by an older app version.
-- Provide a user-initiated JSON export and validated import. Import must preview counts and conflicts before replacing current data.
+- Export/import is user-initiated, validated, and independent of cloud sync. Import previews counts/conflicts before replacing or merging current data.
 - Do not log notes or exported contents.
-
-This is intentionally a single-file local store, not a general database abstraction. If the feature later needs large datasets, relational queries, or concurrent writes, revisit Room with formal migrations and backup/restore design.
 
 ## Architecture
 
-- core/domain: identifiers, entities, validation rules, repository contract, and pure unit tests.
-- app: repository implementation, file serialization, lifecycle/state holder, and Compose UI.
-- core/designsystem: reusable list row, empty state, inline validation, destructive confirmation, and feedback components.
-- UI must not read or write files directly.
-- All writes must be serialized through one repository/store owner to avoid lost updates.
-- UI state must be derived from repository state; do not treat Compose memory as durable storage.
+- core/domain: identifiers, entities, validation rules, provider-neutral repository/sync contracts, conflict rules, and pure unit tests.
+- app/data: local persistence, durable outbox, Supabase adapter, authentication/session integration, sync worker, and composition root.
+- app/ui: state holders and Compose screens; UI must not read/write files or call Supabase directly.
+- core/designsystem: reusable list row, empty state, inline validation, destructive confirmation, sync status, and conflict components.
+- Local writes are committed immediately. Sync is asynchronous and never blocks the user from editing.
+- Serialize local mutations through one repository owner to prevent lost updates.
 
 ## Interaction behavior
 
 - Add flow requires exchange, code, and display name in MVP; no fake search results.
 - Duplicate addition focuses or navigates to the existing entry and explains that it is already in the list.
-- Remove flow offers Undo. If undo cannot be implemented reliably, require confirmation before deletion.
+- Remove flow offers Undo; deletion must become a sync tombstone so it propagates to other devices.
 - Note editing has explicit save/cancel behavior and does not discard edits on navigation without warning.
 - Empty state offers a direct add action.
+- Signed-out state clearly says the list is stored only on this device; signing in enables sync.
+- Sync status distinguishes synced, pending, offline, authentication-required, and recoverable-error states.
+- Conflict resolution preserves both note versions and requires an explicit user choice.
 - Every actionable icon has a meaningful content description and adequate touch target.
-- TalkBack labels must include security name and exchange-qualified code.
+- TalkBack labels include security name and exchange-qualified code.
 
 ## Tests and acceptance
 
 ### Domain unit tests
 - Valid Shanghai, Shenzhen, and Beijing identifiers normalize consistently.
 - Invalid or ambiguous identifiers are rejected.
-- Duplicate SecurityId is rejected.
+- Duplicate active SecurityId is rejected.
 - Notes and timestamps survive serialization round-trip.
 - Ordering is deterministic.
 - Invalid snapshot versions and malformed entries are rejected.
+- Mutations have stable IDs and are idempotent.
+- Concurrent same-note edits produce a recoverable conflict rather than silent overwrite.
 
-### Storage tests
+### Local storage tests
 - First launch returns a valid empty snapshot.
 - Write/read round-trip preserves all fields and ordering.
 - Interrupted write leaves the previous valid snapshot readable.
 - Corrupt JSON does not silently become an empty list.
 - Unknown future schema version is preserved and reported.
-- Import rejects invalid data and duplicate identities without partially replacing the current snapshot.
+- Local mutation and outbox insertion are atomic.
+- Process death does not lose pending mutations.
+
+### Sync tests
+- First device uploads; second device downloads the same records.
+- Offline edits upload after reconnection.
+- Retry after timeout does not create duplicates.
+- Partial failure leaves unacknowledged operations pending.
+- Delete tombstones propagate and do not resurrect.
+- Concurrent note edits preserve both versions.
+- Sign-out pauses sync but keeps local data.
+- New-device restore never silently overwrites non-empty local data.
+- RLS prevents cross-user reads and writes.
 
 ### Compose / instrumentation tests
 - Empty state and add action are visible.
-- Valid add creates a row.
-- Duplicate add is prevented.
+- Valid add creates a row; duplicate add is prevented.
 - Note edit survives navigation and Activity recreation.
 - Remove and Undo behave correctly.
 - Row opens the correct security detail route.
-- TalkBack semantics expose useful labels and action descriptions.
+- Sync status and conflict resolution are accessible to TalkBack.
 
 ### Definition of done
-- The watchlist is usable with no network connection.
-- All list changes survive app restart.
+- The watchlist is usable with no network connection and without signing in.
+- All list changes survive app restart and process death.
+- Two authenticated devices converge after sync without data loss.
 - No fabricated quote or price appears.
-- CI runs domain, storage, lint, build, and emulator UI tests.
-- Screenshots cover empty, populated, validation-error, and note-edit states.
-- The feature is not considered complete based only on compilation or navigation tests.
+- RLS isolation, local persistence, sync retries, conflict behavior, lint, builds, and emulator UI tests pass in CI.
+- Screenshots cover empty, populated, validation-error, note-edit, pending-sync, and conflict states.
+- The feature is not complete based only on compilation or navigation tests.
