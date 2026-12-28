@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce JIANGU's current module dependency boundaries."""
+"""Enforce source-import and direct Gradle project dependency boundaries."""
 from pathlib import Path
 import re
 import sys
@@ -22,6 +22,14 @@ RULES = {
     ),
 }
 
+# Exact direct project dependency allowlist. This checks Gradle project edges,
+# not third-party transitive exposure or runtime service wiring.
+EXPECTED_PROJECT_DEPENDENCIES = {
+    "app": {":core:domain", ":core:designsystem"},
+    "core/designsystem": set(),
+    "core/domain": set(),
+}
+
 violations = []
 for source_root, patterns in RULES.items():
     root = ROOT / source_root
@@ -38,6 +46,19 @@ for source_root, patterns in RULES.items():
                     f"{path.relative_to(ROOT)}:{line_number}: forbidden dependency import: {line.strip()}"
                 )
 
+for module, expected in EXPECTED_PROJECT_DEPENDENCIES.items():
+    build_file = ROOT / module / "build.gradle.kts"
+    if not build_file.is_file():
+        violations.append(f"required module build file missing: {build_file.relative_to(ROOT)}")
+        continue
+    source = build_file.read_text(encoding="utf-8")
+    actual = set(re.findall(r'project\(\s*["\']([^"\']+)["\']\s*\)', source))
+    if actual != expected:
+        violations.append(
+            f"{module} Gradle project dependencies differ from allowlist: "
+            f"expected={sorted(expected)}, actual={sorted(actual)}"
+        )
+
 domain_build = (ROOT / "core/domain/build.gradle.kts").read_text(encoding="utf-8")
 if 'id("org.jetbrains.kotlin.jvm")' not in domain_build:
     violations.append("core/domain must remain a Kotlin/JVM module")
@@ -50,4 +71,7 @@ if violations:
         print(f" - {violation}")
     raise SystemExit(1)
 
-print("Architecture boundaries passed: domain remains platform-independent; design system and app do not import data/network implementations.")
+print(
+    "Architecture boundaries passed: source imports and direct Gradle project edges "
+    "match the module allowlist; domain remains platform-independent."
+)
