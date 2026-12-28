@@ -8,6 +8,8 @@ import android.database.sqlite.SQLiteOpenHelper
 import cn.jiangu.app.domain.model.Exchange
 import cn.jiangu.app.domain.model.Security
 import cn.jiangu.app.domain.model.SecurityId
+import cn.jiangu.app.domain.model.RemotePageApplyResult
+import cn.jiangu.app.domain.model.RemoteWatchlistChange
 import cn.jiangu.app.domain.model.SyncMutation
 import cn.jiangu.app.domain.model.SyncOperationType
 import cn.jiangu.app.domain.model.WatchlistEntry
@@ -51,14 +53,29 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         )""".trimIndent())
         db.execSQL("CREATE INDEX index_sync_outbox_created ON sync_outbox(created_at, operation_id)")
         createSyncStateTable(db)
+        createRemoteConflictTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2 && newVersion >= 2) {
-            createSyncStateTable(db)
-        } else {
+        if (newVersion != DATABASE_VERSION) {
             throw IllegalStateException("Unsupported database migration: $oldVersion -> $newVersion")
         }
+        if (oldVersion < 2) createSyncStateTable(db)
+        if (oldVersion < 3) createRemoteConflictTable(db)
+    }
+
+    private fun createRemoteConflictTable(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS sync_remote_conflicts (
+            account_id TEXT NOT NULL,
+            entry_id TEXT NOT NULL,
+            remote_revision INTEGER NOT NULL CHECK(remote_revision > 0),
+            change_id INTEGER NOT NULL CHECK(change_id > 0),
+            remote_entry_json TEXT NOT NULL,
+            received_at TEXT NOT NULL,
+            PRIMARY KEY(account_id, entry_id, remote_revision)
+        )""".trimIndent())
+        db.execSQL("""CREATE INDEX IF NOT EXISTS index_sync_remote_conflicts_account
+            ON sync_remote_conflicts(account_id, change_id)""".trimIndent())
     }
 
     private fun createSyncStateTable(db: SQLiteDatabase) {
@@ -76,23 +93,127 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
     }
 
-    fun advancePullCursor(accountId: UUID, expectedCursor: Long, newCursor: Long): Boolean =
-        inTransaction { db ->
-            require(expectedCursor >= 0L) { "expected cursor cannot be negative" }
-            require(newCursor > expectedCursor) { "new cursor must advance monotonically" }
-            val key = "watchlist_pull_cursor:$accountId"
-            val initial = ContentValues().apply {
-                put("state_key", key)
-                put("long_value", 0L)
+    fun getPullCursor(accountId: UUID): Long = readPullCursor(readableDatabase, accountId)
+
+    /**
+     * Applies remote snapshots, records conflicts for locally dirty entries, and advances
+     * the account cursor in one SQLite transaction. No partial page can become visible.
+     */
+    fun applyRemotePage(
+        accountId: UUID,
+        expectedCursor: Long,
+        newCursor: Long,
+        changes: List<RemoteWatchlistChange>
+    ): RemotePageApplyResult {
+        require(expectedCursor >= 0L) { "expected cursor cannot be negative" }
+        require(newCursor >= expectedCursor) { "new cursor cannot move backwards" }
+        var previousChangeId = expectedCursor
+        changes.forEach { change ->
+            require(change.changeId > previousChangeId) { "remote changes must be strictly ordered" }
+            require(change.changeId <= newCursor) { "remote change exceeds page cursor" }
+            require(change.entryId == change.entry.id) { "remote entry identity mismatch" }
+            require(change.revision > 0L && change.entry.remoteRevision == change.revision) {
+                "remote revision must match the entry snapshot"
             }
-            db.insertWithOnConflict("sync_state", null, initial, SQLiteDatabase.CONFLICT_IGNORE)
-            val update = ContentValues().apply { put("long_value", newCursor) }
-            db.update(
-                "sync_state", update,
-                "state_key = ? AND long_value = ?",
-                arrayOf(key, expectedCursor.toString())
-            ) == 1
+            requireValid(change.entry)
+            previousChangeId = change.changeId
         }
+        if (changes.isEmpty()) {
+            require(newCursor == expectedCursor) { "an empty page cannot advance the cursor" }
+        } else {
+            require(newCursor == changes.last().changeId) {
+                "page cursor must equal the final change ID"
+            }
+        }
+
+        return inTransaction { db ->
+            val currentCursor = readPullCursor(db, accountId)
+            if (currentCursor != expectedCursor) {
+                return@inTransaction RemotePageApplyResult(
+                    cursorMatched = false,
+                    appliedCount = 0,
+                    conflictCount = 0,
+                    ignoredCount = 0,
+                    cursor = currentCursor
+                )
+            }
+
+            var applied = 0
+            var conflicts = 0
+            var ignored = 0
+            changes.forEach { change ->
+                val local = findById(db, change.entryId)
+                val localRevision = local?.remoteRevision ?: 0L
+                if (change.revision <= localRevision) {
+                    ignored++
+                    return@forEach
+                }
+
+                val hasPendingLocalMutation = db.rawQuery(
+                    "SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE entry_id = ?)",
+                    arrayOf(change.entryId.toString())
+                ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
+
+                if (hasPendingLocalMutation) {
+                    val values = ContentValues().apply {
+                        put("account_id", accountId.toString())
+                        put("entry_id", change.entryId.toString())
+                        put("remote_revision", change.revision)
+                        put("change_id", change.changeId)
+                        put("remote_entry_json", change.entry.toJson().toString())
+                        put("received_at", Instant.now().toString())
+                    }
+                    val inserted = db.insertWithOnConflict(
+                        "sync_remote_conflicts", null, values, SQLiteDatabase.CONFLICT_IGNORE
+                    )
+                    if (inserted == -1L) ignored++ else conflicts++
+                } else {
+                    if (local == null) {
+                        db.insertOrThrow("watchlist_entries", null, entryValues(change.entry))
+                    } else {
+                        val updated = db.update(
+                            "watchlist_entries", entryValues(change.entry),
+                            "id = ?", arrayOf(change.entryId.toString())
+                        )
+                        check(updated == 1) { "Remote watchlist entry disappeared during apply" }
+                    }
+                    applied++
+                }
+            }
+
+            if (newCursor > expectedCursor) {
+                val key = "watchlist_pull_cursor:$accountId"
+                val initial = ContentValues().apply {
+                    put("state_key", key)
+                    put("long_value", 0L)
+                }
+                db.insertWithOnConflict("sync_state", null, initial, SQLiteDatabase.CONFLICT_IGNORE)
+                val update = ContentValues().apply { put("long_value", newCursor) }
+                val advanced = db.update(
+                    "sync_state", update,
+                    "state_key = ? AND long_value = ?",
+                    arrayOf(key, expectedCursor.toString())
+                )
+                check(advanced == 1) { "Pull cursor changed during remote page transaction" }
+            }
+
+            RemotePageApplyResult(
+                cursorMatched = true,
+                appliedCount = applied,
+                conflictCount = conflicts,
+                ignoredCount = ignored,
+                cursor = newCursor
+            )
+        }
+    }
+
+    private fun readPullCursor(db: SQLiteDatabase, accountId: UUID): Long {
+        val key = "watchlist_pull_cursor:$accountId"
+        return db.query(
+            "sync_state", arrayOf("long_value"), "state_key = ?",
+            arrayOf(key), null, null, null, "1"
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+    }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         throw IllegalStateException("Database downgrade is not supported: $oldVersion -> $newVersion")
@@ -326,7 +447,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "jiangu-local.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
     }
 }
 
@@ -371,9 +492,12 @@ class SqliteWatchlistRepository(
     override suspend fun pullCursor(accountId: UUID): Long =
         database.getPullCursor(accountId)
 
-    override suspend fun advancePullCursor(
+    override suspend fun applyRemotePage(
         accountId: UUID,
         expectedCursor: Long,
-        newCursor: Long
-    ): Boolean = database.advancePullCursor(accountId, expectedCursor, newCursor)
+        newCursor: Long,
+        changes: List<RemoteWatchlistChange>
+    ): RemotePageApplyResult = database.applyRemotePage(
+        accountId, expectedCursor, newCursor, changes
+    )
 }
