@@ -42,4 +42,4 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests, lint and debug build
-        run: ./gradlew --no-daemon :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: ./gradlew --no-daemon :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
