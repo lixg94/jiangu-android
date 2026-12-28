@@ -9,7 +9,10 @@
 - [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
 - [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
 - [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI run #142 passed and compiled the instrumentation APK under strict dependency locking and verification.
-- [ ] Execute instrumentation tests on a real/KVM-capable device; capture and inspect actual screenshots. No device execution or screenshot acceptance has been completed.
+- [x] Add Android emulator execution of `:app:connectedDebugAndroidTest` to CI; execution result pending on this commit.
+- [ ] Confirm emulator test execution passes and inspect the uploaded instrumentation reports.
+- [ ] Add app unit tests; current CI reports `:app:testDebugUnitTest NO-SOURCE`, so no app unit tests are currently executed.
+- [ ] Capture and inspect actual device screenshots; no visual screenshot acceptance has been completed.
 
 ## P1 — shared foundations
 - [x] Extract :core:domain as a pure Kotlin module.
@@ -39,7 +42,8 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Complete design-system visual QA and accessibility checks using actual device screenshots.
-2. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
-3. Close provider authorization and account-permission questions; do not assume free real-time access.
-4. Begin the first market-data vertical only with a verified source and contract.
+1. Validate emulator-executed navigation tests and inspect their reports.
+2. Add process recreation, Android Back, and accessibility coverage.
+3. Complete screenshot-based design-system visual QA on a real device/emulator.
+4. Close provider authorization and account-permission questions; do not assume free real-time access.
+5. Begin the first market-data vertical only with a verified source and contract.
