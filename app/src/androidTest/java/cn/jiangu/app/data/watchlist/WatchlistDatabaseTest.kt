@@ -29,7 +29,7 @@ class WatchlistDatabaseTest {
         context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
         database = WatchlistDatabase(context)
         repository = SqliteWatchlistRepository(database)
-        repository.claim(workspaceAccount, confirmedLocalDataAdoption = false)
+        runBlocking { repository.claim(workspaceAccount, confirmedLocalDataAdoption = false) }
     }
 
     @After fun tearDown() {
