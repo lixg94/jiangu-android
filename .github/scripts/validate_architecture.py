@@ -7,18 +7,18 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 RULES = {
     "core/domain/src/main": (
-        r"^import\\s+(?:android|androidx|com\\.android|okhttp3|retrofit2|io\\.ktor|androidx\\.room|kotlinx\\.serialization)(?:\\.|\\s|$)",
+        r"^import\s+(?:android|androidx|com\.android|okhttp3|retrofit2|io\.ktor|androidx\.room|kotlinx\.serialization)(?:\.|\s|$)",
     ),
     "core/designsystem/src/main": (
-        r"^import\\s+cn\\.jiangu\\.app\\.domain(?:\\.|\\s|$)",
-        r"^import\\s+cn\\.jiangu\\.app\\.data(?:\\.|\\s|$)",
-        r"^import\\s+cn\\.jiangu\\.app\\.network(?:\\.|\\s|$)",
-        r"^import\\s+(?:okhttp3|retrofit2|io\\.ktor|androidx\\.room)(?:\\.|\\s|$)",
+        r"^import\s+cn\.jiangu\.app\.domain(?:\.|\s|$)",
+        r"^import\s+cn\.jiangu\.app\.data(?:\.|\s|$)",
+        r"^import\s+cn\.jiangu\.app\.network(?:\.|\s|$)",
+        r"^import\s+(?:okhttp3|retrofit2|io\.ktor|androidx\.room)(?:\.|\s|$)",
     ),
     "app/src/main": (
-        r"^import\\s+cn\\.jiangu\\.app\\.data(?:\\.|\\s|$)",
-        r"^import\\s+cn\\.jiangu\\.app\\.network(?:\\.|\\s|$)",
-        r"^import\\s+(?:okhttp3|retrofit2|io\\.ktor|androidx\\.room)(?:\\.|\\s|$)",
+        r"^import\s+cn\.jiangu\.app\.data(?:\.|\s|$)",
+        r"^import\s+cn\.jiangu\.app\.network(?:\.|\s|$)",
+        r"^import\s+(?:okhttp3|retrofit2|io\.ktor|androidx\.room)(?:\.|\s|$)",
     ),
 }
 
@@ -41,7 +41,7 @@ for source_root, patterns in RULES.items():
 domain_build = (ROOT / "core/domain/build.gradle.kts").read_text(encoding="utf-8")
 if 'id("org.jetbrains.kotlin.jvm")' not in domain_build:
     violations.append("core/domain must remain a Kotlin/JVM module")
-if re.search(r'id\\("com\\.android\\.(?:application|library)"\\)', domain_build):
+if re.search(r'id\("com\.android\.(?:application|library)"\)', domain_build):
     violations.append("core/domain must not apply an Android Gradle plugin")
 
 if violations:
