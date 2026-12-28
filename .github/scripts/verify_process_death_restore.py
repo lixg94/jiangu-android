@@ -59,11 +59,34 @@ def nodes_for_label(root: ET.Element, label: str) -> list[ET.Element]:
     ]
 
 
+def ancestors_by_node(root: ET.Element) -> dict[ET.Element, ET.Element]:
+    return {
+        child: parent
+        for parent in root.iter("node")
+        for child in parent.findall("node")
+    }
+
+
+def related_nodes(root: ET.Element, label: str) -> list[ET.Element]:
+    parents = ancestors_by_node(root)
+    related = []
+    for node in nodes_for_label(root, label):
+        current = node
+        related.append(current)
+        while current in parents:
+            current = parents[current]
+            related.append(current)
+    return related
+
+
 def is_selected(root: ET.Element, label: str) -> bool:
+    # Compose's selected semantic may be exposed on the clickable
+    # NavigationBarItem parent rather than its Text child.
     return any(
         node.attrib.get("selected") == "true"
+        or node.attrib.get("checked") == "true"
         or node.attrib.get("stateDescription", "").lower() in {"selected", "已选中"}
-        for node in nodes_for_label(root, label)
+        for node in related_nodes(root, label)
     )
 
 
@@ -136,11 +159,24 @@ def main() -> None:
             "Could not find the visible '自选' label in UI hierarchy; "
             "hierarchy saved for diagnosis"
         )
-    bounds = next(
-        (node.attrib.get("bounds", "") for node in candidates
-         if node.attrib.get("bounds")),
-        "",
-    )
+    parents = ancestors_by_node(root)
+    bounds = ""
+    for candidate in candidates:
+        current = candidate
+        while current is not None:
+            candidate_bounds = current.attrib.get("bounds", "")
+            if candidate_bounds and current.attrib.get("clickable") == "true":
+                bounds = candidate_bounds
+                break
+            current = parents.get(current)
+        if bounds:
+            break
+    if not bounds:
+        bounds = next(
+            (node.attrib.get("bounds", "") for node in candidates
+             if node.attrib.get("bounds")),
+            "",
+        )
     if not bounds:
         raise AssertionError("The '自选' navigation node has no screen bounds")
     left_top, right_bottom = bounds.strip("[]").split("][")
