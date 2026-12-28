@@ -16,7 +16,7 @@
 - [x] Preserve tab back stacks with save/restore state and single-top navigation.
 - [ ] Add Compose screenshot/previews and accessibility tests; preview exists but visual acceptance requires screenshot-based review.
 - [x] Add CI architecture boundary validation for current source-import boundaries.
-- [ ] Extend architecture validation to enforce the Gradle project dependency graph, not only Kotlin source imports.
+- [x] Extend architecture validation to enforce the exact direct Gradle project dependency allowlist; third-party transitive exposure remains outside this guard.
 - [ ] Review navigation behavior on device, including process recreation and Android back behavior.
 
 ## P2 — data foundation
@@ -38,7 +38,7 @@
 
 ## Current execution order
 1. Confirm strict dependency locking and verification pass on a clean CI run using only committed metadata.
-2. Extend architecture checks to the Gradle project dependency graph.
+2. Verify the direct module dependency allowlist in CI; add transitive dependency policy only when adapter/data modules are introduced.
 3. Complete design-system visual QA and accessibility checks using actual device screenshots.
 4. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
 5. Close provider authorization and account-permission questions; do not assume free real-time access.
