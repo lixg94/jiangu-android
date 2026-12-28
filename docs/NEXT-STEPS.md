@@ -41,7 +41,8 @@
 - [x] Add Supabase CLI project config and dedicated reproducible local database CI workflow; Supabase Database CI #24 passed fresh local stack startup, all three migrations, all 22 pgTAP assertions, and clean shutdown.
 - [x] Finalize provider-neutral domain records, local persistence, account-scoped outbox and atomic durable pull-page application.
 - [x] Add typed Supabase wire DTO/serializer adapter and contract tests (9 cases). Explicit snake_case mapping, strict unknown-field rejection, account ownership checks and pull-envelope consistency checks are covered; Android CI #219 passed. This is a wire adapter only: no network transport or cloud project connection exists yet.
-- [ ] Add Supabase email OTP and secure session lifecycle.
+- [x] Define provider-neutral email OTP/session contracts and fail-closed workspace-account guard; add pure Kotlin tests for matching, mismatched, restored and unbound workspace cases. This is domain policy only, not a live Auth implementation.
+- [ ] Implement the Supabase Auth adapter, secure Android session persistence and deep-link/OTP verification against a selected stable SDK version.
 - [ ] Implement WorkManager-based idempotent push/pull sync, server cursor, retries, tombstones and conflict recovery.
 - [ ] Verify two-device convergence, offline edits, retry-after-timeout, sign-out and restore behavior.
 - [ ] Add secrets scanning and confirm no service-role key/database password enters APK, repository or CI artifacts.
@@ -70,7 +71,7 @@
 ## Current execution order
 1. Accept Supabase Database CI #24 as the local database baseline: all three migrations replayed and all 22 pgTAP assertions passed.
 2. Complete the Supabase wire DTO/serializer adapter and its 9 contract tests; Android CI #219 passed, including `:app:testDebugUnitTest`.
-3. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation. A real Supabase project is still required for live authentication acceptance.
+3. Complete the Supabase Auth adapter and secure Android session lifecycle on a stable SDK version. The provider-neutral OTP/session contracts and workspace account guard are now implemented; pure Kotlin tests are added, pending CI. A real Supabase project is still required for live authentication acceptance.
 4. Wire the conflict screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
 5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
 6. Complete visual QA and accessibility for watchlist and conflict states.
