@@ -45,18 +45,19 @@ except ET.ParseError as exc:
     fail(f"invalid verification metadata XML: {exc}")
 
 root = tree.getroot()
-if root.tag != "verification-metadata":
+namespace = "{https://schema.gradle.org/dependency-verification}"
+if root.tag != f"{namespace}verification-metadata":
     fail(f"unexpected XML root: {root.tag}")
 
-configuration = root.find("./configuration")
+configuration = root.find(f"./{namespace}configuration")
 if configuration is None:
     fail("verification metadata is missing its configuration section")
-if configuration.findtext("verify-metadata", default="").lower() != "true":
+if configuration.findtext(f"{namespace}verify-metadata", default="").lower() != "true":
     fail("metadata verification must be enabled")
-if configuration.findtext("verify-signatures", default="").lower() != "false":
+if configuration.findtext(f"{namespace}verify-signatures", default="").lower() != "false":
     fail("signature-verification policy changed; require explicit security review before adopting it")
 
-components = root.findall("./components/component")
+components = root.findall(f"./{namespace}components/{namespace}component")
 if not components:
     fail("verification metadata contains no components")
 
@@ -72,14 +73,14 @@ for component in components:
     if coordinate in seen_components:
         fail(f"duplicate component coordinate: {group}:{name}:{version}")
     seen_components.add(coordinate)
-    artifacts = component.findall("./artifact")
+    artifacts = component.findall(f"./{namespace}artifact")
     if not artifacts:
         fail(f"component has no artifact entries: {group}:{name}:{version}")
     for artifact in artifacts:
         artifact_name = artifact.get("name", "")
         if not artifact_name:
             fail(f"artifact name missing for {group}:{name}:{version}")
-        checksums = artifact.findall("./sha256")
+        checksums = artifact.findall(f"./{namespace}sha256")
         if not checksums:
             fail(f"artifact has no SHA-256 checksum: {group}:{name}:{version}:{artifact_name}")
         for checksum in checksums:
