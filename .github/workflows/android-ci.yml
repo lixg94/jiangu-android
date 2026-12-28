@@ -78,13 +78,13 @@ jobs:
           echo "Disk space after cleanup:"
           df -h /
 
-      - name: Run Compose UI tests on Android 36 emulator
+      - name: Run Compose UI tests on Android 15 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
-          # This app does not use Google Play services; use the smaller AOSP image
-          # to reduce emulator boot and memory pressure on software CPU emulation.
-          target: default
+          # App compiles/targets API 36; API 35 is used here as a lighter
+          # runtime compatibility check while API 36 TCG boot remains unstable.
+          api-level: 35
+          target: google_apis
           arch: x86_64
           profile: pixel_2
           cores: 2
@@ -97,8 +97,6 @@ jobs:
           pre-emulator-launch-script: config="$HOME/.android/avd/test.avd/config.ini"; sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=2048M/' "$config"; echo "Effective AVD data partition configuration:"; grep '^disk.dataPartition.size=' "$config"; test "$(grep -c '^disk.dataPartition.size=2048M$' "$config")" -ge 1
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
-            # Pull the screenshot captured by the instrumentation test while the
-            # app was already rendered and verified in the foreground.
             mkdir -p artifacts
             adb pull /sdcard/Android/data/cn.jiangu.app/files/jiangu-market.png artifacts/jiangu-market.png
             test -s artifacts/jiangu-market.png
@@ -107,7 +105,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jiangu-android-36-market-screenshot
+          name: jiangu-android-15-market-screenshot
           path: artifacts/jiangu-market.png
           if-no-files-found: warn
           retention-days: 7
