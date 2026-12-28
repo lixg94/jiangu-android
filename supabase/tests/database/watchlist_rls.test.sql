@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(15);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -73,6 +73,103 @@ select is(
     (select count(*)::int from public.watchlist_entries),
     1,
     'user B cannot delete user A rows'
+);
+
+
+-- Exercise the atomic RPC as user A: create, retry, compare-and-set, tombstone.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+
+select is(
+    (select outcome from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000005',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"初始备注","sort_order":0}'::jsonb,
+        null
+    )),
+    'applied',
+    'RPC creates an entry and records its operation receipt atomically'
+);
+
+select is(
+    (select result_revision from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000005',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"初始备注","sort_order":0}'::jsonb,
+        null
+    )),
+    1::bigint,
+    'retrying the same operation ID returns the original revision'
+);
+
+select is(
+    (select count(*)::int from public.watchlist_sync_operations
+     where operation_id = '50000000-0000-0000-0000-000000000005'),
+    1,
+    'idempotent retry creates only one receipt'
+);
+
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000005',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"changed payload","sort_order":0}'::jsonb,
+        null
+    )$,
+    'P0001',
+    'operation id reused with different payload',
+    'reusing an operation ID with a different payload is rejected'
+);
+
+select is(
+    (select outcome from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000006',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"stale write","sort_order":0}'::jsonb,
+        0
+    )),
+    'conflict',
+    'stale base revision returns conflict without overwriting'
+);
+
+select is(
+    (select result_revision from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000007',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"updated","sort_order":0}'::jsonb,
+        1
+    )),
+    2::bigint,
+    'compare-and-set update advances revision'
+);
+
+select is(
+    (select result_revision from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000008',
+        'DELETE',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"updated","sort_order":0}'::jsonb,
+        2
+    )),
+    3::bigint,
+    'delete mutation records a new revision'
+);
+
+select ok(
+    (select deleted_at is not null from public.watchlist_entries
+     where id = '40000000-0000-0000-0000-000000000004'),
+    'delete is stored as a tombstone, not a physical delete'
+);
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
+
+select is(
+    (select outcome from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000009',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"cross-user","sort_order":0}'::jsonb,
+        3
+    )),
+    'conflict',
+    'user B cannot mutate user A entry through the security-definer RPC'
 );
 
 select * from finish();
