@@ -37,10 +37,11 @@
 - [x] Promote cloud sync to the product baseline; offline and signed-out use remain supported.
 - [x] Extend WATCHLIST-MVP.md with durable outbox, tombstones, conflict handling and two-device acceptance criteria.
 - [x] Add initial Supabase watchlist SQL migration with per-user RLS policies and revision trigger.
-- [x] Add pgTAP coverage for cross-user read/write isolation and explicitly enable pgTAP for the ephemeral local database test run; CI execution is pending.
-- [x] Add Supabase CLI project config (`supabase/config.toml`) and a dedicated reproducible local database CI workflow; the first workflow run remains pending.
-- [ ] Finalize provider-neutral domain records, local persistence and atomic durable outbox.
-- [ ] Add Supabase project schema migrations, RLS integration tests and auth email OTP.
+- [x] Add 22 pgTAP assertions for cross-user isolation, idempotent mutation receipts, revision conflicts, tombstones and private cursor feed.
+- [x] Add Supabase CLI project config and dedicated reproducible local database CI workflow; Supabase Database CI #24 passed fresh local stack startup, all three migrations, all 22 pgTAP assertions, and clean shutdown.
+- [x] Finalize provider-neutral domain records, local persistence, account-scoped outbox and atomic durable pull-page application.
+- [ ] Add a typed Supabase wire DTO/serializer adapter and contract tests. Current local JSON uses camelCase while the SQL RPC/feed uses snake_case; no transport is implemented, so this mismatch must be resolved before auth or sync networking is wired.
+- [ ] Add Supabase email OTP and secure session lifecycle.
 - [ ] Implement WorkManager-based idempotent push/pull sync, server cursor, retries, tombstones and conflict recovery.
 - [ ] Verify two-device convergence, offline edits, retry-after-timeout, sign-out and restore behavior.
 - [ ] Add secrets scanning and confirm no service-role key/database password enters APK, repository or CI artifacts.
@@ -67,11 +68,12 @@
 - [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Run the new Supabase Database CI workflow; inspect migration replay and every pgTAP result before accepting the local database baseline.
-2. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
-3. Wire the conflict screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
-4. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
-5. Complete visual QA and accessibility for watchlist and conflict states.
+1. Accept Supabase Database CI #24 as the local database baseline: all three migrations replayed and all 22 pgTAP assertions passed.
+2. Resolve the camelCase/snake_case transport contract with explicit DTO mapping and automated round-trip/API contract tests.
+3. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
+4. Wire the conflict screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
+5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
+6. Complete visual QA and accessibility for watchlist and conflict states.
 7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
 8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
 9. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
