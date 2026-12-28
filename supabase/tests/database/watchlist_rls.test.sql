@@ -29,6 +29,7 @@ select throws_ok(
     $$insert into public.watchlist_entries (id, user_id, security_id, symbol, display_name, exchange)
       values ('30000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-0000000000b2', 'SSE:601000', '601000', '测试证券', 'SSE')$$,
     '42501',
+    'new row violates row-level security policy for table "watchlist_entries"',
     'user A cannot spoof user B ownership'
 );
 
