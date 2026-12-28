@@ -129,6 +129,34 @@ class WatchlistDatabaseTest {
         assertEquals(7L, secondUpdate.baseRemoteRevision)
     }
 
+    @Test fun acknowledgementCannotSkipEarlierMutationForSameEntry() = runBlocking {
+        val item = entry()
+        repository.add(item)
+        repository.updateNote(item.id, "后续修改")
+
+        val create = repository.pending().single()
+        val update = database.readableDatabase.query(
+            "sync_outbox", arrayOf("operation_id"), "entry_id = ?",
+            arrayOf(item.id.toString()), null, null, "rowid ASC", "1, 1"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            UUID.fromString(cursor.getString(0))
+        }
+
+        try {
+            repository.acknowledge(mapOf(update to 2L))
+            fail("A successor mutation must not be acknowledged before its predecessor")
+        } catch (_: IllegalStateException) {
+            // Out-of-order acknowledgement is rejected atomically.
+        }
+
+        assertEquals(create.operationId, repository.pending().single().operationId)
+        repository.acknowledge(mapOf(create.operationId to 1L))
+        val successor = repository.pending().single()
+        assertEquals(update, successor.operationId)
+        assertEquals(1L, successor.baseRemoteRevision)
+    }
+
     @Test fun pullCursorIsDurableAccountScopedAndCompareAndSet() = runBlocking {
         val accountA = UUID.randomUUID()
         val accountB = UUID.randomUUID()
