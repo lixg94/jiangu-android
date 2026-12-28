@@ -15,6 +15,7 @@ import cn.jiangu.app.domain.model.SyncOperationType
 import cn.jiangu.app.domain.model.WatchlistEntry
 import cn.jiangu.app.domain.model.WatchlistValidator
 import cn.jiangu.app.domain.model.WatchlistValidationResult
+import cn.jiangu.app.domain.repository.LocalWorkspaceAccountRepository
 import cn.jiangu.app.domain.repository.PendingSyncRepository
 import cn.jiangu.app.domain.repository.SyncCursorRepository
 import cn.jiangu.app.domain.repository.WatchlistRepository
@@ -555,7 +556,12 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 /** Android implementation of both durable local watchlist and outbox contracts. */
 class SqliteWatchlistRepository(
     private val database: WatchlistDatabase
-) : WatchlistRepository, PendingSyncRepository, SyncCursorRepository {
+) : WatchlistRepository, PendingSyncRepository, SyncCursorRepository, LocalWorkspaceAccountRepository {
+    override suspend fun boundAccountId(): UUID? = database.getWorkspaceAccountId()
+
+    override suspend fun claim(accountId: UUID, confirmedLocalDataAdoption: Boolean) =
+        database.claimWorkspace(accountId, confirmedLocalDataAdoption)
+
     override suspend fun listActive(): List<WatchlistEntry> = database.getActiveEntries()
     override suspend fun add(entry: WatchlistEntry) = database.insertEntryAndOutbox(entry)
 
