@@ -198,16 +198,43 @@ def main() -> None:
 
     # Home backgrounds the task and allows Android to save Activity state.
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    time.sleep(2)
+    time.sleep(3)
+
+    # Prove the app is no longer the resumed Activity before attempting a
+    # low-impact ActivityManager kill. This avoids mistaking a failed HOME
+    # transition for an OS process-restoration test.
+    activity_dump = adb("shell", "dumpsys", "activity", "activities")
+    resumed_lines = [
+        line for line in activity_dump.splitlines()
+        if "mResumedActivity" in line or "topResumedActivity" in line
+    ]
+    if any(PACKAGE in line for line in resumed_lines):
+        raise AssertionError(
+            "HOME did not move Jiangu out of the resumed state; "
+            f"resumed activity lines: {resumed_lines}"
+        )
+
     adb("shell", "am", "kill", PACKAGE)
     deadline = time.monotonic() + 15
     after_kill_pid = pid()
     while after_kill_pid is not None and time.monotonic() < deadline:
         time.sleep(1)
         after_kill_pid = pid()
+
+    # Some emulator builds keep an otherwise background process alive after
+    # am kill (for example while instrumentation services are attached).
+    # A shell SIGKILL is still a genuine kernel process death and preserves
+    # the task in Recents; unlike force-stop, it does not mark the package
+    # stopped or deliberately clear its task.
+    if after_kill_pid is not None:
+        adb("shell", "kill", "-9", str(after_kill_pid))
+        deadline = time.monotonic() + 15
+        while after_kill_pid is not None and time.monotonic() < deadline:
+            time.sleep(1)
+            after_kill_pid = pid()
     if after_kill_pid is not None:
         raise AssertionError(
-            f"am kill did not terminate the background app process (pid={after_kill_pid})"
+            f"OS could not terminate the background app process (pid={after_kill_pid})"
         )
 
     # Start the explicit launcher Activity. Android resolves the existing task
