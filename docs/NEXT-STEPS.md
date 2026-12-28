@@ -8,7 +8,7 @@
 - [x] Generate, structurally review, and commit the three module lockfiles and SHA-256 verification metadata on the dependency-governance branch.
 - [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
 - [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
-- [x] Add Compose instrumentation coverage for the five primary tabs on the navigation QA branch; tests compile, but have not yet been executed on a real/KVM-capable device.
+- [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI now compiles the instrumentation APK under strict dependency locking and verification (pending this branch's CI result).
 - [ ] Execute instrumentation tests on a real/KVM-capable device and inspect the captured screenshot; emulator smoke test remains outstanding.
 
 ## P1 — shared foundations
