@@ -11,6 +11,7 @@ import cn.jiangu.app.domain.model.WatchlistValidator
 import java.time.Instant
 import java.util.UUID
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
