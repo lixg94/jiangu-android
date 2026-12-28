@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import java.io.File
-import java.io.FileOutputStream
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -28,12 +27,9 @@ class MainNavigationTest {
 
         // Capture the actual app screen while the instrumented test owns the foreground.
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val screenshot = UiDevice.getInstance(instrumentation).takeScreenshot()
         val output = File(instrumentation.targetContext.getExternalFilesDir(null), "jiangu-market.png")
-        FileOutputStream(output).use { stream ->
-            check(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)) {
-                "Failed to encode emulator screenshot"
-            }
+        check(UiDevice.getInstance(instrumentation).takeScreenshot(output)) {
+            "Failed to capture emulator screenshot"
         }
     }
 
