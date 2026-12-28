@@ -28,7 +28,7 @@
 - [x] Add CI architecture boundary validation for current source-import boundaries.
 - [x] Extend architecture validation to enforce the exact direct Gradle project dependency allowlist; third-party transitive exposure remains outside this guard.
 - [x] Verify Android Back, tab destination restoration, and Activity recreation on an API 35 emulator (CI #157 and #158).
-- [ ] Verify true OS process-death/task restoration separately; `ActivityScenario.recreate()` tests Activity recreation and must not be represented as a process-death test.
+- [x] Verify true OS process-death/task restoration on the API 35 emulator. CI run [#167](https://github.com/lixg94/jiangu-android/actions/runs/52253156514) passed on commit `4d94cf2`; the host-side test confirmed the app PID changed from 4305 to 4511 and the existing task restored Watchlist content plus selected-tab state. The test uses HOME, `am kill` with a background-only SIGKILL fallback (never force-stop), then relaunches the existing task.
 
 ## P2 — data foundation
 - [x] Define quote integrity contract and deterministic structural checks.
@@ -48,9 +48,9 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Design a deterministic emulator-level OS process-death/task-restoration test; it must background the app, kill only the app process (not force-stop/clear its task), relaunch the existing task, and assert restored destination state. Prove the test distinguishes process death from Activity recreation before adopting it.
-2. Add meaningful app unit tests; `:app:testDebugUnitTest` still reports `NO-SOURCE`.
-3. Complete screenshot-based design-system visual QA and accessibility checks on a real device/emulator.
-4. Independently review dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
-5. Close provider authorization and account-permission questions; do not assume free real-time access.
-6. Begin the first market-data vertical only with a verified source and contract.
+1. Add app unit tests; `:app:testDebugUnitTest` still reports `NO-SOURCE`.
+2. Complete screenshot-based design-system visual QA and accessibility checks on a real device/emulator.
+3. Independently review dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
+4. Close provider authorization and account-permission questions; do not assume free real-time access.
+5. Begin the first market-data vertical only with a verified source and contract.
+
