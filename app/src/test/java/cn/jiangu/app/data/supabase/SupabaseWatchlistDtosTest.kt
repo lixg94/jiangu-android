@@ -93,7 +93,10 @@ class SupabaseWatchlistDtosTest {
         assertEquals(19L, change.changeId)
         assertEquals(entryId.toString(), change.entryId)
         assertEquals(4L, change.revision)
-        assertEquals(entryId, change.entry.toDomain(accountId).id)
+        val mapped = change.toDomain(accountId)
+        assertEquals(entryId, mapped.entry.id)
+        assertEquals(19L, mapped.changeId)
+        assertEquals(4L, mapped.revision)
         assertEquals(updatedAt, Instant.parse(change.changedAt))
     }
 
