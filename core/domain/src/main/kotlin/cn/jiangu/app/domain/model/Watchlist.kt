@@ -69,6 +69,3 @@ object WatchlistValidator {
         return WatchlistValidationResult.Valid
     }
 }
-
-fun SecurityId.Companion.from(exchange: Exchange, symbol: String): SecurityId =
-    SecurityId("${exchange.name}:${symbol.trim()}")
