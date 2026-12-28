@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.espresso.Espresso.pressBack
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,38 @@ class MainNavigationTest {
         listOf("行情", "选股", "策略", "自选", "我的").forEach { label ->
             composeRule.onNodeWithText(label).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun androidBackReturnsToMarketAfterSwitchingTabs() {
+        composeRule.onNodeWithTag("nav_选股").performClick()
+        composeRule.onNodeWithText("把筛选条件变成可解释的研究结果").assertIsDisplayed()
+        pressBack()
+        composeRule.onNodeWithText("市场概览").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_行情").assertIsSelected()
+    }
+
+    @Test
+    fun switchingAwayAndBackRestoresTheSelectedTabDestination() {
+        composeRule.onNodeWithTag("nav_策略").performClick()
+        composeRule.onNodeWithText("研究、验证，而不是自动交易").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_选股").performClick()
+        composeRule.onNodeWithText("把筛选条件变成可解释的研究结果").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_策略").performClick()
+        composeRule.onNodeWithText("研究、验证，而不是自动交易").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_策略").assertIsSelected()
+    }
+
+    @Test
+    fun selectedTabSurvivesActivityRecreation() {
+        composeRule.onNodeWithTag("nav_自选").performClick()
+        composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_自选").assertIsSelected()
     }
 
     @Test
