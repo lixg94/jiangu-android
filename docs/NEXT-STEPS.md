@@ -8,15 +8,15 @@
 - [x] Generate, structurally review, and commit the three module lockfiles and SHA-256 verification metadata on the dependency-governance branch.
 - [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
 - [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
-- [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI now compiles the instrumentation APK under strict dependency locking and verification (pending this branch's CI result).
-- [ ] Execute instrumentation tests on a real/KVM-capable device and inspect the captured screenshot; emulator smoke test remains outstanding.
+- [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI run #142 passed and compiled the instrumentation APK under strict dependency locking and verification.
+- [ ] Execute instrumentation tests on a real/KVM-capable device; capture and inspect actual screenshots. No device execution or screenshot acceptance has been completed.
 
 ## P1 — shared foundations
 - [x] Extract :core:domain as a pure Kotlin module.
 - [x] Extract :core:designsystem with theme, tokens and shared components.
 - [x] Add typed Navigation Compose routes for the five primary tabs and security detail.
 - [x] Preserve tab back stacks with save/restore state and single-top navigation.
-- [ ] Add Compose screenshot/previews and accessibility tests; preview exists but visual acceptance requires screenshot-based review.
+- [ ] Add Compose screenshot/previews and accessibility tests; previews exist, but visual acceptance requires screenshot-based review.
 - [x] Add CI architecture boundary validation for current source-import boundaries.
 - [x] Extend architecture validation to enforce the exact direct Gradle project dependency allowlist; third-party transitive exposure remains outside this guard.
 - [ ] Review navigation behavior on device, including process recreation and Android back behavior.
