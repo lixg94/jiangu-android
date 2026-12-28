@@ -362,10 +362,16 @@ class WatchlistDatabaseTest {
             // Fail closed before changing local revision or deleting the outbox row.
         }
         try {
-            repository.applyRemotePage(otherAccount, 0L, 1L, emptyList())
+            repository.applyRemotePage(otherAccount, 0L, 0L, emptyList())
             fail("A different account must not apply a remote page")
         } catch (_: IllegalStateException) {
             // Fail closed before reading or advancing the other account's cursor.
+        }
+        try {
+            repository.recordFailure(otherAccount, operation.operationId, "wrong account")
+            fail("A different account must not mutate retry state")
+        } catch (_: IllegalStateException) {
+            // Retry metadata is also account-scoped.
         }
         try {
             repository.claim(otherAccount, confirmedLocalDataAdoption = true)
