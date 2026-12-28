@@ -122,7 +122,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         remoteRevisionsByEntry.forEach { (entryId, revision) ->
             db.execSQL(
                 "UPDATE watchlist_entries SET remote_revision = MAX(COALESCE(remote_revision, 0), ?) WHERE id = ?",
-                arrayOf(revision, entryId.toString())
+                arrayOf<Any>(revision, entryId.toString())
             )
         }
         operationIds.forEach { operationId ->
@@ -131,10 +131,6 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     fun recordFailure(operationId: UUID, message: String) = inTransaction { db ->
-        val values = ContentValues().apply {
-            put("attempt_count", "attempt_count + 1")
-            put("last_error", message.take(2_000))
-        }
         db.execSQL(
             "UPDATE sync_outbox SET attempt_count = attempt_count + 1, last_error = ? WHERE operation_id = ?",
             arrayOf(message.take(2_000), operationId.toString())
