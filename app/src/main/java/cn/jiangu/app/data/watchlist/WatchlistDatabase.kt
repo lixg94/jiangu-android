@@ -299,7 +299,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         val db = readableDatabase
         requireWorkspaceAccount(db, accountId)
         return db.rawQuery(
-            """SELECT c.entry_id, c.remote_revision, c.change_id,
+            """SELECT c.entry_id, c.remote_revision AS conflict_remote_revision, c.change_id,
                       c.remote_entry_json, c.received_at, e.*
                FROM sync_remote_conflicts AS c
                JOIN watchlist_entries AS e ON e.id = c.entry_id
@@ -318,7 +318,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             buildList {
                 while (cursor.moveToNext()) {
                     val entryId = UUID.fromString(cursor.getString(cursor.getColumnIndexOrThrow("entry_id")))
-                    val revision = cursor.getLong(cursor.getColumnIndexOrThrow("remote_revision"))
+                    val revision = cursor.getLong(cursor.getColumnIndexOrThrow("conflict_remote_revision"))
                     add(WatchlistConflict(
                         accountId = accountId,
                         entryId = entryId,
