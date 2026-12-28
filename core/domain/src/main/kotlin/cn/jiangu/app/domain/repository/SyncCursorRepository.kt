@@ -1,18 +1,26 @@
 package cn.jiangu.app.domain.repository
 
+import cn.jiangu.app.domain.model.RemotePageApplyResult
+import cn.jiangu.app.domain.model.RemoteWatchlistChange
 import java.util.UUID
 
 /**
- * Durable per-account pull cursor. Advance only after the corresponding remote page
- * has been applied locally; compare-and-set prevents concurrent workers from skipping pages.
+ * Durable per-account pull state. A remote page and its cursor must be committed
+ * together so a crash cannot advance the cursor past unapplied data.
  */
 interface SyncCursorRepository {
     suspend fun pullCursor(accountId: UUID): Long
 
-    /** Returns false when another worker already moved the cursor from expectedCursor. */
-    suspend fun advancePullCursor(
+    /**
+     * Applies the full page and advances the cursor atomically.
+     *
+     * Returns cursorMatched=false without applying anything when another worker
+     * has already moved the cursor away from expectedCursor.
+     */
+    suspend fun applyRemotePage(
         accountId: UUID,
         expectedCursor: Long,
-        newCursor: Long
-    ): Boolean
+        newCursor: Long,
+        changes: List<RemoteWatchlistChange>
+    ): RemotePageApplyResult
 }
