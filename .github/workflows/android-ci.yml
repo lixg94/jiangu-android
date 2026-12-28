@@ -47,4 +47,4 @@ jobs:
       - name: Verify committed dependency locks and checksums
         run: |
           python3 .github/scripts/validate_dependency_metadata.py
-          ./gradlew --no-daemon --dependency-verification=strict :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+          ./gradlew --no-daemon --dependency-verification=strict :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
