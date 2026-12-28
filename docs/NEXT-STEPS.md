@@ -5,7 +5,7 @@
 - [x] Pin Gradle distribution checksum and validate wrapper in CI.
 - [x] Run unit tests, Android lint and Debug build on CI for the starter baseline.
 - [x] Confirm modular build and tests are green (GitHub Actions run #109).
-- [x] Enable Gradle dependency locking and CI generation of SHA-256 verification metadata; generate and structurally review the CI artifact (latest validation CI run #112).
+- [x] Enable Gradle dependency locking and CI generation of SHA-256 verification metadata; generate and structurally review the CI artifact (latest validation CI run #122).
 - [ ] Commit the complete reviewed lockfiles and checksum metadata, then remove generation flags and enable strict verification.
 - [ ] Add release build and emulator/instrumentation smoke test.
 
@@ -36,7 +36,7 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Materialize the complete reviewed lock/checksum artifact from successful CI run #112 in the branch, then enable strict dependency verification and rerun CI.
+1. Materialize the complete reviewed lock/checksum artifact from successful CI run #122 in the branch, then enable strict dependency verification and rerun CI.
 2. Expand architecture checks as data/network modules are introduced; current CI guard protects existing source-import boundaries.
 3. Complete design-system visual QA and accessibility checks using actual device screenshots.
 4. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
