@@ -42,4 +42,4 @@ This is a structural and provenance review, not a semantic approval of every tra
 
 ## Scope and limitations
 
-This baseline covers dependencies resolved by the current CI verification build. Future modules and configurations must be added to the lock baseline before they are considered covered. The architecture validator currently checks source imports and selected plugin boundaries; it is not yet a complete Gradle project-dependency-graph policy.
+This baseline covers dependencies resolved by the current CI verification build. Future modules and configurations must be added to the lock baseline before they are considered covered. The architecture validator checks source imports and an exact allowlist of direct Gradle project edges. It does not yet inspect third-party transitive dependency exposure.
