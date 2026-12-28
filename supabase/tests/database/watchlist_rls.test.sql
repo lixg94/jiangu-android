@@ -102,12 +102,12 @@ select is(
 );
 
 select throws_ok(
-    $select * from public.apply_watchlist_mutation(
+    $$select * from public.apply_watchlist_mutation(
         '50000000-0000-0000-0000-000000000005',
         'UPSERT',
         '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"changed payload","sort_order":0}'::jsonb,
         null
-    )$,
+    )$$,
     'P0001',
     'operation id reused with different payload',
     'reusing an operation ID with a different payload is rejected'
