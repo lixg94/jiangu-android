@@ -66,13 +66,12 @@ select is(
     'user B row is owned by user B'
 );
 
-delete from public.watchlist_entries
-where id = '10000000-0000-0000-0000-000000000001';
-
-select is(
-    (select count(*)::int from public.watchlist_entries),
-    1,
-    'user B cannot delete user A rows'
+select throws_ok(
+    $delete from public.watchlist_entries
+      where id = '10000000-0000-0000-0000-000000000001'$,
+    '42501',
+    'permission denied for table watchlist_entries',
+    'clients cannot physically delete rows and bypass tombstone synchronization'
 );
 
 
@@ -200,6 +199,13 @@ select ok(
 );
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
+
+select throws_ok(
+    $select * from public.watchlist_change_log$,
+    '42501',
+    'permission denied for table watchlist_change_log',
+    'authenticated clients cannot read the private change log directly'
+);
 
 select is(
     (select count(*)::int from public.pull_watchlist_changes(0, 500)),
