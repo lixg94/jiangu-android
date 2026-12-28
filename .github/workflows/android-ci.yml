@@ -44,18 +44,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Resolve dependencies and generate lock/checksum metadata
-        run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-
-      - name: Validate generated dependency governance metadata
-        run: python3 .github/scripts/validate_dependency_metadata.py
-
-      - name: Upload generated dependency governance files
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-dependency-governance
-          path: |
-            **/gradle.lockfile
-            gradle/verification-metadata.xml
-          if-no-files-found: error
-          retention-days: 7
+      - name: Verify committed dependency locks and checksums
+        run: |
+          python3 .github/scripts/validate_dependency_metadata.py
+          ./gradlew --no-daemon --dependency-verification=strict :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
