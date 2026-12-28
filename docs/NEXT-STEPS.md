@@ -4,8 +4,8 @@
 - [x] Commit Gradle wrapper scripts, JAR and properties.
 - [x] Pin Gradle distribution checksum and validate wrapper in CI.
 - [x] Run unit tests, Android lint and Debug build on CI for the starter baseline.
-- [x] Confirm modular build and tests are green (GitHub Actions run #77; navigation changes await their own CI run).
-- [ ] Add dependency locking and dependency verification.
+- [x] Confirm modular build and tests are green (GitHub Actions run #109).
+- [x] Enable Gradle dependency locking and CI generation of SHA-256 verification metadata; review and commit generated baselines before strict enforcement.
 - [ ] Add release build and emulator/instrumentation smoke test.
 
 ## P1 — shared foundations
@@ -35,8 +35,9 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Verify the typed navigation changes with CI and device-level back navigation/process-restoration checks.
-2. Complete design-system visual QA and accessibility checks using actual screenshots.
-3. Add dependency locking/verification and architecture tests.
-4. Close provider authorization and account-permission questions; do not assume free real-time access.
-5. Begin the first market-data vertical only with a verified source and contract.
+1. Generate, review and commit dependency lock/checksum baselines, then enable strict dependency verification.
+2. Add architecture tests preventing UI-to-data-source coupling.
+3. Complete design-system visual QA and accessibility checks using actual device screenshots.
+4. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
+5. Close provider authorization and account-permission questions; do not assume free real-time access.
+6. Begin the first market-data vertical only with a verified source and contract.
