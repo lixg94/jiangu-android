@@ -2,7 +2,7 @@ name: Supabase Database CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/foundations-ci]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-ci.yml"
