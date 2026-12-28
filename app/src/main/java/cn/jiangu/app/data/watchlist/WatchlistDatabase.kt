@@ -173,6 +173,23 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: return@forEach
 
+            // Acknowledgement must follow the per-entry outbox order. A caller
+            // cannot skip an older mutation and advance a successor's base revision.
+            val hasEarlierMutation = db.rawQuery(
+                """SELECT EXISTS(
+                    SELECT 1
+                    FROM sync_outbox AS current
+                    JOIN sync_outbox AS earlier
+                      ON earlier.entry_id = current.entry_id
+                     AND earlier.rowid < current.rowid
+                    WHERE current.operation_id = ?
+                )""".trimIndent(),
+                arrayOf(operationId.toString())
+            ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
+            check(!hasEarlierMutation) {
+                "Cannot acknowledge a watchlist mutation before its predecessors"
+            }
+
             db.execSQL(
                 """UPDATE watchlist_entries
                    SET remote_revision = MAX(COALESCE(remote_revision, 0), ?)
