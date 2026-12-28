@@ -90,14 +90,11 @@ jobs:
           pre-emulator-launch-script: config="$HOME/.android/avd/test.avd/config.ini"; sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=2048M/' "$config"; echo "Effective AVD data partition configuration:"; grep '^disk.dataPartition.size=' "$config"; test "$(grep -c '^disk.dataPartition.size=2048M$' "$config")" -ge 1
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
-            # connectedAndroidTest may leave the target app uninstalled on some runner images.
-            # Reinstall the exact debug APK before launching it for the screenshot.
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop cn.jiangu.app
-            adb shell monkey -p cn.jiangu.app 1
-            sleep 5
+            # Pull the screenshot captured by the instrumentation test while the
+            # app was already rendered and verified in the foreground.
             mkdir -p artifacts
-            adb exec-out screencap -p > artifacts/jiangu-market.png
+            adb pull /sdcard/Android/data/cn.jiangu.app/files/jiangu-market.png artifacts/jiangu-market.png
+            test -s artifacts/jiangu-market.png
 
       - name: Upload emulator screenshot
         if: always()
