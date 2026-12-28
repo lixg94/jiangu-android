@@ -4,6 +4,7 @@ import android.content.ContentValues
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cn.jiangu.app.domain.model.Exchange
+import cn.jiangu.app.domain.model.RemoteWatchlistChange
 import cn.jiangu.app.domain.model.Security
 import cn.jiangu.app.domain.model.SecurityId
 import cn.jiangu.app.domain.model.SyncOperationType
@@ -157,18 +158,28 @@ class WatchlistDatabaseTest {
         assertEquals(1L, successor.baseRemoteRevision)
     }
 
-    @Test fun pullCursorIsDurableAccountScopedAndCompareAndSet() = runBlocking {
+    @Test fun remotePageAndCursorCommitTogetherAndAreAccountScoped() = runBlocking {
         val accountA = UUID.randomUUID()
         val accountB = UUID.randomUUID()
-        assertEquals(0L, repository.pullCursor(accountA))
-        assertEquals(0L, repository.pullCursor(accountB))
+        val remoteA = entry("600010").copy(remoteRevision = 1L)
+        val remoteB = entry("600011").copy(remoteRevision = 1L)
 
-        assertTrue(repository.advancePullCursor(accountA, 0L, 42L))
-        assertFalse(repository.advancePullCursor(accountA, 0L, 80L))
+        val appliedA = repository.applyRemotePage(
+            accountA, 0L, 42L,
+            listOf(RemoteWatchlistChange(42L, remoteA.id, 1L, remoteA))
+        )
+        assertTrue(appliedA.cursorMatched)
+        assertEquals(1, appliedA.appliedCount)
         assertEquals(42L, repository.pullCursor(accountA))
         assertEquals(0L, repository.pullCursor(accountB))
 
-        assertTrue(repository.advancePullCursor(accountB, 0L, 9L))
+        val appliedB = repository.applyRemotePage(
+            accountB, 0L, 9L,
+            listOf(RemoteWatchlistChange(9L, remoteB.id, 1L, remoteB))
+        )
+        assertTrue(appliedB.cursorMatched)
+        assertEquals(9L, repository.pullCursor(accountB))
+
         database.close()
         database = WatchlistDatabase(
             InstrumentationRegistry.getInstrumentation().targetContext
@@ -176,6 +187,95 @@ class WatchlistDatabaseTest {
         repository = SqliteWatchlistRepository(database)
         assertEquals(42L, repository.pullCursor(accountA))
         assertEquals(9L, repository.pullCursor(accountB))
+    }
+
+    @Test fun repeatedOrStaleRemoteRevisionCannotOverwriteNewerLocalSnapshot() = runBlocking {
+        val account = UUID.randomUUID()
+        val item = entry("600020")
+        val revisionTwo = item.copy(note = "云端版本二", remoteRevision = 2L)
+        val first = repository.applyRemotePage(
+            account, 0L, 10L,
+            listOf(RemoteWatchlistChange(10L, item.id, 2L, revisionTwo))
+        )
+        assertEquals(1, first.appliedCount)
+
+        val stale = item.copy(note = "过期版本一", remoteRevision = 1L)
+        val second = repository.applyRemotePage(
+            account, 10L, 11L,
+            listOf(RemoteWatchlistChange(11L, item.id, 1L, stale))
+        )
+        assertEquals(1, second.ignoredCount)
+        assertEquals("云端版本二", repository.listActive().single().note)
+        assertEquals(11L, repository.pullCursor(account))
+    }
+
+    @Test fun pendingLocalMutationIsPreservedAndRemoteSnapshotBecomesConflict() = runBlocking {
+        val account = UUID.randomUUID()
+        val local = entry("600030")
+        repository.add(local)
+        val remote = local.copy(note = "另一设备的修改", remoteRevision = 1L)
+        val result = repository.applyRemotePage(
+            account, 0L, 12L,
+            listOf(RemoteWatchlistChange(12L, local.id, 1L, remote))
+        )
+
+        assertEquals(1, result.conflictCount)
+        assertEquals("初始研究", repository.listActive().single().note)
+        assertEquals(1, repository.pending().size)
+        assertEquals(12L, repository.pullCursor(account))
+        val conflictCount = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_remote_conflicts WHERE account_id = ? AND entry_id = ?",
+            arrayOf(account.toString(), local.id.toString())
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(1, conflictCount)
+    }
+
+    @Test fun anyRemotePageWriteFailureRollsBackEarlierRowsAndCursor() = runBlocking {
+        val account = UUID.randomUUID()
+        val existing = entry("600040")
+        repository.add(existing)
+
+        val first = entry("600041").copy(remoteRevision = 1L)
+        val duplicateSecurity = entry("600040").copy(
+            id = UUID.randomUUID(),
+            remoteRevision = 1L
+        )
+        try {
+            repository.applyRemotePage(
+                account, 0L, 14L,
+                listOf(
+                    RemoteWatchlistChange(13L, first.id, 1L, first),
+                    RemoteWatchlistChange(14L, duplicateSecurity.id, 1L, duplicateSecurity)
+                )
+            )
+            fail("Expected unique active-security constraint to abort the whole page")
+        } catch (_: android.database.SQLException) {
+            // Both the first insert and cursor update must roll back.
+        }
+
+        assertEquals(0L, repository.pullCursor(account))
+        assertFalse(repository.listActive().any { it.id == first.id })
+        assertEquals(existing.id, repository.listActive().single().id)
+    }
+
+    @Test fun staleWorkerCannotApplyPageAfterAnotherWorkerAdvancedCursor() = runBlocking {
+        val account = UUID.randomUUID()
+        val item = entry("600050").copy(remoteRevision = 1L)
+        val first = repository.applyRemotePage(
+            account, 0L, 20L,
+            listOf(RemoteWatchlistChange(20L, item.id, 1L, item))
+        )
+        assertTrue(first.cursorMatched)
+
+        val late = entry("600051").copy(remoteRevision = 1L)
+        val staleWorker = repository.applyRemotePage(
+            account, 0L, 21L,
+            listOf(RemoteWatchlistChange(21L, late.id, 1L, late))
+        )
+        assertFalse(staleWorker.cursorMatched)
+        assertEquals(0, staleWorker.appliedCount)
+        assertEquals(20L, staleWorker.cursor)
+        assertFalse(repository.listActive().any { it.id == late.id })
     }
 
     @Test fun failureIncrementsAttemptAndKeepsMutationPending() = runBlocking {
