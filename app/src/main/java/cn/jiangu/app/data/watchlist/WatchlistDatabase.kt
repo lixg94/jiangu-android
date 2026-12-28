@@ -98,9 +98,18 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 
     fun pending(limit: Int): List<SyncMutation> {
         require(limit > 0) { "limit must be positive" }
-        return readableDatabase.query(
-            "sync_outbox", null, null, null, null, null,
-            "created_at ASC, operation_id ASC", limit.toString()
+        return readableDatabase.rawQuery(
+            """SELECT current.* FROM sync_outbox AS current
+               WHERE NOT EXISTS (
+                   SELECT 1 FROM sync_outbox AS earlier
+                   WHERE earlier.entry_id = current.entry_id
+                     AND (earlier.created_at < current.created_at
+                       OR (earlier.created_at = current.created_at
+                         AND earlier.operation_id < current.operation_id))
+               )
+               ORDER BY current.created_at ASC, current.operation_id ASC
+               LIMIT ?""".trimIndent(),
+            arrayOf(limit.toString())
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
@@ -134,6 +143,12 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 arrayOf<Any>(revision, entryId)
             )
             db.delete("sync_outbox", "operation_id = ?", arrayOf(operationId.toString()))
+            // The worker only exposes the oldest mutation per entry. Once it is
+            // accepted, advance every queued successor to the returned server revision.
+            db.execSQL(
+                "UPDATE sync_outbox SET base_remote_revision = ? WHERE entry_id = ?",
+                arrayOf<Any>(revision, entryId)
+            )
         }
     }
 
