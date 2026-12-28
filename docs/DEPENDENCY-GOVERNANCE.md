@@ -11,11 +11,11 @@ Make dependency resolution reproducible and make dependency integrity reviewable
 - CI generates SHA-256 dependency verification metadata with `--write-verification-metadata sha256`.
 - The generated `gradle.lockfile` files and `gradle/verification-metadata.xml` are uploaded as a short-lived Actions artifact for review.
 - CI validates lockfile presence and pinned selectors, the Gradle verification XML namespace/configuration, unique component coordinates, artifact entries, and SHA-256 checksum format.
-- Latest validation run: [CI run #112](https://github.com/lixg94/jiangu-android/actions/runs/52211134486) passed on 2026-12-28.
+- Latest validation run: [CI run #122](https://github.com/lixg94/jiangu-android/actions/runs/52212343793) passed on 2026-12-28. Its generated artifact is [gradle-dependency-governance](https://github.com/lixg94/jiangu-android/actions/runs/52212343793) (artifact ID `18016707354`, SHA-256 `06482d770446cc37d73f26c5279bf1619473f7705e4a66d4ee138d5506ae0bcc`); this artifact has not yet been downloaded and reviewed.
 
 ## Required follow-up before enforcement
 
-1. Download the artifact from a successful CI run and inspect all lockfiles and checksum entries. The latest generated artifact is associated with CI run #112.
+1. Download artifact `18016707354` from CI run #122 and inspect all lockfiles and checksum entries; verify its digest before adoption.
 2. Confirm that only expected repositories and artifacts are represented; investigate duplicate or unexpected coordinates.
 3. Commit the reviewed lockfiles and verification metadata to the repository.
 4. Remove metadata-generation flags from normal CI and run the same verification build in strict verification mode.
