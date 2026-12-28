@@ -117,15 +117,22 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun acknowledge(remoteRevisionsByEntry: Map<UUID, Long>, operationIds: Set<UUID>) = inTransaction { db ->
-        require(remoteRevisionsByEntry.values.all { it > 0L }) { "云端版本号必须大于 0" }
-        remoteRevisionsByEntry.forEach { (entryId, revision) ->
+    fun acknowledge(remoteRevisionByOperation: Map<UUID, Long>) = inTransaction { db ->
+        require(remoteRevisionByOperation.values.all { it > 0L }) { "云端版本号必须大于 0" }
+        remoteRevisionByOperation.forEach { (operationId, revision) ->
+            val entryId = db.query(
+                "sync_outbox", arrayOf("entry_id"), "operation_id = ?",
+                arrayOf(operationId.toString()), null, null, null, "1"
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            } ?: return@forEach
+
             db.execSQL(
-                "UPDATE watchlist_entries SET remote_revision = MAX(COALESCE(remote_revision, 0), ?) WHERE id = ?",
-                arrayOf<Any>(revision, entryId.toString())
+                """UPDATE watchlist_entries
+                   SET remote_revision = MAX(COALESCE(remote_revision, 0), ?)
+                   WHERE id = ?""".trimIndent(),
+                arrayOf<Any>(revision, entryId)
             )
-        }
-        operationIds.forEach { operationId ->
             db.delete("sync_outbox", "operation_id = ?", arrayOf(operationId.toString()))
         }
     }
@@ -286,8 +293,8 @@ class SqliteWatchlistRepository(
         database.findActive(securityId)
 
     override suspend fun pending(limit: Int): List<SyncMutation> = database.pending(limit)
-    override suspend fun acknowledge(remoteRevisionsByEntry: Map<UUID, Long>, operationIds: Set<UUID>) =
-        database.acknowledge(remoteRevisionsByEntry, operationIds)
+    override suspend fun acknowledge(remoteRevisionByOperation: Map<UUID, Long>) =
+        database.acknowledge(remoteRevisionByOperation)
     override suspend fun recordFailure(operationId: UUID, message: String) =
         database.recordFailure(operationId, message)
 }
