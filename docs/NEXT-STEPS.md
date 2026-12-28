@@ -9,48 +9,56 @@
 - [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
 - [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
 - [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI run #142 passed and compiled the instrumentation APK under strict dependency locking and verification.
-- [x] Add Android emulator execution of `:app:connectedDebugAndroidTest` to CI.
+- [x] Add Android emulator execution of :app:connectedDebugAndroidTest to CI.
 - [x] Diagnose CI run #145: default AVD userdata required 7.3 GB while only 5.6 GB was available; cap emulator data partition at 2048M.
-- [x] Diagnose CI run #147: disk constraint was resolved, but emulator 37.3.10 rejected `-accel off` without explicit TCG opt-in because the runner did not have accessible KVM.
-- [x] Add a KVM permission setup step and an explicit `ANDROID_I_WANT_MY_TCG=yes` fallback when KVM is unavailable; increase boot timeout to 900 seconds.
-- [x] Confirm CI run [#155](https://github.com/lixg94/jiangu-android/actions/runs/52235413386) boots the API 35 emulator, executes `:app:connectedDebugAndroidTest`, and uploads the instrumentation report. The report records 2 tests, 0 failures, 0 skipped.
-- [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI run [#157](https://github.com/lixg94/jiangu-android/actions/runs/52239825656) passed on the API 35 emulator; the XML report records 5 tests, 0 failures, 0 errors, 0 skipped.
-- [x] Re-run the full verification pipeline after documenting the expanded test coverage. CI run [#158](https://github.com/lixg94/jiangu-android/actions/runs/52241347509) passed, including strict dependency verification, architecture validation, emulator boot, the 5-test instrumentation suite (0 failures/errors/skips), and report upload.
-- [x] Expand `:core:domain` quote-integrity tests with four edge cases: non-positive prices/invalid change basis, INVALID quality, valid MISSING quote, and equal timestamps. CI [#168](https://github.com/lixg94/jiangu-android/actions/runs/52255784749) passed the domain test task and the complete verification pipeline on head `f0b891211ee3b01e92d9c5a1abebe9a35818570d`.
-- [ ] Add pure app-layer unit tests when non-UI app business logic exists; current screens/navigation are Compose UI and navigation is covered by instrumentation, so `:app:testDebugUnitTest NO-SOURCE` is not by itself a defect. Domain unit tests live in `:core:domain`.
-- [ ] Capture and inspect actual device screenshots across the primary screens; process-restoration screenshots alone do not constitute visual acceptance.
+- [x] Diagnose CI run #147: emulator 37.3.10 rejected -accel off without explicit TCG opt-in because the runner did not have accessible KVM.
+- [x] Add a KVM permission setup step and an explicit ANDROID_I_WANT_MY_TCG=yes fallback when KVM is unavailable; increase boot timeout to 900 seconds.
+- [x] Confirm CI run #155 boots the API 35 emulator, executes instrumentation, and uploads the report.
+- [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI #157 and #158 passed.
+- [x] Expand domain quote-integrity tests with four edge cases. CI #168 passed the complete verification pipeline on the implementation baseline.
+- [ ] Run CI against the updated cloud-sync architecture and database migration commit; CI #171 currently validates the preceding architecture-doc commit only.
+- [ ] Add pure app-layer unit tests when non-UI app business logic exists.
+- [ ] Capture and inspect actual device screenshots across primary screens; process-restoration screenshots alone do not constitute visual acceptance.
 
 ## P1 — shared foundations
 - [x] Extract :core:domain as a pure Kotlin module.
 - [x] Extract :core:designsystem with theme, tokens and shared components.
 - [x] Add typed Navigation Compose routes for the five primary tabs and security detail.
 - [x] Preserve tab back stacks with save/restore state and single-top navigation.
-- [ ] Add Compose screenshot/previews and accessibility tests; previews exist, but visual acceptance requires screenshot-based review.
-- [x] Add CI architecture boundary validation for current source-import boundaries.
-- [x] Extend architecture validation to enforce the exact direct Gradle project dependency allowlist; third-party transitive exposure remains outside this guard.
-- [x] Verify Android Back, tab destination restoration, and Activity recreation on an API 35 emulator (CI #157 and #158).
-- [x] Verify true OS process-death/task restoration on the API 35 emulator. CI [#167](https://github.com/lixg94/jiangu-android/actions/runs/52253156514) passed on implementation commit `4d94cf2`; CI [#168](https://github.com/lixg94/jiangu-android/actions/runs/52255784749) reconfirmed it on current head, with PID changing 4249 → 4436 and the existing task restoring Watchlist content plus selected-tab state. The test uses HOME, `am kill` with a background-only SIGKILL fallback (never force-stop), then relaunches the existing task.
+- [x] Add CI architecture boundary validation for current source-import boundaries and exact direct Gradle project dependency allowlist.
+- [x] Verify Android Back, tab destination restoration, Activity recreation, and true OS process-death/task restoration on API 35 emulator.
+- [ ] Add Compose screenshot/previews and accessibility tests; visual acceptance still requires screenshot-based review.
 
-## P2 — data foundation
+## P2 — local data and cloud foundation
 - [x] Define quote integrity contract and deterministic structural checks.
-- [x] Evaluate candidate market-data providers and document access/usage constraints in DATA-SOURCE-EVALUATION.md.
-- [ ] Decide whether/when a personal market-data source is useful; no provider integration is required for the offline-first watchlist MVP.
+- [x] Define local-first, multi-device cloud-sync architecture in CLOUD-SYNC.md.
+- [x] Promote cloud sync to the product baseline; offline and signed-out use remain supported.
+- [x] Extend WATCHLIST-MVP.md with durable outbox, tombstones, conflict handling and two-device acceptance criteria.
+- [x] Add initial Supabase watchlist SQL migration with per-user RLS policies and revision trigger.
+- [x] Add pgTAP coverage for cross-user read/write isolation; it has not yet been executed against a live/local Supabase database.
+- [ ] Add Supabase CLI project config and reproducible local database test execution in CI.
+- [ ] Finalize provider-neutral domain records, local persistence and atomic durable outbox.
+- [ ] Add Supabase project schema migrations, RLS integration tests and auth email OTP.
+- [ ] Implement WorkManager-based idempotent push/pull sync, server cursor, retries, tombstones and conflict recovery.
+- [ ] Verify two-device convergence, offline edits, retry-after-timeout, sign-out and restore behavior.
+- [ ] Add secrets scanning and confirm no service-role key/database password enters APK, repository or CI artifacts.
 - [ ] Security master schema and import/update pipeline.
-- [ ] Define provider-neutral quote source contract only after the source rights and field semantics are verified.
-- [ ] Build provider adapter only after authorization, availability, data-contract, quality and security gates pass.
-- [ ] Fixture-based tests for stale, missing, delayed, out-of-order and malformed quotes.
-- [ ] Room database only after schema/version/backup/integrity design is approved.
+- [ ] Decide whether/when a personal market-data source is useful; no provider integration is required for the offline watchlist MVP.
 
 ## P3 — product verticals
-- [ ] Market overview with explicit source/freshness/quality state; no fabricated quotes.
-- [ ] Screening rule builder with explanation.
-- [ ] Security overview and chart contracts.
-- [ ] Strategy DSL and deterministic backtest engine.
-- [ ] Implement the local-first Watchlist MVP in [WATCHLIST-MVP.md](WATCHLIST-MVP.md): add/remove securities, notes, durable storage, export/import, and recovery.
+- [ ] Implement the Watchlist MVP in WATCHLIST-MVP.md: add/remove securities, notes, local durable storage, cloud sync, export/import and recovery.
+- [ ] Capture screenshot-based visual QA for empty, populated, validation-error, note-edit, pending-sync and conflict states; add accessibility semantics/tests.
+- [ ] Add securities detail and research-note integration using the watchlist domain model.
+- [ ] Add screening rule builder with explanation.
+- [ ] Add strategy DSL and deterministic backtest engine.
+- [ ] Add market overview with explicit source/freshness/quality state; no fabricated quotes.
 
 ## Current execution order
-1. Implement the local-first Watchlist MVP defined in WATCHLIST-MVP.md, including versioned storage and recovery tests.
-2. Capture screenshot-based visual QA for empty, populated, validation-error, and note-edit states; add accessibility semantics/tests.
-3. Add securities detail and research-note integration using the watchlist domain model.
-4. Independently review direct dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
-5. Consider personal market-data integration only after the offline research workflow is usable; do not block local watchlist development on a provider.
+1. Finish local watchlist domain model, transactional local persistence and durable outbox.
+2. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
+3. Implement email OTP, secure session handling, WorkManager sync and explicit conflict recovery.
+4. Validate two-device convergence and offline/retry/process-death behavior.
+5. Complete visual QA and accessibility for watchlist states.
+6. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
+7. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
+8. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
