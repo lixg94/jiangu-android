@@ -48,18 +48,34 @@ root = tree.getroot()
 if root.tag != "verification-metadata":
     fail(f"unexpected XML root: {root.tag}")
 
+configuration = root.find("./configuration")
+if configuration is None:
+    fail("verification metadata is missing its configuration section")
+if configuration.findtext("verify-metadata", default="").lower() != "true":
+    fail("metadata verification must be enabled")
+if configuration.findtext("verify-signatures", default="").lower() != "false":
+    fail("signature-verification policy changed; require explicit security review before adopting it")
+
 components = root.findall("./components/component")
 if not components:
     fail("verification metadata contains no components")
 
 checksum_count = 0
+seen_components = set()
 for component in components:
     group = component.get("group", "")
     name = component.get("name", "")
     version = component.get("version", "")
     if not all((group, name, version)):
         fail("component missing group/name/version")
-    for artifact in component.findall("./artifact"):
+    coordinate = (group, name, version)
+    if coordinate in seen_components:
+        fail(f"duplicate component coordinate: {group}:{name}:{version}")
+    seen_components.add(coordinate)
+    artifacts = component.findall("./artifact")
+    if not artifacts:
+        fail(f"component has no artifact entries: {group}:{name}:{version}")
+    for artifact in artifacts:
         artifact_name = artifact.get("name", "")
         if not artifact_name:
             fail(f"artifact name missing for {group}:{name}:{version}")
