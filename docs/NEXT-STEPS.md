@@ -16,7 +16,7 @@
 - [x] Confirm CI run #155 boots the API 35 emulator, executes instrumentation, and uploads the report.
 - [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI #157 and #158 passed.
 - [x] Expand domain quote-integrity tests with four edge cases. CI #168 passed the complete verification pipeline on the implementation baseline.
-- [ ] Run CI against the updated cloud-sync architecture and database migration commit; CI #171 currently validates the preceding architecture-doc commit only.
+- [ ] [x] Run CI against schema-v4 account binding and offline outbox isolation; Android CI #195 passed on `c56e3dd`. The conflict repository is a subsequent change and requires its own CI validation.
 - [ ] Add pure app-layer unit tests when non-UI app business logic exists.
 - [ ] Capture and inspect actual device screenshots across primary screens; process-restoration screenshots alone do not constitute visual acceptance.
 
@@ -57,13 +57,15 @@
 - [x] Implement a persisted single-account binding for the device-local workspace (SQLite schema v4).
 - [x] Keep first-time local data unclaimed until explicit adoption confirmation; claim workspace and existing outbox rows atomically.
 - [x] Add account ownership to outbox rows; scope pending reads, acknowledgements and retry updates to the bound account.
-- [ ] Complete fail-closed coverage for every sync surface, including future push and conflict read/resolve APIs; pull, cursor and acknowledgement paths already validate the binding.
-- [ ] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #194 pending).
+- [x] Add account-scoped conflict snapshot reads and explicit KEEP_LOCAL / ACCEPT_REMOTE resolution with stale-local and latest-remote-revision guards; awaiting CI validation.
+- [ ] Complete fail-closed coverage for future push transport and auth/session lifecycle; pull, cursor, acknowledgement and conflict read/resolve paths validate the persisted binding.
+- [x] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #195 passed on `c56e3dd`).
+- [ ] Pass the new conflict read/compare/resolve instrumentation suite on the current branch head.
 - [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Complete Android CI #194 and resolve any schema-v4/account-isolation test failures.
-2. Implement conflict snapshot read/compare/resolve APIs and tests, preserving both local and remote versions.
+1. Validate the conflict repository implementation with Android CI on the latest branch head; fix any compile, instrumentation or migration regressions.
+2. Add conflict-resolution UI states and accessibility coverage, keeping both versions visible until the user makes an explicit choice.
 3. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
 4. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
 5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
