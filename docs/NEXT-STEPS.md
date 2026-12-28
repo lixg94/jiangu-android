@@ -16,7 +16,9 @@
 - [x] Confirm CI run #155 boots the API 35 emulator, executes instrumentation, and uploads the report.
 - [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI #157 and #158 passed.
 - [x] Expand domain quote-integrity tests with four edge cases. CI #168 passed the complete verification pipeline on the implementation baseline.
-- [ ] [x] Run CI against schema-v4 account binding and offline outbox isolation; Android CI #195 passed on `c56e3dd`. The conflict repository is a subsequent change and requires its own CI validation.
+- [x] Validate schema-v4 account binding and offline outbox isolation; Android CI #195 passed on `c56e3dd`.
+- [x] Validate account-scoped conflict read/resolve APIs and five conflict repository instrumentation tests; Android CI #196 passed on `fecb9a0`.
+- [ ] Validate the new explicit conflict-review Compose screen and its confirmation-flow instrumentation test; implementation is on the current integration branch and awaits CI.
 - [ ] Add pure app-layer unit tests when non-UI app business logic exists.
 - [ ] Capture and inspect actual device screenshots across primary screens; process-restoration screenshots alone do not constitute visual acceptance.
 
@@ -57,19 +59,20 @@
 - [x] Implement a persisted single-account binding for the device-local workspace (SQLite schema v4).
 - [x] Keep first-time local data unclaimed until explicit adoption confirmation; claim workspace and existing outbox rows atomically.
 - [x] Add account ownership to outbox rows; scope pending reads, acknowledgements and retry updates to the bound account.
-- [x] Add account-scoped conflict snapshot reads and explicit KEEP_LOCAL / ACCEPT_REMOTE resolution with stale-local and latest-remote-revision guards; awaiting CI validation.
+- [x] Add account-scoped conflict snapshot reads and explicit KEEP_LOCAL / ACCEPT_REMOTE resolution with stale-local and latest-remote-revision guards; Android CI #196 passed.
 - [ ] Complete fail-closed coverage for future push transport and auth/session lifecycle; pull, cursor, acknowledgement and conflict read/resolve paths validate the persisted binding.
 - [x] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #195 passed on `c56e3dd`).
-- [ ] Pass the new conflict read/compare/resolve instrumentation suite on the current branch head.
+- [x] Pass the conflict read/compare/resolve instrumentation suite (Android CI #196 passed on `fecb9a0`).
+- [ ] Pass the new conflict-resolution screen confirmation-flow instrumentation test; the screen is not yet connected to an authenticated account/session.
 - [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Validate the conflict repository implementation with Android CI on the latest branch head; fix any compile, instrumentation or migration regressions.
-2. Add conflict-resolution UI states and accessibility coverage, keeping both versions visible until the user makes an explicit choice.
+1. Complete CI validation for the new conflict-review Compose screen and confirmation behavior.
+2. Wire the screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
 3. Add reproducible Supabase local test setup; run migration and RLS tests before connecting a hosted project.
 4. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
 5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
-6. Complete visual QA and accessibility for watchlist states.
+6. Complete visual QA and accessibility for watchlist and conflict states.
 7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
 8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
 9. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
