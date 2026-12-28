@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate generated Gradle dependency lock and verification metadata."""
+"""Validate committed Gradle dependency lock and verification metadata."""
 from pathlib import Path
 import re
 import sys
