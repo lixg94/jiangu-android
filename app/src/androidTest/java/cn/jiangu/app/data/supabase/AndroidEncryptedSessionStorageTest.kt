@@ -29,6 +29,14 @@ class AndroidEncryptedSessionStorageTest {
         storage.delete()
     }
 
+    @Test fun rejectsUnsafeSessionFileNames() {
+        listOf(".", "..", "../session.enc", "nested/session.enc", "nested\\session.enc", "").forEach {
+            assertThrows(IllegalArgumentException::class.java) {
+                AndroidEncryptedSessionStorage(context, it, keyAlias)
+            }
+        }
+    }
+
     @Test fun storesCiphertextAndRestoresOriginalPayload() {
         storage.save(payload)
         val file = File(context.noBackupFilesDir, fileName)

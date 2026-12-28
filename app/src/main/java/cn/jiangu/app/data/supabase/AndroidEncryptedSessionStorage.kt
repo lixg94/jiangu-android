@@ -30,7 +30,14 @@ internal class AndroidEncryptedSessionStorage(
     private val sessionFile = File(directory, fileName)
 
     init {
-        require(fileName.isNotBlank() && File(fileName).name == fileName)
+        require(
+            fileName.isNotBlank() &&
+                fileName != "." &&
+                fileName != ".." &&
+                '/' !in fileName &&
+                '\\' !in fileName &&
+                '\u0000' !in fileName
+        ) { "Session file name must be a single safe path component" }
         require(keyAlias.isNotBlank())
     }
 
