@@ -69,3 +69,20 @@ object WatchlistValidator {
         return WatchlistValidationResult.Valid
     }
 }
+
+/** A single immutable change-feed item returned by the authenticated remote API. */
+data class RemoteWatchlistChange(
+    val changeId: Long,
+    val entryId: UUID,
+    val revision: Long,
+    val entry: WatchlistEntry
+)
+
+/** Outcome of applying one remote page and its cursor in a single local transaction. */
+data class RemotePageApplyResult(
+    val cursorMatched: Boolean,
+    val appliedCount: Int,
+    val conflictCount: Int,
+    val ignoredCount: Int,
+    val cursor: Long
+)
