@@ -49,6 +49,22 @@ jobs:
           python3 .github/scripts/validate_dependency_metadata.py
           ./gradlew --no-daemon --dependency-verification=strict :core:domain:test :core:designsystem:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 
+      - name: Enable KVM or permit emulator TCG fallback
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KVM device detected; configuring runner access.'
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo 'KVM is available to the runner.'
+          else
+            echo 'KVM is unavailable; allowing emulator 37+ software TCG mode.'
+            echo 'ANDROID_I_WANT_MY_TCG=yes' >> "$GITHUB_ENV"
+          fi
+
       - name: Execute navigation instrumentation tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -58,6 +74,7 @@ jobs:
           profile: pixel_2
           disk-size: 2048M
           disable-animations: true
+          emulator-boot-timeout: 900
           script: ./gradlew --no-daemon --dependency-verification=strict :app:connectedDebugAndroidTest
 
       - name: Upload Android instrumentation test results
