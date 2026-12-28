@@ -28,16 +28,22 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: v2.stable
 
-      - name: Start local Supabase database
-        run: supabase start -x studio,mailpit,storage-api,imgproxy,edge-runtime,logflare,vector
+      - name: Inspect pinned CLI command contracts
+        run: |
+          supabase --version
+          supabase start --help
+          supabase test db --help
 
-      - name: Apply migrations and run pgTAP tests
+      - name: Start ephemeral local Supabase stack and apply migrations
+        run: supabase start
+
+      - name: Run pgTAP database and RLS tests
         run: supabase test db
 
-      - name: Stop local Supabase
+      - name: Stop local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        run: supabase stop --no-backup || true
