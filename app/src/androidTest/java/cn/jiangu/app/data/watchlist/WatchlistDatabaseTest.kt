@@ -91,7 +91,7 @@ class WatchlistDatabaseTest {
         repository.add(second)
         val operations = repository.pending()
         val selected = operations.first()
-        repository.acknowledge(mapOf(selected.entryId to 7L), setOf(selected.operationId))
+        repository.acknowledge(mapOf(selected.operationId to 7L))
 
         val remaining = repository.pending()
         assertEquals(1, remaining.size)
