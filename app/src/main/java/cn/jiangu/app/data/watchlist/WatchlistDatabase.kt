@@ -85,14 +85,6 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         )""".trimIndent())
     }
 
-    fun getPullCursor(accountId: UUID): Long {
-        val key = "watchlist_pull_cursor:$accountId"
-        return readableDatabase.query(
-            "sync_state", arrayOf("long_value"), "state_key = ?",
-            arrayOf(key), null, null, null, "1"
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
-    }
-
     fun getPullCursor(accountId: UUID): Long = readPullCursor(readableDatabase, accountId)
 
     /**
