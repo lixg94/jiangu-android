@@ -6,6 +6,9 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import cn.jiangu.app.domain.model.Exchange
+import cn.jiangu.app.domain.model.ConflictResolution
+import cn.jiangu.app.domain.model.WatchlistConflict
+import cn.jiangu.app.domain.repository.WatchlistConflictRepository
 import cn.jiangu.app.domain.model.Security
 import cn.jiangu.app.domain.model.SecurityId
 import cn.jiangu.app.domain.model.RemotePageApplyResult
@@ -291,6 +294,143 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
+    /** Returns only the newest unresolved remote snapshot for each dirty entry. */
+    fun getConflicts(accountId: UUID): List<WatchlistConflict> {
+        val db = readableDatabase
+        requireWorkspaceAccount(db, accountId)
+        return db.rawQuery(
+            """SELECT c.entry_id, c.remote_revision, c.change_id,
+                      c.remote_entry_json, c.received_at, e.*
+               FROM sync_remote_conflicts AS c
+               JOIN watchlist_entries AS e ON e.id = c.entry_id
+               JOIN (
+                   SELECT entry_id, MAX(remote_revision) AS latest_revision
+                   FROM sync_remote_conflicts
+                   WHERE account_id = ?
+                   GROUP BY entry_id
+               ) AS latest
+                 ON latest.entry_id = c.entry_id
+                AND latest.latest_revision = c.remote_revision
+               WHERE c.account_id = ?
+               ORDER BY c.change_id ASC""".trimIndent(),
+            arrayOf(accountId.toString(), accountId.toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val entryId = UUID.fromString(cursor.getString(cursor.getColumnIndexOrThrow("entry_id")))
+                    val revision = cursor.getLong(cursor.getColumnIndexOrThrow("remote_revision"))
+                    add(WatchlistConflict(
+                        accountId = accountId,
+                        entryId = entryId,
+                        localEntry = cursor.toEntry(),
+                        remoteEntry = JSONObject(cursor.getString(cursor.getColumnIndexOrThrow("remote_entry_json"))).toEntry(),
+                        remoteRevision = revision,
+                        changeId = cursor.getLong(cursor.getColumnIndexOrThrow("change_id")),
+                        receivedAt = Instant.parse(cursor.getString(cursor.getColumnIndexOrThrow("received_at")))
+                    ))
+                }
+            }
+        }
+    }
+
+    /**
+     * Resolves the latest conflict in one transaction. The local timestamp is a compare-and-set
+     * guard against applying a decision made from a stale screen.
+     */
+    fun resolveConflict(
+        accountId: UUID,
+        entryId: UUID,
+        remoteRevision: Long,
+        expectedLocalUpdatedAt: Instant,
+        resolution: ConflictResolution
+    ) = inTransaction { db ->
+        requireWorkspaceAccount(db, accountId)
+        val local = findById(db, entryId) ?: error("冲突对应的本地自选记录已不存在")
+        check(local.updatedAt == expectedLocalUpdatedAt) {
+            "Local watchlist entry changed after the conflict was displayed; refresh before resolving"
+        }
+
+        val latestRevision = db.rawQuery(
+            """SELECT MAX(remote_revision) FROM sync_remote_conflicts
+               WHERE account_id = ? AND entry_id = ?""".trimIndent(),
+            arrayOf(accountId.toString(), entryId.toString())
+        ).use { cursor ->
+            check(cursor.moveToFirst() && !cursor.isNull(0)) { "Conflict snapshot no longer exists" }
+            cursor.getLong(0)
+        }
+        check(latestRevision == remoteRevision) {
+            "A newer remote conflict exists; refresh before resolving"
+        }
+
+        val remoteJson = db.query(
+            "sync_remote_conflicts", arrayOf("remote_entry_json"),
+            "account_id = ? AND entry_id = ? AND remote_revision = ?",
+            arrayOf(accountId.toString(), entryId.toString(), remoteRevision.toString()),
+            null, null, null, "1"
+        ).use { cursor ->
+            check(cursor.moveToFirst()) { "Conflict snapshot no longer exists" }
+            cursor.getString(0)
+        }
+        val remoteEntry = JSONObject(remoteJson).toEntry()
+        check(remoteEntry.id == entryId && remoteEntry.remoteRevision == remoteRevision) {
+            "Stored conflict snapshot identity or revision is invalid"
+        }
+
+        when (resolution) {
+            ConflictResolution.KEEP_LOCAL -> {
+                val rebasedLocal = local.copy(remoteRevision = remoteRevision)
+                val updated = db.update(
+                    "watchlist_entries", entryValues(rebasedLocal),
+                    "id = ?", arrayOf(entryId.toString())
+                )
+                check(updated == 1) { "Local watchlist entry disappeared during conflict resolution" }
+
+                // Preserve each queued content snapshot while moving its baseline to the
+                // accepted server revision. The oldest mutation remains the only sendable one.
+                val pendingPayloads = db.query(
+                    "sync_outbox", arrayOf("operation_id", "payload"),
+                    "entry_id = ? AND account_id = ?",
+                    arrayOf(entryId.toString(), accountId.toString()),
+                    null, null, "rowid ASC"
+                ).use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) {
+                            add(cursor.getString(0) to cursor.getString(1))
+                        }
+                    }
+                }
+                pendingPayloads.forEach { (operationId, payload) ->
+                    val rebasedPayload = JSONObject(payload).put("remoteRevision", remoteRevision).toString()
+                    val changed = ContentValues().apply {
+                        put("base_remote_revision", remoteRevision)
+                        put("payload", rebasedPayload)
+                    }
+                    db.update(
+                        "sync_outbox", changed,
+                        "operation_id = ? AND account_id = ?",
+                        arrayOf(operationId, accountId.toString())
+                    )
+                }
+            }
+            ConflictResolution.ACCEPT_REMOTE -> {
+                val updated = db.update(
+                    "watchlist_entries", entryValues(remoteEntry),
+                    "id = ?", arrayOf(entryId.toString())
+                )
+                check(updated == 1) { "Local watchlist entry disappeared during conflict resolution" }
+                db.delete(
+                    "sync_outbox", "entry_id = ? AND account_id = ?",
+                    arrayOf(entryId.toString(), accountId.toString())
+                )
+            }
+        }
+
+        db.delete(
+            "sync_remote_conflicts", "account_id = ? AND entry_id = ?",
+            arrayOf(accountId.toString(), entryId.toString())
+        )
+    }
+
     private fun readPullCursor(db: SQLiteDatabase, accountId: UUID): Long {
         val key = "watchlist_pull_cursor:$accountId"
         return db.query(
@@ -573,7 +713,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 /** Android implementation of both durable local watchlist and outbox contracts. */
 class SqliteWatchlistRepository(
     private val database: WatchlistDatabase
-) : WatchlistRepository, PendingSyncRepository, SyncCursorRepository, LocalWorkspaceAccountRepository {
+) : WatchlistRepository, PendingSyncRepository, SyncCursorRepository, LocalWorkspaceAccountRepository, WatchlistConflictRepository {
     override suspend fun boundAccountId(): UUID? = database.getWorkspaceAccountId()
 
     override suspend fun claim(accountId: UUID, confirmedLocalDataAdoption: Boolean) =
@@ -613,6 +753,19 @@ class SqliteWatchlistRepository(
         database.acknowledge(accountId, remoteRevisionByOperation)
     override suspend fun recordFailure(accountId: UUID, operationId: UUID, message: String) =
         database.recordFailure(accountId, operationId, message)
+
+    override suspend fun conflicts(accountId: UUID): List<WatchlistConflict> =
+        database.getConflicts(accountId)
+
+    override suspend fun resolve(
+        accountId: UUID,
+        entryId: UUID,
+        remoteRevision: Long,
+        expectedLocalUpdatedAt: Instant,
+        resolution: ConflictResolution
+    ) = database.resolveConflict(
+        accountId, entryId, remoteRevision, expectedLocalUpdatedAt, resolution
+    )
 
     override suspend fun pullCursor(accountId: UUID): Long =
         database.getPullCursor(accountId)
