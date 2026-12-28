@@ -44,7 +44,35 @@ def ui_tree() -> ET.Element:
 
 
 def has_text(root: ET.Element, text: str) -> bool:
-    return any(node.attrib.get("text") == text for node in root.iter("node"))
+    return any(
+        node.attrib.get("text") == text
+        or node.attrib.get("content-desc") == text
+        for node in root.iter("node")
+    )
+
+
+def nodes_for_label(root: ET.Element, label: str) -> list[ET.Element]:
+    return [
+        node for node in root.iter("node")
+        if node.attrib.get("text") == label
+        or node.attrib.get("content-desc") == label
+    ]
+
+
+def is_selected(root: ET.Element, label: str) -> bool:
+    return any(
+        node.attrib.get("selected") == "true"
+        or node.attrib.get("stateDescription", "").lower() in {"selected", "已选中"}
+        for node in nodes_for_label(root, label)
+    )
+
+
+def save_hierarchy(root: ET.Element, name: str) -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / name).write_text(
+        ET.tostring(root, encoding="unicode"),
+        encoding="utf-8",
+    )
 
 
 def wait_for_ui(predicate, description: str) -> ET.Element:
@@ -97,16 +125,22 @@ def main() -> None:
     if before_pid is None:
         raise AssertionError("App process is not running after launch")
 
-    # Tap the actual accessible navigation item rather than relying on a
-    # hard-coded screen coordinate.
-    candidates = [
-        node for node in root.iter("node")
-        if node.attrib.get("text") == "自选"
-        and node.attrib.get("clickable") == "true"
-    ]
+    # Compose exposes the NavigationBarItem as a clickable parent while the
+    # visible Text child is often non-clickable in UIAutomator's flattened
+    # hierarchy. Locate the visible label and tap its bounds; do not require
+    # the label node itself to advertise clickable=true.
+    candidates = nodes_for_label(root, "自选")
     if not candidates:
-        raise AssertionError("Could not find a clickable '自选' navigation node")
-    bounds = candidates[0].attrib.get("bounds", "")
+        save_hierarchy(root, "process-death-before-navigation.xml")
+        raise AssertionError(
+            "Could not find the visible '自选' label in UI hierarchy; "
+            "hierarchy saved for diagnosis"
+        )
+    bounds = next(
+        (node.attrib.get("bounds", "") for node in candidates
+         if node.attrib.get("bounds")),
+        "",
+    )
     if not bounds:
         raise AssertionError("The '自选' navigation node has no screen bounds")
     left_top, right_bottom = bounds.strip("[]").split("][")
@@ -118,13 +152,12 @@ def main() -> None:
         lambda tree: has_text(tree, "还没有添加自选证券"),
         "Watchlist screen before process death",
     )
-    selected = any(
-        node.attrib.get("text") == "自选"
-        and node.attrib.get("selected") == "true"
-        for node in root.iter("node")
-    )
-    if not selected:
-        raise AssertionError("Watchlist content appeared, but its navigation item is not selected")
+    if not is_selected(root, "自选"):
+        save_hierarchy(root, "process-death-before-selection.xml")
+        raise AssertionError(
+            "Watchlist content appeared, but UIAutomator did not expose the "
+            "navigation item's selected state; hierarchy saved for diagnosis"
+        )
     save_screenshot("process-death-before.png")
 
     # Home backgrounds the task and allows Android to save Activity state.
@@ -154,13 +187,12 @@ def main() -> None:
         raise AssertionError(
             f"Expected a new app PID after process death; before={before_pid}, after={after_pid}"
         )
-    selected = any(
-        node.attrib.get("text") == "自选"
-        and node.attrib.get("selected") == "true"
-        for node in root.iter("node")
-    )
-    if not selected:
-        raise AssertionError("Watchlist content restored, but selected-tab state did not")
+    if not is_selected(root, "自选"):
+        save_hierarchy(root, "process-death-after-selection.xml")
+        raise AssertionError(
+            "Watchlist content restored, but UIAutomator did not expose the "
+            "selected-tab state; hierarchy saved for diagnosis"
+        )
     save_screenshot("process-death-after.png")
 
     print(
