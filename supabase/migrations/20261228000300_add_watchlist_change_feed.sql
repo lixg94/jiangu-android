@@ -19,6 +19,29 @@ create index if not exists watchlist_change_log_user_cursor_idx
 alter table public.watchlist_change_log enable row level security;
 revoke all on public.watchlist_change_log from public, anon, authenticated;
 
+create or replace function public.lock_watchlist_change_feed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+    -- Acquire the per-user lock BEFORE the row's AFTER-trigger allocates
+    -- its identity value, preserving commit/cursor order across transactions.
+    perform pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(new.user_id::text, 2)
+    );
+    return new;
+end;
+$;
+
+revoke all on function public.lock_watchlist_change_feed() from public, anon, authenticated;
+
+drop trigger if exists watchlist_entries_change_lock_trigger on public.watchlist_entries;
+create trigger watchlist_entries_change_lock_trigger
+    before insert or update on public.watchlist_entries
+    for each row execute function public.lock_watchlist_change_feed();
+
 create or replace function public.capture_watchlist_change()
 returns trigger
 language plpgsql
@@ -26,10 +49,6 @@ security definer
 set search_path = ''
 as $$
 begin
-    perform pg_catalog.pg_advisory_xact_lock(
-        pg_catalog.hashtextextended(new.user_id::text, 2)
-    );
-
     insert into public.watchlist_change_log(user_id, entry_id, revision, entry)
     values (new.user_id, new.id, new.revision, pg_catalog.to_jsonb(new));
 
