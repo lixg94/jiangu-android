@@ -77,6 +77,21 @@ Separate local persistence from remote transport:
 - Supabase CI run #19 passed 22 pgTAP assertions across the three migrations, including RLS isolation, idempotent mutation receipts, stale-revision conflicts, tombstones, and change-feed pagination/private-access controls.
 - **Not implemented yet:** Supabase Android transport/authentication, page application into SQLite, atomic page-apply-plus-cursor transaction, WorkManager scheduling, conflict UI, and live two-device synchronization. A persisted cursor alone does not constitute a working sync engine.
 
+
+## Device-local account binding and isolation (P0 before Android auth or transport)
+
+The current SQLite watchlist and outbox are device-local and not yet partitioned into multiple local workspaces. A per-account pull cursor alone does **not** isolate account data. Until a true multi-workspace schema is implemented, the MVP must enforce one cloud-account binding per local database:
+
+- A fresh, never-bound local workspace may be used offline. Its outbox rows are unclaimed and must not be uploaded merely because any account signs in.
+- The first cloud-link action must explicitly ask the user whether to associate/adopt the existing local workspace with the authenticated account. Only after confirmation may one SQLite transaction bind the workspace and assign all existing unclaimed outbox mutations to that account.
+- Persist the immutable bound account UUID locally. Every push, pull, acknowledgement, conflict lookup and cursor operation must verify that the active authenticated account equals this binding. A mismatch fails closed before reading or mutating sync data.
+- Sign-out pauses sync but preserves the binding and all local data. Offline edits while signed out remain queued for the already-bound account; they must never be reassigned to another account.
+- Signing into a different account on the same local database is blocked. Do not offer a silent account switch, automatic reassignment, or cross-account merge. A future multi-account feature requires explicit separate local workspaces and account-scoped watchlist entries, outbox, conflicts and cursors.
+- Store account ownership on each outbox row as a defensive invariant (nullable only while the workspace is unbound); pending queries and acknowledgements must be account-scoped. Remote page application must validate the workspace binding and must not infer ownership solely from a caller-supplied UUID.
+- Add instrumentation tests for first-link confirmation/claim, account A sign-out and offline edits, account B rejection, cross-account push/pull rejection, and preservation of all local data after rejected account switching.
+
+**Release gate:** Do not implement or enable automatic cloud upload/download, auth-to-sync wiring, or WorkManager scheduling until this binding contract and its tests are implemented. The current page-apply and cursor tests prove transaction atomicity and cursor partitioning only; they do not prove account-data isolation.
+
 ## Conflict policy
 
 A naive whole-document last-write-wins policy is not acceptable.
