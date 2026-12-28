@@ -129,6 +129,27 @@ class WatchlistDatabaseTest {
         assertEquals(7L, secondUpdate.baseRemoteRevision)
     }
 
+    @Test fun pullCursorIsDurableAccountScopedAndCompareAndSet() = runBlocking {
+        val accountA = UUID.randomUUID()
+        val accountB = UUID.randomUUID()
+        assertEquals(0L, repository.pullCursor(accountA))
+        assertEquals(0L, repository.pullCursor(accountB))
+
+        assertTrue(repository.advancePullCursor(accountA, 0L, 42L))
+        assertFalse(repository.advancePullCursor(accountA, 0L, 80L))
+        assertEquals(42L, repository.pullCursor(accountA))
+        assertEquals(0L, repository.pullCursor(accountB))
+
+        assertTrue(repository.advancePullCursor(accountB, 0L, 9L))
+        database.close()
+        database = WatchlistDatabase(
+            InstrumentationRegistry.getInstrumentation().targetContext
+        )
+        repository = SqliteWatchlistRepository(database)
+        assertEquals(42L, repository.pullCursor(accountA))
+        assertEquals(9L, repository.pullCursor(accountB))
+    }
+
     @Test fun failureIncrementsAttemptAndKeepsMutationPending() = runBlocking {
         val item = entry()
         repository.add(item)
