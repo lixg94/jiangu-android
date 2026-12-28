@@ -5,3 +5,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.10" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.10" apply false
 }
+
+// Lock every resolved project configuration. Lockfiles are generated from the
+// actual CI dependency graph and committed after review.
+subprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}
