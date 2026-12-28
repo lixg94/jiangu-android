@@ -90,10 +90,10 @@ A per-account pull cursor alone does **not** isolate account data. The current M
 - Sign-out pauses sync but preserves the binding and all local data. Offline edits while signed out remain queued for the already-bound account; they must never be reassigned to another account.
 - Signing into a different account on the same local database is blocked. Do not offer a silent account switch, automatic reassignment, or cross-account merge. A future multi-account feature requires explicit separate local workspaces and account-scoped watchlist entries, outbox, conflicts and cursors.
 - Store account ownership on each outbox row as a defensive invariant (nullable only while the workspace is unbound); pending reads, acknowledgements and retry updates are account-scoped. Remote page application validates the persisted workspace binding and does not trust a caller-supplied UUID by itself.
-- These local binding and account-scoping mechanisms are implemented in schema v4 and covered by new instrumentation tests; CI #193 is the current validation run.
+- These local binding and account-scoping mechanisms are implemented in schema v4 and covered by new instrumentation tests; CI #194 is the current validation run for code commit `ad625ab`.
 - Conflict snapshots are stored per account, but read/compare/resolve APIs are not implemented yet. The future conflict repository must enforce the same bound-account check.
 
-**Release gate:** Keep automatic cloud upload/download, auth-to-sync wiring and WorkManager scheduling disabled until CI #193 passes, conflict read/resolve is implemented, and auth/session lifecycle is wired to reject a mismatched account before any sync call.
+**Release gate:** Keep automatic cloud upload/download, auth-to-sync wiring and WorkManager scheduling disabled until CI #194 passes, conflict read/resolve is implemented, and auth/session lifecycle is wired to reject a mismatched account before any sync call.
 
 ## Conflict policy
 
