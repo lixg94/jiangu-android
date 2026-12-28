@@ -103,11 +103,9 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                WHERE NOT EXISTS (
                    SELECT 1 FROM sync_outbox AS earlier
                    WHERE earlier.entry_id = current.entry_id
-                     AND (earlier.created_at < current.created_at
-                       OR (earlier.created_at = current.created_at
-                         AND earlier.operation_id < current.operation_id))
+                     AND earlier.rowid < current.rowid
                )
-               ORDER BY current.created_at ASC, current.operation_id ASC
+               ORDER BY current.rowid ASC
                LIMIT ?""".trimIndent(),
             arrayOf(limit.toString())
         ).use { cursor ->
