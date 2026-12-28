@@ -13,7 +13,8 @@
 - [x] Diagnose CI run #145: default AVD userdata required 7.3 GB while only 5.6 GB was available; cap emulator data partition at 2048M.
 - [x] Diagnose CI run #147: disk constraint was resolved, but emulator 37.3.10 rejected `-accel off` without explicit TCG opt-in because the runner did not have accessible KVM.
 - [x] Add a KVM permission setup step and an explicit `ANDROID_I_WANT_MY_TCG=yes` fallback when KVM is unavailable; increase emulator boot timeout to 900 seconds.
-- [x] Confirm CI run [#155](https://github.com/lixg94/jiangu-android/actions/runs/52235413386) boots the API 35 emulator, executes `:app:connectedDebugAndroidTest`, and uploads the instrumentation report. The report records 2 tests, 0 failures, 0 skipped: `startsOnMarketAndShowsFivePrimaryTabs` and `everyPrimaryTabNavigatesToItsOwnScreenAndUpdatesSelection`.
+- [x] Confirm CI run [#155](https://github.com/lixg94/jiangu-android/actions/runs/52235413386) boots the API 35 emulator, executes `:app:connectedDebugAndroidTest`, and uploads the instrumentation report. The report records 2 tests, 0 failures, 0 skipped.
+- [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI run [#157](https://github.com/lixg94/jiangu-android/actions/runs/52239825656) passed on the API 35 emulator; the XML report records 5 tests, 0 failures, 0 errors, 0 skipped. Covered: initial Market launch/five tabs, all five tab destinations and selected state, Android Back to Market, returning to a previously selected tab destination, and selected-tab state after Activity recreation.
 - [ ] Add app unit tests; current CI reports `:app:testDebugUnitTest NO-SOURCE`, so no app unit tests are currently executed.
 - [ ] Capture and inspect actual device screenshots; no visual screenshot acceptance has been completed.
 
@@ -25,7 +26,8 @@
 - [ ] Add Compose screenshot/previews and accessibility tests; previews exist, but visual acceptance requires screenshot-based review.
 - [x] Add CI architecture boundary validation for current source-import boundaries.
 - [x] Extend architecture validation to enforce the exact direct Gradle project dependency allowlist; third-party transitive exposure remains outside this guard.
-- [ ] Review navigation behavior on device, including process recreation and Android back behavior.
+- [x] Verify Android Back, tab destination restoration, and Activity recreation on an API 35 emulator (CI #157).
+- [ ] Verify true OS process-death/task restoration separately; `ActivityScenario.recreate()` tests Activity recreation and must not be represented as a process-death test.
 
 ## P2 — data foundation
 - [x] Define quote integrity contract and deterministic structural checks.
@@ -45,8 +47,8 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Extend navigation instrumentation with Android Back, tab back-stack restoration, and process recreation; current CI coverage is limited to initial launch and five-tab navigation/selection.
-2. Add app unit tests; `:app:testDebugUnitTest` still reports `NO-SOURCE`.
+1. Evaluate a reliable OS process-death/task-restoration test strategy; do not conflate it with Activity recreation.
+2. Add meaningful app unit tests; `:app:testDebugUnitTest` still reports `NO-SOURCE`.
 3. Complete screenshot-based design-system visual QA and accessibility checks on a real device/emulator.
 4. Independently review dependency provenance and the checksum-only verification limitation (`verify-signatures=false`).
 5. Close provider authorization and account-permission questions; do not assume free real-time access.
