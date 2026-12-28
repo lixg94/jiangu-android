@@ -54,6 +54,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         db.execSQL("CREATE INDEX index_sync_outbox_created ON sync_outbox(created_at, operation_id)")
         createSyncStateTable(db)
         createRemoteConflictTable(db)
+        createWorkspaceStateTable(db)
+        db.execSQL("ALTER TABLE sync_outbox ADD COLUMN account_id TEXT")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -62,6 +64,10 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
         if (oldVersion < 2) createSyncStateTable(db)
         if (oldVersion < 3) createRemoteConflictTable(db)
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE sync_outbox ADD COLUMN account_id TEXT")
+            createWorkspaceStateTable(db)
+        }
     }
 
     private fun createRemoteConflictTable(db: SQLiteDatabase) {
@@ -78,6 +84,74 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             ON sync_remote_conflicts(account_id, change_id)""".trimIndent())
     }
 
+    private fun createWorkspaceStateTable(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS workspace_state (
+            singleton_id INTEGER PRIMARY KEY NOT NULL CHECK(singleton_id = 1),
+            account_id TEXT
+        )""".trimIndent())
+        db.execSQL("INSERT OR IGNORE INTO workspace_state(singleton_id, account_id) VALUES(1, NULL)")
+    }
+
+    /** Current immutable cloud-account binding; null means this local workspace is unbound. */
+    fun getWorkspaceAccountId(): UUID? =
+        readableDatabase.query(
+            "workspace_state", arrayOf("account_id"), "singleton_id = 1",
+            null, null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst() || cursor.isNull(0)) null else UUID.fromString(cursor.getString(0))
+        }
+
+    /**
+     * Binds this device-local workspace to one cloud account. Existing local data is never
+     * silently adopted: the caller must pass explicit confirmation before assigning its
+     * unclaimed outbox mutations to the authenticated account.
+     */
+    fun claimWorkspace(accountId: UUID, confirmedLocalDataAdoption: Boolean) = inTransaction { db ->
+        createWorkspaceStateTable(db)
+        val current = db.query(
+            "workspace_state", arrayOf("account_id"), "singleton_id = 1",
+            null, null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst() || cursor.isNull(0)) null else UUID.fromString(cursor.getString(0))
+        }
+        if (current != null) {
+            check(current == accountId) { "This local workspace is already bound to another cloud account" }
+            return@inTransaction
+        }
+
+        val hasLocalEntries = db.rawQuery(
+            "SELECT EXISTS(SELECT 1 FROM watchlist_entries)", null
+        ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
+        require(!hasLocalEntries || confirmedLocalDataAdoption) {
+            "Explicit confirmation is required before linking existing local data to a cloud account"
+        }
+
+        val updated = db.update(
+            "workspace_state",
+            ContentValues().apply { put("account_id", accountId.toString()) },
+            "singleton_id = 1 AND account_id IS NULL",
+            null
+        )
+        check(updated == 1) { "Workspace account binding changed concurrently" }
+        db.execSQL(
+            "UPDATE sync_outbox SET account_id = ? WHERE account_id IS NULL",
+            arrayOf(accountId.toString())
+        )
+    }
+
+    private fun requireWorkspaceAccount(db: SQLiteDatabase, accountId: UUID) {
+        val bound = db.query(
+            "workspace_state", arrayOf("account_id"), "singleton_id = 1",
+            null, null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst() || cursor.isNull(0)) null else cursor.getString(0)
+        }
+        check(bound == accountId.toString()) {
+            if (bound == null) "Local workspace is not linked to a cloud account"
+            else "Authenticated account does not match this local workspace"
+        }
+    }
+
     private fun createSyncStateTable(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS sync_state (
             state_key TEXT PRIMARY KEY NOT NULL,
@@ -85,7 +159,10 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         )""".trimIndent())
     }
 
-    fun getPullCursor(accountId: UUID): Long = readPullCursor(readableDatabase, accountId)
+    fun getPullCursor(accountId: UUID): Long {
+        requireWorkspaceAccount(readableDatabase, accountId)
+        return readPullCursor(readableDatabase, accountId)
+    }
 
     /**
      * Applies remote snapshots, records conflicts for locally dirty entries, and advances
@@ -119,6 +196,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
 
         return inTransaction { db ->
+            requireWorkspaceAccount(db, accountId)
             val currentCursor = readPullCursor(db, accountId)
             if (currentCursor != expectedCursor) {
                 return@inTransaction RemotePageApplyResult(
@@ -142,8 +220,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 }
 
                 val hasPendingLocalMutation = db.rawQuery(
-                    "SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE entry_id = ?)",
-                    arrayOf(change.entryId.toString())
+                    "SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE entry_id = ? AND account_id = ?)",
+                    arrayOf(change.entryId.toString(), accountId.toString())
                 ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
 
                 if (hasPendingLocalMutation) {
@@ -248,18 +326,21 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         db.query("watchlist_entries", null, "id = ?", arrayOf(id.toString()), null, null, null, "1")
             .use { cursor -> if (cursor.moveToFirst()) cursor.toEntry() else null }
 
-    fun pending(limit: Int): List<SyncMutation> {
+    fun pending(accountId: UUID, limit: Int): List<SyncMutation> {
         require(limit > 0) { "limit must be positive" }
+        requireWorkspaceAccount(readableDatabase, accountId)
         return readableDatabase.rawQuery(
             """SELECT current.* FROM sync_outbox AS current
-               WHERE NOT EXISTS (
+               WHERE current.account_id = ?
+                 AND NOT EXISTS (
                    SELECT 1 FROM sync_outbox AS earlier
                    WHERE earlier.entry_id = current.entry_id
+                     AND earlier.account_id = current.account_id
                      AND earlier.rowid < current.rowid
                )
                ORDER BY current.rowid ASC
                LIMIT ?""".trimIndent(),
-            arrayOf(limit.toString())
+            arrayOf(accountId.toString(), limit.toString())
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
@@ -276,14 +357,21 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun acknowledge(remoteRevisionByOperation: Map<UUID, Long>) = inTransaction { db ->
+    fun acknowledge(accountId: UUID, remoteRevisionByOperation: Map<UUID, Long>) = inTransaction { db ->
+        requireWorkspaceAccount(db, accountId)
         require(remoteRevisionByOperation.values.all { it > 0L }) { "云端版本号必须大于 0" }
         remoteRevisionByOperation.forEach { (operationId, revision) ->
             val entryId = db.query(
-                "sync_outbox", arrayOf("entry_id"), "operation_id = ?",
+                "sync_outbox", arrayOf("entry_id", "account_id"), "operation_id = ?",
                 arrayOf(operationId.toString()), null, null, null, "1"
             ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
+                if (!cursor.moveToFirst()) null
+                else {
+                    check(cursor.getString(1) == accountId.toString()) {
+                        "Cannot acknowledge a mutation owned by another cloud account"
+                    }
+                    cursor.getString(0)
+                }
             } ?: return@forEach
 
             // Acknowledgement must follow the per-entry outbox order. A caller
@@ -295,9 +383,9 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                     JOIN sync_outbox AS earlier
                       ON earlier.entry_id = current.entry_id
                      AND earlier.rowid < current.rowid
-                    WHERE current.operation_id = ?
+                    WHERE current.operation_id = ? AND current.account_id = ?
                 )""".trimIndent(),
-                arrayOf(operationId.toString())
+                arrayOf(operationId.toString(), accountId.toString())
             ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
             check(!hasEarlierMutation) {
                 "Cannot acknowledge a watchlist mutation before its predecessors"
@@ -309,21 +397,32 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                    WHERE id = ?""".trimIndent(),
                 arrayOf<Any>(revision, entryId)
             )
-            db.delete("sync_outbox", "operation_id = ?", arrayOf(operationId.toString()))
+            db.delete(
+                "sync_outbox", "operation_id = ? AND account_id = ?",
+                arrayOf(operationId.toString(), accountId.toString())
+            )
             // The worker only exposes the oldest mutation per entry. Once it is
             // accepted, advance every queued successor to the returned server revision.
             db.execSQL(
-                "UPDATE sync_outbox SET base_remote_revision = ? WHERE entry_id = ?",
-                arrayOf<Any>(revision, entryId)
+                "UPDATE sync_outbox SET base_remote_revision = ? WHERE entry_id = ? AND account_id = ?",
+                arrayOf<Any>(revision, entryId, accountId.toString())
             )
         }
     }
 
-    fun recordFailure(operationId: UUID, message: String) = inTransaction { db ->
-        db.execSQL(
-            "UPDATE sync_outbox SET attempt_count = attempt_count + 1, last_error = ? WHERE operation_id = ?",
-            arrayOf(message.take(2_000), operationId.toString())
-        )
+    fun recordFailure(accountId: UUID, operationId: UUID, message: String) = inTransaction { db ->
+        requireWorkspaceAccount(db, accountId)
+        val owner = db.query(
+            "sync_outbox", arrayOf("account_id"), "operation_id = ?",
+            arrayOf(operationId.toString()), null, null, null, "1"
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        if (owner != null) {
+            check(owner == accountId.toString()) { "Cannot record failure for another cloud account's mutation" }
+            db.execSQL(
+                "UPDATE sync_outbox SET attempt_count = attempt_count + 1, last_error = ? WHERE operation_id = ? AND account_id = ?",
+                arrayOf(message.take(2_000), operationId.toString(), accountId.toString())
+            )
+        }
     }
 
     private fun enqueue(db: SQLiteDatabase, entry: WatchlistEntry, operation: SyncOperationType) {
@@ -336,9 +435,19 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             else put("base_remote_revision", mutation.baseRemoteRevision)
             put("payload", mutation.entry.toJson().toString())
             put("created_at", mutation.createdAt.toString())
+            val boundAccount = getWorkspaceAccountIdForWrite(db)
+            if (boundAccount == null) putNull("account_id") else put("account_id", boundAccount)
         }
         db.insertOrThrow("sync_outbox", null, values)
     }
+
+    private fun getWorkspaceAccountIdForWrite(db: SQLiteDatabase): String? =
+        db.query(
+            "workspace_state", arrayOf("account_id"), "singleton_id = 1",
+            null, null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst() || cursor.isNull(0)) null else cursor.getString(0)
+        }
 
     private inline fun <T> inTransaction(block: (SQLiteDatabase) -> T): T {
         val db = writableDatabase
@@ -439,7 +548,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "jiangu-local.db"
-        const val DATABASE_VERSION = 3
+        const val DATABASE_VERSION = 4
     }
 }
 
@@ -475,11 +584,12 @@ class SqliteWatchlistRepository(
     override suspend fun findActiveBySecurityId(securityId: SecurityId): WatchlistEntry? =
         database.findActive(securityId)
 
-    override suspend fun pending(limit: Int): List<SyncMutation> = database.pending(limit)
-    override suspend fun acknowledge(remoteRevisionByOperation: Map<UUID, Long>) =
-        database.acknowledge(remoteRevisionByOperation)
-    override suspend fun recordFailure(operationId: UUID, message: String) =
-        database.recordFailure(operationId, message)
+    override suspend fun pending(accountId: UUID, limit: Int): List<SyncMutation> =
+        database.pending(accountId, limit)
+    override suspend fun acknowledge(accountId: UUID, remoteRevisionByOperation: Map<UUID, Long>) =
+        database.acknowledge(accountId, remoteRevisionByOperation)
+    override suspend fun recordFailure(accountId: UUID, operationId: UUID, message: String) =
+        database.recordFailure(accountId, operationId, message)
 
     override suspend fun pullCursor(accountId: UUID): Long =
         database.getPullCursor(accountId)
