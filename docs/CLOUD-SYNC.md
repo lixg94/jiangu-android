@@ -68,6 +68,15 @@ Separate local persistence from remote transport:
 - Preserve tombstones so deletes propagate; do not resurrect deleted records during merge.
 - Sync status is observable and never blocks local editing.
 
+### Authentication domain boundary (implemented; provider adapter pending)
+
+- Provider-neutral account/session models expose only account UUID, email and access-token expiry metadata; access and refresh token values are excluded from domain/UI contracts.
+- `EmailOtpAuthRepository` defines OTP request, code verification, persisted-session restoration and sign-out operations. The platform adapter is responsible for credential handling and secure persistence.
+- `WorkspaceAuthGuard` checks the immutable local workspace account binding after OTP verification and session restoration. A mismatched account is signed out and rejected before a session can be returned to application/sync orchestration.
+- A never-bound workspace remains unclaimed during sign-in; adoption must continue through the existing explicit confirmation flow.
+- Pure Kotlin tests cover matching account, mismatch on OTP verification, mismatch on session restore, and unbound workspace behavior. These tests require CI validation.
+- **Not implemented:** Supabase Auth network adapter, Android Keystore-backed session persistence, OTP callback/deep-link handling, real project configuration, and live authentication. No cloud sync is enabled by this foundation.
+
 ### Implemented local foundation (not yet end-to-end sync)
 
 - Provider-neutral domain contracts define watchlist entries, account-scoped outbox operations, atomic remote-page application, and the immutable local workspace-account binding.
