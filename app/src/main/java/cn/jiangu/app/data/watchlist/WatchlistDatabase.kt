@@ -429,6 +429,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             "sync_remote_conflicts", "account_id = ? AND entry_id = ?",
             arrayOf(accountId.toString(), entryId.toString())
         )
+        Unit
     }
 
     private fun readPullCursor(db: SQLiteDatabase, accountId: UUID): Long {
