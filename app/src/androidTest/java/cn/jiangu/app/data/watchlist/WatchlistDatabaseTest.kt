@@ -386,5 +386,76 @@ class WatchlistDatabaseTest {
     }
 
 
+    @Test fun versionThreeDatabaseMigratesWithoutAssigningAnAccount() = runBlocking {
+        database.close()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        val legacy = context.openOrCreateDatabase(
+            WatchlistDatabase.DATABASE_NAME, android.content.Context.MODE_PRIVATE, null
+        )
+        legacy.execSQL("""CREATE TABLE watchlist_entries (
+            id TEXT PRIMARY KEY NOT NULL, security_id TEXT NOT NULL, symbol TEXT NOT NULL,
+            security_name TEXT NOT NULL, exchange_code TEXT NOT NULL, board TEXT,
+            note TEXT NOT NULL, sort_order INTEGER NOT NULL, created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL, deleted_at TEXT, remote_revision INTEGER
+        )""".trimIndent())
+        legacy.execSQL("""CREATE TABLE sync_outbox (
+            operation_id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL,
+            operation_type TEXT NOT NULL, base_remote_revision INTEGER, payload TEXT NOT NULL,
+            created_at TEXT NOT NULL, attempt_count INTEGER NOT NULL DEFAULT 0, last_error TEXT
+        )""".trimIndent())
+        legacy.execSQL("CREATE TABLE sync_state (state_key TEXT PRIMARY KEY NOT NULL, long_value INTEGER NOT NULL)")
+        legacy.execSQL("""CREATE TABLE sync_remote_conflicts (
+            account_id TEXT NOT NULL, entry_id TEXT NOT NULL, remote_revision INTEGER NOT NULL,
+            change_id INTEGER NOT NULL, remote_entry_json TEXT NOT NULL, received_at TEXT NOT NULL,
+            PRIMARY KEY(account_id, entry_id, remote_revision)
+        )""".trimIndent())
+
+        val local = entry("600062")
+        legacy.insertOrThrow("watchlist_entries", null, ContentValues().apply {
+            put("id", local.id.toString())
+            put("security_id", local.security.id.value)
+            put("symbol", local.security.symbol)
+            put("security_name", local.security.name)
+            put("exchange_code", local.security.exchange.name)
+            putNull("board")
+            put("note", local.note)
+            put("sort_order", local.sortOrder)
+            put("created_at", local.createdAt.toString())
+            put("updated_at", local.updatedAt.toString())
+            putNull("deleted_at")
+            putNull("remote_revision")
+        })
+        legacy.insertOrThrow("sync_outbox", null, ContentValues().apply {
+            put("operation_id", UUID.randomUUID().toString())
+            put("entry_id", local.id.toString())
+            put("operation_type", "UPSERT")
+            putNull("base_remote_revision")
+            put("payload", "{}")
+            put("created_at", local.createdAt.toString())
+            put("attempt_count", 0)
+            putNull("last_error")
+        })
+        legacy.execSQL("PRAGMA user_version = 3")
+        legacy.close()
+
+        database = WatchlistDatabase(context)
+        repository = SqliteWatchlistRepository(database)
+        assertNull(repository.boundAccountId())
+        assertEquals(local.id, repository.listActive().single().id)
+        val unclaimed = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox WHERE account_id IS NULL", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(1, unclaimed)
+
+        repository.claim(workspaceAccount, confirmedLocalDataAdoption = true)
+        val owned = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox WHERE account_id = ?",
+            arrayOf(workspaceAccount.toString())
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(1, owned)
+    }
+
+
 
 }
