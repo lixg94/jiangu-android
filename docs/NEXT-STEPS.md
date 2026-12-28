@@ -5,8 +5,8 @@
 - [x] Pin Gradle distribution checksum and validate wrapper in CI.
 - [x] Run unit tests, Android lint and Debug build on CI for the starter baseline.
 - [x] Confirm modular build and tests are green (GitHub Actions run #109).
-- [x] Enable Gradle dependency locking and CI generation of SHA-256 verification metadata; generate and structurally review the CI artifact (latest validation CI run #122).
-- [ ] Commit the complete reviewed lockfiles and checksum metadata, then remove generation flags and enable strict verification.
+- [x] Generate, structurally review, and commit the three module lockfiles and SHA-256 verification metadata on the dependency-governance branch.
+- [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; awaiting clean CI confirmation on the latest branch revision.
 - [ ] Add release build and emulator/instrumentation smoke test.
 
 ## P1 — shared foundations
@@ -15,12 +15,13 @@
 - [x] Add typed Navigation Compose routes for the five primary tabs and security detail.
 - [x] Preserve tab back stacks with save/restore state and single-top navigation.
 - [ ] Add Compose screenshot/previews and accessibility tests; preview exists but visual acceptance requires screenshot-based review.
-- [x] Add CI architecture boundary validation for domain, design-system and app source imports; keep data/network adapters out of presentation modules.
+- [x] Add CI architecture boundary validation for current source-import boundaries.
+- [ ] Extend architecture validation to enforce the Gradle project dependency graph, not only Kotlin source imports.
 - [ ] Review navigation behavior on device, including process recreation and Android back behavior.
 
 ## P2 — data foundation
 - [x] Define quote integrity contract and deterministic structural checks.
-- [x] Evaluate candidate market-data providers and document access/usage constraints in [DATA-SOURCE-EVALUATION.md](DATA-SOURCE-EVALUATION.md).
+- [x] Evaluate candidate market-data providers and document access/usage constraints in DATA-SOURCE-EVALUATION.md.
 - [ ] Confirm the user's authorized provider account, exact endpoint permissions, usage scope and current terms before selecting a production source.
 - [ ] Security master schema and import/update pipeline.
 - [ ] Define provider-neutral quote source contract only after the source rights and field semantics are verified.
@@ -36,8 +37,8 @@
 - [ ] Watchlist groups, notes and research timeline.
 
 ## Current execution order
-1. Materialize the complete reviewed lock/checksum artifact from successful CI run #122 in the branch, then enable strict dependency verification and rerun CI.
-2. Expand architecture checks as data/network modules are introduced; current CI guard protects existing source-import boundaries.
+1. Confirm strict dependency locking and verification pass on a clean CI run using only committed metadata.
+2. Extend architecture checks to the Gradle project dependency graph.
 3. Complete design-system visual QA and accessibility checks using actual device screenshots.
 4. Verify navigation on a real/KVM-capable device, including back behavior and process restoration.
 5. Close provider authorization and account-permission questions; do not assume free real-time access.
