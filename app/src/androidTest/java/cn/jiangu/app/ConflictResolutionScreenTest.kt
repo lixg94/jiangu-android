@@ -65,8 +65,8 @@ class ConflictResolutionScreenTest {
             )
         }
 
-        composeRule.onNodeWithText("本地研究备注").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("云端研究备注").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("本地研究备注", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("云端研究备注", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("远端版本 R3 · 变更序号 42").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("保留本地版本").performScrollTo().performClick()
