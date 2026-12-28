@@ -37,7 +37,7 @@
 - [x] Promote cloud sync to the product baseline; offline and signed-out use remain supported.
 - [x] Extend WATCHLIST-MVP.md with durable outbox, tombstones, conflict handling and two-device acceptance criteria.
 - [x] Add initial Supabase watchlist SQL migration with per-user RLS policies and revision trigger.
-- [x] Add pgTAP coverage for cross-user read/write isolation; it has not yet been executed against a live/local Supabase database.
+- [x] Add pgTAP coverage for cross-user read/write isolation and explicitly enable pgTAP for the ephemeral local database test run; CI execution is pending.
 - [x] Add Supabase CLI project config (`supabase/config.toml`) and a dedicated reproducible local database CI workflow; the first workflow run remains pending.
 - [ ] Finalize provider-neutral domain records, local persistence and atomic durable outbox.
 - [ ] Add Supabase project schema migrations, RLS integration tests and auth email OTP.
@@ -71,7 +71,7 @@
 2. Implement email OTP and secure session lifecycle; reject a mismatched account before any sync operation.
 3. Wire the conflict screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
 4. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
-6. Complete visual QA and accessibility for watchlist and conflict states.
+5. Complete visual QA and accessibility for watchlist and conflict states.
 7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
 8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
 9. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
