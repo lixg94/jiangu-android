@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import cn.jiangu.app.domain.model.ConflictResolution
 import cn.jiangu.app.domain.model.Exchange
 import cn.jiangu.app.domain.model.Security
@@ -64,17 +65,17 @@ class ConflictResolutionScreenTest {
             )
         }
 
-        composeRule.onNodeWithText("本地研究备注").assertIsDisplayed()
-        composeRule.onNodeWithText("云端研究备注").assertIsDisplayed()
-        composeRule.onNodeWithText("远端版本 R3 · 变更序号 42").assertIsDisplayed()
+        composeRule.onNodeWithText("本地研究备注").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("云端研究备注").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("远端版本 R3 · 变更序号 42").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("保留本地版本").performClick()
+        composeRule.onNodeWithText("保留本地版本").performScrollTo().performClick()
         composeRule.onNodeWithText("确认保留本地版本？").assertIsDisplayed()
         assertEquals(emptyList<ConflictResolution>(), decisions)
         composeRule.onNodeWithText("再检查一下").performClick()
         assertEquals(emptyList<ConflictResolution>(), decisions)
 
-        composeRule.onNodeWithText("采用云端版本").performClick()
+        composeRule.onNodeWithText("采用云端版本").performScrollTo().performClick()
         composeRule.onNodeWithText("确认采用云端版本？").assertIsDisplayed()
         assertEquals(emptyList<ConflictResolution>(), decisions)
         composeRule.onNodeWithText("确认选择").performClick()
@@ -82,7 +83,7 @@ class ConflictResolutionScreenTest {
             assertEquals(listOf(ConflictResolution.ACCEPT_REMOTE), decisions)
         }
 
-        composeRule.onNodeWithText("保留本地版本").performClick()
+        composeRule.onNodeWithText("保留本地版本").performScrollTo().performClick()
         composeRule.onNodeWithText("确认选择").performClick()
         composeRule.runOnIdle {
             assertEquals(
