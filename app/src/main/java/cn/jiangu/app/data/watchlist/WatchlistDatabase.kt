@@ -413,12 +413,16 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 
     fun recordFailure(accountId: UUID, operationId: UUID, message: String) = inTransaction { db ->
         requireWorkspaceAccount(db, accountId)
-        val owner = db.query(
+        val ownership = db.query(
             "sync_outbox", arrayOf("account_id"), "operation_id = ?",
             arrayOf(operationId.toString()), null, null, null, "1"
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        if (owner != null) {
-            check(owner == accountId.toString()) { "Cannot record failure for another cloud account's mutation" }
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else Pair(true, if (cursor.isNull(0)) null else cursor.getString(0))
+        }
+        if (ownership != null) {
+            check(ownership.second == accountId.toString()) {
+                "Cannot record failure for a mutation not owned by this cloud account"
+            }
             db.execSQL(
                 "UPDATE sync_outbox SET attempt_count = attempt_count + 1, last_error = ? WHERE operation_id = ? AND account_id = ?",
                 arrayOf(message.take(2_000), operationId.toString(), accountId.toString())
