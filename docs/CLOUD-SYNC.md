@@ -60,13 +60,22 @@ Separate local persistence from remote transport:
 - Local store is the immediate source of truth for UI reads and writes.
 - Durable outbox records pending create/update/delete operations in the same local transaction as each local change.
 - A sync worker processes the outbox when authenticated and online; use Android WorkManager with network constraints and unique work.
-- Pull remote changes through `pull_watchlist_changes(after_change_id, limit)` using the per-user monotonic `change_id` cursor; do not rely solely on device wall-clock timestamps. The cursor advances only after the corresponding page has been applied locally in a transaction.
+- Pull remote changes through `pull_watchlist_changes(after_change_id, limit)` using the per-user monotonic `change_id` cursor; do not rely solely on device wall-clock timestamps. The cursor must advance only after the corresponding page has been applied locally. The eventual page-apply operation and cursor advancement must share one SQLite transaction; advancing first is forbidden.
 - Push operations use `apply_watchlist_mutation(operation_id, operation, entry, base_revision)`; operation receipts make retries idempotent, and compare-and-set revisions reject stale writes.
 - Every accepted watchlist insert/update (including tombstones) is captured in a private per-user change log. A BEFORE-row trigger takes a transaction-scoped per-user advisory lock before the AFTER trigger allocates the change ID, preventing a later transaction from committing a lower cursor value.
 - Retry transient network/server failures with bounded exponential backoff and jitter. Do not retry permanent validation/auth failures indefinitely.
 - Do not mark an operation synced until the remote server confirms it.
 - Preserve tombstones so deletes propagate; do not resurrect deleted records during merge.
 - Sync status is observable and never blocks local editing.
+
+### Implemented foundation (not yet end-to-end sync)
+
+- Provider-neutral domain contracts now define watchlist entries, outbox mutations, and a per-account `SyncCursorRepository`.
+- SQLite schema version 2 adds a durable `sync_state` table. Pull cursors are keyed by account ID, default to zero, and are advanced with compare-and-set so concurrent workers cannot blindly overwrite a newer cursor.
+- The cursor persistence instrumentation test verifies account isolation, stale compare-and-set rejection, and persistence after closing and reopening the database.
+- Android CI run #189 passed, including dependency-lock/checksum validation, architecture checks, emulator instrumentation, and OS process-restoration checks.
+- Supabase CI run #19 passed 22 pgTAP assertions across the three migrations, including RLS isolation, idempotent mutation receipts, stale-revision conflicts, tombstones, and change-feed pagination/private-access controls.
+- **Not implemented yet:** Supabase Android transport/authentication, page application into SQLite, atomic page-apply-plus-cursor transaction, WorkManager scheduling, conflict UI, and live two-device synchronization. A persisted cursor alone does not constitute a working sync engine.
 
 ## Conflict policy
 
