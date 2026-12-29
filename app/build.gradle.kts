@@ -17,6 +17,29 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("qa") {
+            // The CI workflow supplies these values from protected repository
+            // Actions Secrets. Never commit the keystore or credentials.
+            val keystorePath = providers.environmentVariable("QA_KEYSTORE_PATH").orNull
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = providers.environmentVariable("QA_KEYSTORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("QA_KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("QA_KEY_PASSWORD").orNull
+            }
+        }
+    }
+
+    buildTypes {
+        create("qa") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            signingConfig = signingConfigs.getByName("qa")
+        }
+    }
+
     buildFeatures { compose = true }
 
     compileOptions {
