@@ -29,10 +29,11 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
 
-    // Supabase Auth is pinned to the stable 3.9.0 release.
-    implementation("io.github.jan-tennert.supabase:auth-kt:3.9.0")
-    // Supabase requires an explicit Ktor engine on Android.
-    implementation("io.ktor:ktor-client-android:3.6.0")
+    // Keep Supabase on the stable 3.8.0 line: 3.9.0 raises
+    // its AndroidX Lifecycle requirement to 2.11.0 (compileSdk 37).
+    implementation("io.github.jan-tennert.supabase:auth-kt:3.8.0")
+    // Match the Ktor version recommended by Supabase 3.8.0.
+    implementation("io.ktor:ktor-client-android:3.5.1")
 
     // Stable December 2025 BOM: Compose 1.10 / Material 3 1.4.
     val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
