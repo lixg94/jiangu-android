@@ -3,6 +3,7 @@ package cn.jiangu.app.data.supabase
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -10,11 +11,13 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.EOFException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -71,19 +74,46 @@ internal class AndroidEncryptedSessionStorage(
         }
     }
 
-    /** Invalid persisted state is erased and treated as signed out. */
+    /**
+     * Returns null only when no session exists or persisted state is definitively unusable.
+     * File I/O and unexpected Keystore/provider failures propagate so callers do not silently
+     * sign users out during transient storage or platform failures.
+     */
     @Synchronized
+    @Throws(IOException::class, GeneralSecurityException::class)
     fun load(): ByteArray? {
         if (!sessionFile.exists()) return null
+
+        // Keep file access outside corruption handling: an IOException is not proof that the
+        // stored session is corrupt and must never trigger credential deletion.
+        val encoded = sessionFile.readBytes()
+        if (encoded.size !in MIN_ENVELOPE_BYTES..MAX_ENVELOPE_BYTES) {
+            clearAfterInvalidState()
+            return null
+        }
+
+        val (iv, ciphertext) = try {
+            decodeEnvelope(encoded)
+        } catch (_: InvalidSessionEnvelopeException) {
+            clearAfterInvalidState()
+            return null
+        }
+
         return try {
-            val encoded = sessionFile.readBytes()
-            require(encoded.size in MIN_ENVELOPE_BYTES..MAX_ENVELOPE_BYTES)
-            val (iv, ciphertext) = decodeEnvelope(encoded)
-            Cipher.getInstance(TRANSFORMATION).run {
-                init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-                doFinal(ciphertext)
-            }
-        } catch (_: Exception) {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getExistingKey(),
+                GCMParameterSpec(GCM_TAG_BITS, iv)
+            )
+            cipher.doFinal(ciphertext)
+        } catch (_: MissingSessionKeyException) {
+            clearAfterInvalidState()
+            null
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            clearAfterInvalidState()
+            null
+        } catch (_: AEADBadTagException) {
             clearAfterInvalidState()
             null
         }
@@ -115,17 +145,23 @@ internal class AndroidEncryptedSessionStorage(
     }
 
     private fun decodeEnvelope(encoded: ByteArray): Pair<ByteArray, ByteArray> {
-        DataInputStream(ByteArrayInputStream(encoded)).use { input ->
-            val magic = ByteArray(MAGIC.size).also(input::readFully)
-            require(magic.contentEquals(MAGIC))
-            val ivLength = input.readInt()
-            require(ivLength == GCM_IV_BYTES)
-            val iv = ByteArray(ivLength).also(input::readFully)
-            val ciphertextLength = input.readInt()
-            require(ciphertextLength in GCM_TAG_BYTES..MAX_CIPHERTEXT_BYTES)
-            require(ciphertextLength == input.available())
-            val ciphertext = ByteArray(ciphertextLength).also(input::readFully)
-            return iv to ciphertext
+        try {
+            DataInputStream(ByteArrayInputStream(encoded)).use { input ->
+                val magic = ByteArray(MAGIC.size).also(input::readFully)
+                require(magic.contentEquals(MAGIC))
+                val ivLength = input.readInt()
+                require(ivLength == GCM_IV_BYTES)
+                val iv = ByteArray(ivLength).also(input::readFully)
+                val ciphertextLength = input.readInt()
+                require(ciphertextLength in GCM_TAG_BYTES..MAX_CIPHERTEXT_BYTES)
+                require(ciphertextLength == input.available())
+                val ciphertext = ByteArray(ciphertextLength).also(input::readFully)
+                return iv to ciphertext
+            }
+        } catch (error: IllegalArgumentException) {
+            throw InvalidSessionEnvelopeException(error)
+        } catch (error: EOFException) {
+            throw InvalidSessionEnvelopeException(error)
         }
     }
 
@@ -150,7 +186,7 @@ internal class AndroidEncryptedSessionStorage(
 
     private fun getExistingKey(): SecretKey {
         val key = loadKeyStore().getKey(keyAlias, null)
-            ?: throw GeneralSecurityException("Android Keystore session key is missing")
+            ?: throw MissingSessionKeyException()
         return key as? SecretKey
             ?: throw GeneralSecurityException("Unexpected Android Keystore key type")
     }
@@ -158,13 +194,18 @@ internal class AndroidEncryptedSessionStorage(
     private fun loadKeyStore(): KeyStore =
         KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
 
+    @Throws(IOException::class, GeneralSecurityException::class)
     private fun clearAfterInvalidState() {
-        runCatching { if (sessionFile.exists()) sessionFile.delete() }
-        runCatching {
-            val keyStore = loadKeyStore()
-            if (keyStore.containsAlias(keyAlias)) keyStore.deleteEntry(keyAlias)
-        }
+        // Reuse the strict deletion path: if cleanup itself fails, surface that failure
+        // rather than pretending the invalid session was safely erased.
+        delete()
     }
+
+    private class InvalidSessionEnvelopeException(cause: Throwable) :
+        Exception("Persisted session envelope is malformed", cause)
+
+    private class MissingSessionKeyException :
+        GeneralSecurityException("Android Keystore session key is missing")
 
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
