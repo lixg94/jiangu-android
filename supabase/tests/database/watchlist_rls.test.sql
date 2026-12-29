@@ -216,7 +216,7 @@ select ok(
     (select current_entry ?& array[
         'id', 'user_id', 'security_id', 'symbol', 'display_name', 'exchange',
         'note', 'sort_order', 'created_at', 'updated_at', 'deleted_at', 'revision'
-    ] and jsonb_object_length(current_entry) = 12
+    ] and (select count(*) from jsonb_object_keys(current_entry)) = 12
      from public.apply_watchlist_mutation(
         '50000000-0000-0000-0000-000000000005',
         'UPSERT',
@@ -253,7 +253,7 @@ select ok(
     (select current_entry ?& array[
         'id', 'user_id', 'security_id', 'symbol', 'display_name', 'exchange',
         'note', 'sort_order', 'created_at', 'updated_at', 'deleted_at', 'revision'
-    ] and jsonb_object_length(current_entry) = 12
+    ] and (select count(*) from jsonb_object_keys(current_entry)) = 12
      from public.apply_watchlist_mutation(
         '50000000-0000-0000-0000-000000000006',
         'UPSERT',
