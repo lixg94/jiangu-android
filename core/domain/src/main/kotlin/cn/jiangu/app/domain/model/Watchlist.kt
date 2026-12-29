@@ -34,7 +34,8 @@ object WatchlistValidator {
     private val symbolPattern = Regex("^[0-9]{6}$")
 
     fun validateSecurity(security: Security): WatchlistValidationResult {
-        val symbol = security.symbol.trim()
+        // Match the server contract exactly: surrounding whitespace is invalid.
+        val symbol = security.symbol
         if (!symbolPattern.matches(symbol)) {
             return WatchlistValidationResult.Invalid("证券代码必须为 6 位数字")
         }
