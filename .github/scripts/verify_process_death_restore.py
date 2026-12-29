@@ -149,6 +149,77 @@ def wait_for_ui(predicate, description: str) -> ET.Element:
     )
 
 
+def tap_navigation_until_state(label: str, predicate, description: str) -> ET.Element:
+    """Tap a navigation item using fresh accessibility bounds and verify state.
+
+    A navigation tap is idempotent for the selected destination. Re-read the
+    hierarchy before each bounded retry so transient layout/coordinate changes
+    cannot turn a stale one-shot tap into a false test failure.
+    """
+    attempts = 4
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            root = ui_tree()
+            if predicate(root):
+                return root
+            candidates = nodes_for_label(root, label)
+            if not candidates:
+                last_error = RuntimeError(f"Navigation label {label!r} not found")
+            else:
+                parents = ancestors_by_node(root)
+                bounds = ""
+                for candidate in candidates:
+                    current = candidate
+                    while current is not None:
+                        candidate_bounds = current.attrib.get("bounds", "")
+                        if candidate_bounds and current.attrib.get("clickable") == "true":
+                            bounds = candidate_bounds
+                            break
+                        current = parents.get(current)
+                    if bounds:
+                        break
+                if not bounds:
+                    bounds = next(
+                        (node.attrib.get("bounds", "") for node in candidates
+                         if node.attrib.get("bounds")),
+                        "",
+                    )
+                if not bounds:
+                    last_error = RuntimeError(
+                        f"Navigation label {label!r} has no usable accessibility bounds"
+                    )
+                else:
+                    left_top, right_bottom = bounds.strip("[]").split("][")
+                    left, top = map(int, left_top.split(","))
+                    right, bottom = map(int, right_bottom.split(","))
+                    adb("shell", "input", "tap", str((left + right) // 2),
+                        str((top + bottom) // 2))
+                    deadline = time.monotonic() + 8
+                    while time.monotonic() < deadline:
+                        try:
+                            observed = ui_tree()
+                            if predicate(observed):
+                                print(
+                                    f"Navigation to {label!r} verified on attempt "
+                                    f"{attempt}/{attempts}."
+                                )
+                                return observed
+                        except (RuntimeError, ET.ParseError) as exc:
+                            last_error = exc
+                        time.sleep(1)
+        except (RuntimeError, ET.ParseError, ValueError) as exc:
+            last_error = exc
+        if attempt < attempts:
+            time.sleep(1)
+
+    save_timeout_diagnostics(description, last_error)
+    raise AssertionError(
+        f"Could not reach {description} after {attempts} accessibility-verified "
+        f"tap attempts; last error: {last_error}; diagnostics saved under {OUTPUT}"
+    )
+
+
 def pid() -> int | None:
     value = adb("shell", "pidof", PACKAGE, check=False)
     return int(value.split()[0]) if value else None
@@ -185,52 +256,14 @@ def main() -> None:
     if before_pid is None:
         raise AssertionError("App process is not running after launch")
 
-    # Compose exposes the NavigationBarItem as a clickable parent while the
-    # visible Text child is often non-clickable in UIAutomator's flattened
-    # hierarchy. Locate the visible label and tap its bounds; do not require
-    # the label node itself to advertise clickable=true.
-    candidates = nodes_for_label(root, "自选")
-    if not candidates:
-        save_hierarchy(root, "process-death-before-navigation.xml")
-        raise AssertionError(
-            "Could not find the visible '自选' label in UI hierarchy; "
-            "hierarchy saved for diagnosis"
-        )
-    parents = ancestors_by_node(root)
-    bounds = ""
-    for candidate in candidates:
-        current = candidate
-        while current is not None:
-            candidate_bounds = current.attrib.get("bounds", "")
-            if candidate_bounds and current.attrib.get("clickable") == "true":
-                bounds = candidate_bounds
-                break
-            current = parents.get(current)
-        if bounds:
-            break
-    if not bounds:
-        bounds = next(
-            (node.attrib.get("bounds", "") for node in candidates
-             if node.attrib.get("bounds")),
-            "",
-        )
-    if not bounds:
-        raise AssertionError("The '自选' navigation node has no screen bounds")
-    left_top, right_bottom = bounds.strip("[]").split("][")
-    left, top = map(int, left_top.split(","))
-    right, bottom = map(int, right_bottom.split(","))
-    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
-
-    root = wait_for_ui(
-        lambda tree: has_text(tree, "还没有添加自选证券"),
-        "Watchlist screen before process death",
+    # Compose exposes NavigationBarItem semantics on a clickable parent in
+    # some UIAutomator hierarchies. Resolve fresh accessibility bounds and
+    # retry only while the expected destination state is not observable.
+    root = tap_navigation_until_state(
+        "自选",
+        lambda tree: has_text(tree, "还没有添加自选证券") and is_selected(tree, "自选"),
+        "Watchlist screen with 自选 selected before process death",
     )
-    if not is_selected(root, "自选"):
-        save_hierarchy(root, "process-death-before-selection.xml")
-        raise AssertionError(
-            "Watchlist content appeared, but UIAutomator did not expose the "
-            "navigation item's selected state; hierarchy saved for diagnosis"
-        )
     save_screenshot("process-death-before.png")
 
     # Home backgrounds the task and allows Android to save Activity state.
