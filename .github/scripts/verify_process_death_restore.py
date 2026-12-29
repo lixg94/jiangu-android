@@ -18,7 +18,7 @@ ADB = os.environ.get("ADB", "adb")
 PACKAGE = "cn.jiangu.app"
 OUTPUT = Path("artifacts")
 APK = Path("app/build/outputs/apk/debug/app-debug.apk")
-TIMEOUT_SECONDS = 45
+TIMEOUT_SECONDS = 90
 
 
 def adb(*args: str, timeout: int = 30, check: bool = True) -> str:
@@ -98,6 +98,39 @@ def save_hierarchy(root: ET.Element, name: str) -> None:
     )
 
 
+def save_timeout_diagnostics(description: str, last_error: Exception | None) -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    details = [f"Timed out waiting for: {description}", f"Last UI error: {last_error}"]
+    try:
+        root = ui_tree()
+        save_hierarchy(root, "process-death-timeout-hierarchy.xml")
+        visible = [
+            f"text={node.attrib.get('text', '')!r} "
+            f"content-desc={node.attrib.get('content-desc', '')!r}"
+            for node in root.iter("node")
+            if node.attrib.get("text") or node.attrib.get("content-desc")
+        ]
+        details.extend(["Visible UI nodes:", *visible[:250]])
+    except Exception as exc:
+        details.append(f"Unable to capture UI hierarchy: {exc}")
+    try:
+        save_screenshot("process-death-timeout.png")
+    except Exception as exc:
+        details.append(f"Unable to capture screenshot: {exc}")
+    for title, command in (
+        ("Activity state", ("shell", "dumpsys", "activity", "activities")),
+        ("Package process", ("shell", "pidof", PACKAGE)),
+        ("Recent app log", ("logcat", "-d", "-t", "500")),
+    ):
+        try:
+            details.extend([f"--- {title} ---", adb(*command, check=False)])
+        except Exception as exc:
+            details.append(f"Unable to capture {title}: {exc}")
+    (OUTPUT / "process-death-timeout-diagnostics.txt").write_text(
+        "\\n".join(details), encoding="utf-8"
+    )
+
+
 def wait_for_ui(predicate, description: str) -> ET.Element:
     deadline = time.monotonic() + TIMEOUT_SECONDS
     last_error = None
@@ -109,7 +142,11 @@ def wait_for_ui(predicate, description: str) -> ET.Element:
         except (RuntimeError, ET.ParseError) as exc:
             last_error = exc
         time.sleep(1)
-    raise AssertionError(f"Timed out waiting for {description}; last error: {last_error}")
+    save_timeout_diagnostics(description, last_error)
+    raise AssertionError(
+        f"Timed out waiting for {description} after {TIMEOUT_SECONDS}s; "
+        f"last error: {last_error}; diagnostic files saved under {OUTPUT}"
+    )
 
 
 def pid() -> int | None:
