@@ -147,7 +147,23 @@ begin
         returning revision into v_revision;
     else
         if p_base_revision is null or v_existing.revision <> p_base_revision then
-            return query select 'conflict'::text, v_existing.revision, to_jsonb(v_existing);
+            return query select
+                'conflict'::text,
+                v_existing.revision,
+                jsonb_build_object(
+                    'id', v_existing.id,
+                    'user_id', v_existing.user_id,
+                    'security_id', v_existing.security_id,
+                    'symbol', v_existing.symbol,
+                    'display_name', v_existing.display_name,
+                    'exchange', v_existing.exchange,
+                    'note', v_existing.note,
+                    'sort_order', v_existing.sort_order,
+                    'created_at', v_existing.created_at,
+                    'updated_at', v_existing.updated_at,
+                    'deleted_at', v_existing.deleted_at,
+                    'revision', v_existing.revision
+                );
             return;
         end if;
 
@@ -170,7 +186,20 @@ begin
         end if;
     end if;
 
-    select to_jsonb(e) into v_result_entry
+    select jsonb_build_object(
+        'id', e.id,
+        'user_id', e.user_id,
+        'security_id', e.security_id,
+        'symbol', e.symbol,
+        'display_name', e.display_name,
+        'exchange', e.exchange,
+        'note', e.note,
+        'sort_order', e.sort_order,
+        'created_at', e.created_at,
+        'updated_at', e.updated_at,
+        'deleted_at', e.deleted_at,
+        'revision', e.revision
+    ) into v_result_entry
     from public.watchlist_entries e
     where e.id = v_entry_id and e.user_id = v_user_id;
 
