@@ -42,7 +42,7 @@ select throws_ok(
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
 
 select is(
-    (select count(*)::int from public.watchlist_entries),
+    (select count(*)::int from public.watchlist_entries where user_id = '00000000-0000-0000-0000-0000000000a1'),
     0,
     'user B cannot read user A rows'
 );
