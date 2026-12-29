@@ -86,8 +86,103 @@ begin
     v_exchange := p_entry ->> 'exchange';
     v_note := coalesce(p_entry ->> 'note', '');
 
-    if v_symbol is null or btrim(v_symbol) !~ '^[0-9]{6}$'
-       or v_exchange not in ('SSE', 'SZSE', 'BSE')
+    if v_symbol is null or btrim(v_symbol) !~ '^[0-9]{6}
+       or v_display_name is null
+       or v_display_name !~ '[^[:space:]]'
+       or public.watchlist_utf16_length(v_display_name) > 80
+       or public.watchlist_utf16_length(v_note) > 2000 then
+        raise exception 'invalid watchlist entry fields';
+    end if;
+
+    v_hash := md5(jsonb_build_object(
+        'operation', p_operation,
+        'entry', p_entry,
+        'base_revision', p_base_revision
+    )::text);
+
+    -- Serialize retries using the same operation ID, including concurrent calls.
+    perform pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(v_user_id::text || ':' || p_operation_id::text, 0)
+    );
+
+    select * into v_receipt
+    from public.watchlist_sync_operations
+    where user_id = v_user_id and operation_id = p_operation_id;
+
+    if found then
+        if v_receipt.request_hash <> v_hash then
+            raise exception 'operation id reused with different payload';
+        end if;
+        return query
+        select 'applied'::text, v_receipt.result_revision, v_receipt.result_entry;
+        return;
+    end if;
+
+    select * into v_existing
+    from public.watchlist_entries
+    where id = v_entry_id and user_id = v_user_id
+    for update;
+
+    if not found then
+        if p_base_revision is not null then
+            return query select 'conflict'::text, null::bigint, null::jsonb;
+            return;
+        end if;
+        if p_operation = 'DELETE' then
+            raise exception 'cannot delete an entry that does not exist';
+        end if;
+
+        insert into public.watchlist_entries (
+            id, user_id, security_id, symbol, display_name, exchange,
+            note, sort_order
+        ) values (
+            v_entry_id, v_user_id, v_security_id,
+            v_symbol, v_display_name, v_exchange, v_note,
+            coalesce((p_entry ->> 'sort_order')::bigint, 0)
+        )
+        returning revision into v_revision;
+    else
+        if p_base_revision is null or v_existing.revision <> p_base_revision then
+            return query select 'conflict'::text, v_existing.revision, to_jsonb(v_existing);
+            return;
+        end if;
+
+        if p_operation = 'DELETE' then
+            update public.watchlist_entries
+            set deleted_at = coalesce(deleted_at, clock_timestamp())
+            where id = v_entry_id and user_id = v_user_id
+            returning revision into v_revision;
+        else
+            update public.watchlist_entries
+            set security_id = v_security_id,
+                symbol = v_symbol,
+                display_name = v_display_name,
+                exchange = v_exchange,
+                note = v_note,
+                sort_order = coalesce((p_entry ->> 'sort_order')::bigint, 0),
+                deleted_at = null
+            where id = v_entry_id and user_id = v_user_id
+            returning revision into v_revision;
+        end if;
+    end if;
+
+    select to_jsonb(e) into v_result_entry
+    from public.watchlist_entries e
+    where e.id = v_entry_id and e.user_id = v_user_id;
+
+    insert into public.watchlist_sync_operations (
+        user_id, operation_id, request_hash, entry_id, result_revision, result_entry
+    ) values (v_user_id, p_operation_id, v_hash, v_entry_id, v_revision, v_result_entry);
+
+    return query select 'applied'::text, v_revision, v_result_entry;
+end;
+$$;
+
+revoke all on function public.apply_watchlist_mutation(uuid, text, jsonb, bigint) from public, anon;
+grant execute on function public.apply_watchlist_mutation(uuid, text, jsonb, bigint) to authenticated;
+
+       or v_exchange is null or v_exchange not in ('SSE', 'SZSE', 'BSE')
+       or v_security_id is null
        or v_security_id is distinct from (v_exchange || ':' || btrim(v_symbol))
        or v_display_name is null
        or v_display_name !~ '[^[:space:]]'
