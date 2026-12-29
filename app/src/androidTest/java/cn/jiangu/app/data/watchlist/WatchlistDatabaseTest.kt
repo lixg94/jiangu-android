@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
@@ -606,7 +607,20 @@ class WatchlistDatabaseTest {
             put("entry_id", local.id.toString())
             put("operation_type", "UPSERT")
             putNull("base_remote_revision")
-            put("payload", "{}")
+            put("payload", JSONObject().apply {
+                put("id", local.id.toString())
+                put("securityId", local.security.id.value)
+                put("symbol", local.security.symbol)
+                put("securityName", local.security.name)
+                put("exchange", local.security.exchange.name)
+                put("board", local.security.board)
+                put("note", local.note)
+                put("sortOrder", local.sortOrder)
+                put("createdAt", local.createdAt.toString())
+                put("updatedAt", local.updatedAt.toString())
+                put("deletedAt", local.deletedAt?.toString())
+                put("remoteRevision", local.remoteRevision)
+            }.toString())
             put("created_at", local.createdAt.toString())
             put("attempt_count", 0)
             putNull("last_error")
