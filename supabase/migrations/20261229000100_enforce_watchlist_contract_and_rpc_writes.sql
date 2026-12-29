@@ -1,4 +1,5 @@
 -- Enforce the same watchlist value contract at the database boundary.
+-- Symbols are validated exactly as supplied; do not normalize surrounding whitespace.
 -- Kotlin String.length counts UTF-16 code units; mirror that for non-BMP text.
 create or replace function public.watchlist_utf16_length(p_value text)
 returns integer
