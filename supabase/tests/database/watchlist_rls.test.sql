@@ -2,7 +2,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(22);
+select plan(30);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -10,11 +10,14 @@ values
     ('00000000-0000-0000-0000-0000000000a1', 'authenticated', 'authenticated', 'rls-a@example.test', '', now(), now(), now()),
     ('00000000-0000-0000-0000-0000000000b2', 'authenticated', 'authenticated', 'rls-b@example.test', '', now(), now(), now());
 
+-- Seed fixtures as the migration owner; authenticated clients must not write directly.
+insert into public.watchlist_entries (id, user_id, security_id, symbol, display_name, exchange)
+values
+    ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'SSE:600000', '600000', '浦发银行', 'SSE'),
+    ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000b2', 'SZSE:000001', '000001', '平安银行', 'SZSE');
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
-
-insert into public.watchlist_entries (id, security_id, symbol, display_name, exchange)
-values ('10000000-0000-0000-0000-000000000001', 'SSE:600000', '600000', '浦发银行', 'SSE');
 
 select is(
     (select count(*)::int from public.watchlist_entries),
@@ -32,8 +35,8 @@ select throws_ok(
     $$insert into public.watchlist_entries (id, user_id, security_id, symbol, display_name, exchange)
       values ('30000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-0000000000b2', 'SSE:601000', '601000', '测试证券', 'SSE')$$,
     '42501',
-    'new row violates row-level security policy for table "watchlist_entries"',
-    'user A cannot spoof user B ownership'
+    'permission denied for table watchlist_entries',
+    'authenticated clients cannot insert directly, including rows claiming another owner'
 );
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
@@ -44,18 +47,13 @@ select is(
     'user B cannot read user A rows'
 );
 
-update public.watchlist_entries
-set note = 'unauthorized edit'
-where id = '10000000-0000-0000-0000-000000000001';
-
-select is(
-    (select count(*)::int from public.watchlist_entries),
-    0,
-    'user B cannot update user A rows'
+select throws_ok(
+    $update public.watchlist_entries set note = 'unauthorized edit'
+      where id = '10000000-0000-0000-0000-000000000001'$,
+    '42501',
+    'permission denied for table watchlist_entries',
+    'authenticated clients cannot update rows directly'
 );
-
-insert into public.watchlist_entries (id, security_id, symbol, display_name, exchange)
-values ('20000000-0000-0000-0000-000000000002', 'SZSE:000001', '000001', '平安银行', 'SZSE');
 
 select is(
     (select count(*)::int from public.watchlist_entries),
@@ -77,6 +75,72 @@ select throws_ok(
     'clients cannot physically delete rows and bypass tombstone synchronization'
 );
 
+
+-- The authenticated role must not be able to bypass RPC validation.
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000001', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000001',
+          'security_id','SSE:12345','symbol','12345','display_name','无效代码','exchange','SSE','note',''),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC rejects a symbol that is not six digits'
+);
+
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000002', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000002',
+          'security_id','SZSE:600000','symbol','600000','display_name','标识不匹配','exchange','SSE','note',''),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC rejects a security ID inconsistent with exchange and symbol'
+);
+
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000003', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000003',
+          'security_id','SSE:600002','symbol','600002','display_name',repeat('名',81),'exchange','SSE','note',''),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC rejects a display name longer than 80 characters'
+);
+
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000004', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000004',
+          'security_id','SSE:600003','symbol','600003','display_name','有效名称','exchange','SSE','note',repeat('x',2001)),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC rejects a note longer than 2000 characters'
+);
+
+-- Database constraints remain a second line of defense even outside the RPC.
+reset role;
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange)
+      values ('61000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000a1','SSE:12345','12345','无效代码','SSE')$,
+    '23514', null, 'table constraint rejects a symbol that is not six digits'
+);
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange)
+      values ('61000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-0000000000a1','SZSE:600000','600000','标识不匹配','SSE')$,
+    '23514', null, 'table constraint rejects a security ID inconsistent with exchange and symbol'
+);
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange)
+      values ('61000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-0000000000a1','SSE:600004','600004',repeat('名',81),'SSE')$,
+    '23514', null, 'table constraint rejects a display name longer than 80 characters'
+);
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange,note)
+      values ('61000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-0000000000a1','SSE:600005','600005','有效名称','SSE',repeat('x',2001))$,
+    '23514', null, 'table constraint rejects a note longer than 2000 characters'
+);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 
 -- Exercise the atomic RPC as user A: create, retry, compare-and-set, tombstone.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
