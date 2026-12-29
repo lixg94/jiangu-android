@@ -50,7 +50,7 @@ jobs:
           for configuration in debugRuntimeClasspath debugAndroidTestRuntimeClasspath; do
             for dependency in lifecycle-runtime-compose lifecycle-viewmodel-compose; do
               echo "===== $configuration / $dependency ====="
-              ./gradlew --no-daemon --console=plain :app:dependencyInsight \\
+              ./gradlew --no-daemon --console=plain --dependency-verification=off :app:dependencyInsight \\
                 --configuration "$configuration" --dependency "$dependency"
               echo "===== end $configuration / $dependency ====="
             done
