@@ -324,7 +324,21 @@ def main() -> None:
     # the task in Recents; unlike force-stop, it does not mark the package
     # stopped or deliberately clear its task.
     if after_kill_pid is not None:
-        adb("shell", "kill", "-9", str(after_kill_pid))
+        # Shell SIGKILL is not permitted on some emulator builds
+        # (Operation not permitted). The debug build is debuggable, so
+        # run-as can signal the app process as its own uid. Try both
+        # and let the pid check below decide success.
+        for command in (
+            ("shell", "run-as", PACKAGE, "kill", "-9", str(after_kill_pid)),
+            ("shell", "kill", "-9", str(after_kill_pid)),
+            ("shell", "am", "kill", PACKAGE),
+        ):
+            try:
+                adb(*command)
+            except RuntimeError:
+                pass
+            if pid() is None:
+                break
         deadline = time.monotonic() + 15
         while after_kill_pid is not None and time.monotonic() < deadline:
             time.sleep(1)
