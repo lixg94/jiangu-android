@@ -37,6 +37,9 @@ android {
             applicationIdSuffix = ".qa"
             versionNameSuffix = "-qa"
             signingConfig = signingConfigs.getByName("qa")
+            // Library modules only publish debug/release variants; without a
+            // fallback, qaCompileClasspath cannot resolve :core:designsystem.
+            matchingFallbacks += listOf("debug")
         }
     }
 

@@ -131,6 +131,31 @@ def save_timeout_diagnostics(description: str, last_error: Exception | None) -> 
     )
 
 
+def dismiss_system_anr(root: ET.Element) -> bool:
+    """Dismiss a system ANR dialog (e.g. Pixel Launcher) blocking the app UI.
+
+    Emulator system processes occasionally ANR after connectedAndroidTest;
+    the dialog overlays the resumed app, so text predicates never match.
+    Tapping the dialog's Wait button (android:id/aerr_wait) is the system
+    recovery path and does not touch app state.
+    """
+    if not any("isn't responding" in node.attrib.get("text", "")
+               for node in root.iter("node")):
+        return False
+    for node in root.iter("node"):
+        if node.attrib.get("resource-id") == "android:id/aerr_wait" \
+                and node.attrib.get("bounds"):
+            left_top, right_bottom = node.attrib["bounds"].strip("[]").split("][")
+            left, top = map(int, left_top.split(","))
+            right, bottom = map(int, right_bottom.split(","))
+            adb("shell", "input", "tap", str((left + right) // 2),
+                str((top + bottom) // 2))
+            print("Dismissed system ANR dialog via Wait button.")
+            time.sleep(2)
+            return True
+    return False
+
+
 def wait_for_ui(predicate, description: str) -> ET.Element:
     deadline = time.monotonic() + TIMEOUT_SECONDS
     last_error = None
@@ -139,6 +164,7 @@ def wait_for_ui(predicate, description: str) -> ET.Element:
             root = ui_tree()
             if predicate(root):
                 return root
+            dismiss_system_anr(root)
         except (RuntimeError, ET.ParseError) as exc:
             last_error = exc
         time.sleep(1)
@@ -199,6 +225,7 @@ def tap_navigation_until_state(label: str, predicate, description: str) -> ET.El
                     while time.monotonic() < deadline:
                         try:
                             observed = ui_tree()
+                            dismiss_system_anr(observed)
                             if predicate(observed):
                                 print(
                                     f"Navigation to {label!r} verified on attempt "
