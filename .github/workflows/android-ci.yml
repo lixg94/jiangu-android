@@ -92,6 +92,15 @@ jobs:
             ./gradlew --no-daemon --dependency-verification=strict :app:connectedDebugAndroidTest
             python3 .github/scripts/verify_process_death_restore.py
 
+      - name: Upload CI-built Debug APK for real-device verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload Android instrumentation and process-restoration results
         if: always()
         uses: actions/upload-artifact@v4
