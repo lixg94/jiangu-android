@@ -2,7 +2,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(36);
+select plan(38);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -212,6 +212,20 @@ select is(
     'retrying the same operation ID returns the original revision'
 );
 
+select ok(
+    (select current_entry ?& array[
+        'id', 'user_id', 'security_id', 'symbol', 'display_name', 'exchange',
+        'note', 'sort_order', 'created_at', 'updated_at', 'deleted_at', 'revision'
+    ] and jsonb_object_length(current_entry) = 12
+     from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000005',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"初始备注","sort_order":0}'::jsonb,
+        null
+    )),
+    'applied RPC response exposes exactly the stable wire fields'
+);
+
 select throws_ok(
     $$select * from public.apply_watchlist_mutation(
         '50000000-0000-0000-0000-000000000005',
@@ -233,6 +247,20 @@ select is(
     )),
     'conflict',
     'stale base revision returns conflict without overwriting'
+);
+
+select ok(
+    (select current_entry ?& array[
+        'id', 'user_id', 'security_id', 'symbol', 'display_name', 'exchange',
+        'note', 'sort_order', 'created_at', 'updated_at', 'deleted_at', 'revision'
+    ] and jsonb_object_length(current_entry) = 12
+     from public.apply_watchlist_mutation(
+        '50000000-0000-0000-0000-000000000006',
+        'UPSERT',
+        '{"id":"40000000-0000-0000-0000-000000000004","security_id":"SSE:600001","symbol":"600001","display_name":"邯郸钢铁","exchange":"SSE","note":"stale write","sort_order":0}'::jsonb,
+        0
+    )),
+    'conflict RPC response exposes exactly the stable wire fields'
 );
 
 select is(
