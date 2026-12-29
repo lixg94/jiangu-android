@@ -537,6 +537,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                     FROM sync_outbox AS current
                     JOIN sync_outbox AS earlier
                       ON earlier.entry_id = current.entry_id
+                     AND earlier.account_id = current.account_id
                      AND earlier.rowid < current.rowid
                     WHERE current.operation_id = ? AND current.account_id = ?
                 )""".trimIndent(),
