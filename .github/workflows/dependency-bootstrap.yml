@@ -44,10 +44,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Diagnose AndroidX Lifecycle dependency selection
+        run: |
+          set +e
+          for configuration in debugRuntimeClasspath debugAndroidTestRuntimeClasspath; do
+            for dependency in lifecycle-runtime-compose lifecycle-viewmodel-compose; do
+              echo "===== $configuration / $dependency ====="
+              ./gradlew --no-daemon --console=plain :app:dependencyInsight \\
+                --configuration "$configuration" --dependency "$dependency"
+              echo "===== end $configuration / $dependency ====="
+            done
+          done
+
       # This command writes candidate metadata only in the ephemeral runner.
       # It does not commit or publish any lock/checksum changes. The regular
       # Android CI remains unchanged and continues to enforce strict verification.
       - name: Generate candidate locks and SHA-256 verification metadata
+        id: generate
         run: |
           ./gradlew --no-daemon \
             --write-locks \
@@ -61,7 +74,7 @@ jobs:
             :app:assembleDebugAndroidTest
 
       - name: Validate generated candidate metadata
-        if: always()
+        if: steps.generate.outcome == 'success'
         run: python3 .github/scripts/validate_dependency_metadata.py
 
       - name: Upload candidate dependency metadata
