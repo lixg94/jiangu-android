@@ -3,6 +3,7 @@ package cn.jiangu.app.data.supabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import org.junit.After
 import org.junit.Assert.*
@@ -63,6 +64,24 @@ class AndroidEncryptedSessionStorageTest {
         assertNull(storage.load())
         storage.save(payload)
         assertArrayEquals(payload, storage.load())
+    }
+
+    @Test fun malformedEnvelopeIsErasedAndTreatedAsSignedOut() {
+        val file = File(context.noBackupFilesDir, fileName)
+        file.writeBytes(ByteArray(28) { 0 })
+
+        assertNull(storage.load())
+        assertFalse(file.exists())
+    }
+
+    @Test fun transientSessionFileReadFailureDoesNotEraseStoredPathOrKey() {
+        val file = File(context.noBackupFilesDir, fileName)
+        assertTrue(file.mkdir())
+
+        assertThrows(IOException::class.java) {
+            storage.load()
+        }
+        assertTrue("A transient read failure must not trigger invalid-state cleanup", file.isDirectory)
     }
 
     @Test fun missingKeystoreKeyErasesPersistedSession() {
