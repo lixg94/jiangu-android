@@ -68,7 +68,7 @@ class AndroidEncryptedSessionStorageTest {
 
     @Test fun malformedEnvelopeIsErasedAndTreatedAsSignedOut() {
         val file = File(context.noBackupFilesDir, fileName)
-        file.writeBytes(ByteArray(28) { 0 })
+        file.writeBytes(ByteArray(44) { 0 })
 
         assertNull(storage.load())
         assertFalse(file.exists())
