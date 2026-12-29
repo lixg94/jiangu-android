@@ -42,6 +42,17 @@ class WatchlistContractTest {
         assertTrue(result is WatchlistValidationResult.Invalid)
     }
 
+    @Test fun rejectsLeadingWhitespaceInSecurityCode() {
+        assertTrue(WatchlistValidator.validateEntry(entry(symbol = " 600000")) is WatchlistValidationResult.Invalid)
+    }
+
+    @Test fun rejectsTrailingWhitespaceInSecurityCode() {
+        assertTrue(WatchlistValidator.validateEntry(entry(symbol = "600000 ")) is WatchlistValidationResult.Invalid)
+    }
+
+    @Test fun rejectsSurroundingWhitespaceInSecurityCode() {
+        assertTrue(WatchlistValidator.validateEntry(entry(symbol = " 600000 ")) is WatchlistValidationResult.Invalid)
+    }
     @Test fun rejectsSecurityIdThatDoesNotMatchExchangeAndCode() {
         val result = WatchlistValidator.validateEntry(entry(id = "SZSE:600000"))
         assertTrue(result is WatchlistValidationResult.Invalid)
