@@ -555,7 +555,8 @@ class WatchlistDatabaseTest {
     }
 
 
-    @Test fun versionThreeDatabaseMigratesWithoutAssigningAnAccount() = runBlocking {
+    private fun assertLegacyDatabaseMigrates(version: Int) = runBlocking {
+        require(version in 1..3)
         database.close()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
@@ -573,14 +574,19 @@ class WatchlistDatabaseTest {
             operation_type TEXT NOT NULL, base_remote_revision INTEGER, payload TEXT NOT NULL,
             created_at TEXT NOT NULL, attempt_count INTEGER NOT NULL DEFAULT 0, last_error TEXT
         )""".trimIndent())
-        legacy.execSQL("CREATE TABLE sync_state (state_key TEXT PRIMARY KEY NOT NULL, long_value INTEGER NOT NULL)")
-        legacy.execSQL("""CREATE TABLE sync_remote_conflicts (
-            account_id TEXT NOT NULL, entry_id TEXT NOT NULL, remote_revision INTEGER NOT NULL,
-            change_id INTEGER NOT NULL, remote_entry_json TEXT NOT NULL, received_at TEXT NOT NULL,
-            PRIMARY KEY(account_id, entry_id, remote_revision)
-        )""".trimIndent())
+        if (version >= 2) {
+            legacy.execSQL("CREATE TABLE sync_state (state_key TEXT PRIMARY KEY NOT NULL, long_value INTEGER NOT NULL)")
+        }
+        if (version >= 3) {
+            legacy.execSQL("""CREATE TABLE sync_remote_conflicts (
+                account_id TEXT NOT NULL, entry_id TEXT NOT NULL, remote_revision INTEGER NOT NULL,
+                change_id INTEGER NOT NULL, remote_entry_json TEXT NOT NULL, received_at TEXT NOT NULL,
+                PRIMARY KEY(account_id, entry_id, remote_revision)
+            )""".trimIndent())
+        }
 
-        val local = entry("600062")
+        val local = entry("60006$version")
+        val operationId = UUID.randomUUID()
         legacy.insertOrThrow("watchlist_entries", null, ContentValues().apply {
             put("id", local.id.toString())
             put("security_id", local.security.id.value)
@@ -596,7 +602,7 @@ class WatchlistDatabaseTest {
             putNull("remote_revision")
         })
         legacy.insertOrThrow("sync_outbox", null, ContentValues().apply {
-            put("operation_id", UUID.randomUUID().toString())
+            put("operation_id", operationId.toString())
             put("entry_id", local.id.toString())
             put("operation_type", "UPSERT")
             putNull("base_remote_revision")
@@ -605,17 +611,37 @@ class WatchlistDatabaseTest {
             put("attempt_count", 0)
             putNull("last_error")
         })
-        legacy.execSQL("PRAGMA user_version = 3")
+        legacy.execSQL("PRAGMA user_version = $version")
         legacy.close()
 
         database = WatchlistDatabase(context)
         repository = SqliteWatchlistRepository(database)
+        assertEquals(WatchlistDatabase.DATABASE_VERSION, database.readableDatabase.version)
         assertNull(repository.boundAccountId())
         assertEquals(local.id, repository.listActive().single().id)
+        val migratedOperation = database.readableDatabase.rawQuery(
+            "SELECT operation_id FROM sync_outbox WHERE entry_id = ?",
+            arrayOf(local.id.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            UUID.fromString(cursor.getString(0))
+        }
+        assertEquals(operationId, migratedOperation)
         val unclaimed = database.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM sync_outbox WHERE account_id IS NULL", null
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
         assertEquals(1, unclaimed)
+
+        val requiredTables = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('sync_state', 'sync_remote_conflicts', 'workspace_state')",
+            null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(3, requiredTables)
+        val accountIndex = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_sync_outbox_account_created'",
+            null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(1, accountIndex)
 
         repository.claim(workspaceAccount, confirmedLocalDataAdoption = true)
         val owned = database.readableDatabase.rawQuery(
@@ -623,8 +649,20 @@ class WatchlistDatabaseTest {
             arrayOf(workspaceAccount.toString())
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
         assertEquals(1, owned)
+        assertEquals(operationId, repository.pending(workspaceAccount).single().operationId)
     }
 
+    @Test fun versionOneDatabaseMigratesPreservingLocalDataAndOutbox() {
+        assertLegacyDatabaseMigrates(1)
+    }
+
+    @Test fun versionTwoDatabaseMigratesPreservingLocalDataAndOutbox() {
+        assertLegacyDatabaseMigrates(2)
+    }
+
+    @Test fun versionThreeDatabaseMigratesPreservingLocalDataAndOutbox() {
+        assertLegacyDatabaseMigrates(3)
+    }
 
 
 }
