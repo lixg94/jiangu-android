@@ -2,7 +2,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(30);
+select plan(36);
 
 -- Seed real auth users as the migration/test owner before assuming authenticated.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -117,6 +117,36 @@ select throws_ok(
     'P0001', 'invalid watchlist entry fields', 'RPC rejects a note longer than 2000 characters'
 );
 
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000005', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000005',
+          'security_id','SSE:600006','symbol','600006','display_name',E'\t\t','exchange','SSE','note',''),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC rejects a whitespace-only display name'
+);
+
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000006', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000006',
+          'security_id','SSE:600007','symbol','600007','display_name',repeat('😀',41),'exchange','SSE','note',''),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC counts supplementary characters as two UTF-16 code units in names'
+);
+
+select throws_ok(
+    $select * from public.apply_watchlist_mutation(
+        '51000000-0000-0000-0000-000000000007', 'UPSERT',
+        jsonb_build_object('id','41000000-0000-0000-0000-000000000007',
+          'security_id','SSE:600008','symbol','600008','display_name','有效名称','exchange','SSE','note',repeat('😀',1001)),
+        null
+    )$,
+    'P0001', 'invalid watchlist entry fields', 'RPC counts supplementary characters as two UTF-16 code units in notes'
+);
+
 -- Database constraints remain a second line of defense even outside the RPC.
 reset role;
 select throws_ok(
@@ -138,6 +168,21 @@ select throws_ok(
     $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange,note)
       values ('61000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-0000000000a1','SSE:600005','600005','有效名称','SSE',repeat('x',2001))$,
     '23514', null, 'table constraint rejects a note longer than 2000 characters'
+);
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange)
+      values ('61000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-0000000000a1','SSE:600009','600009',E'\t\t','SSE')$,
+    '23514', null, 'table constraint rejects a whitespace-only display name'
+);
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange)
+      values ('61000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-0000000000a1','SSE:600010','600010',repeat('😀',41),'SSE')$,
+    '23514', null, 'table constraint counts supplementary characters as two UTF-16 code units in names'
+);
+select throws_ok(
+    $insert into public.watchlist_entries (id,user_id,security_id,symbol,display_name,exchange,note)
+      values ('61000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-0000000000a1','SSE:600011','600011','有效名称','SSE',repeat('😀',1001))$,
+    '23514', null, 'table constraint counts supplementary characters as two UTF-16 code units in notes'
 );
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
