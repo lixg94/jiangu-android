@@ -1,16 +1,34 @@
 -- Enforce the same watchlist value contract at the database boundary.
+-- Kotlin String.length counts UTF-16 code units; mirror that for non-BMP text.
+create or replace function public.watchlist_utf16_length(p_value text)
+returns integer
+language sql
+immutable
+strict
+parallel safe
+set search_path = ''
+as $
+    select coalesce(
+        sum(case
+            when pg_catalog.ascii(pg_catalog.substr(p_value, character_index, 1)) > 65535 then 2
+            else 1
+        end),
+        0
+    )::integer
+    from pg_catalog.generate_series(1, pg_catalog.char_length(p_value)) as chars(character_index);
+$;
+
 -- Clients may read their own rows, but all mutations must pass through the
 -- security-definer RPC so operation receipts and revision CAS cannot be bypassed.
-
 alter table public.watchlist_entries
     add constraint watchlist_symbol_six_digits
         check (btrim(symbol) ~ '^[0-9]{6}$'),
     add constraint watchlist_security_id_matches_symbol
         check (security_id = exchange || ':' || btrim(symbol)),
     add constraint watchlist_display_name_length
-        check (length(btrim(display_name)) between 1 and 80),
+        check (display_name ~ '[^[:space:]]' and public.watchlist_utf16_length(display_name) <= 80),
     add constraint watchlist_note_length
-        check (length(note) <= 2000);
+        check (public.watchlist_utf16_length(note) <= 2000);
 
 -- Keep the authenticated SELECT path and RLS policy. Remove direct write
 -- privileges; SECURITY DEFINER apply_watchlist_mutation remains the write API.
@@ -72,8 +90,9 @@ begin
        or v_exchange not in ('SSE', 'SZSE', 'BSE')
        or v_security_id is distinct from (v_exchange || ':' || btrim(v_symbol))
        or v_display_name is null
-       or length(btrim(v_display_name)) not between 1 and 80
-       or length(v_note) > 2000 then
+       or v_display_name !~ '[^[:space:]]'
+       or public.watchlist_utf16_length(v_display_name) > 80
+       or public.watchlist_utf16_length(v_note) > 2000 then
         raise exception 'invalid watchlist entry fields';
     end if;
 
