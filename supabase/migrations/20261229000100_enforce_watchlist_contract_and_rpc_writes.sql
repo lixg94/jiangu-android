@@ -7,7 +7,7 @@ immutable
 strict
 parallel safe
 set search_path = ''
-as $$
+as $watchlist_utf16$
     select coalesce(
         sum(case
             when pg_catalog.ascii(pg_catalog.substr(p_value, character_index, 1)) > 65535 then 2
@@ -16,7 +16,7 @@ as $$
         0
     )::integer
     from pg_catalog.generate_series(1, pg_catalog.char_length(p_value)) as chars(character_index);
-$$;
+$watchlist_utf16$;
 
 -- Clients may read their own rows, but all mutations must pass through the
 -- security-definer RPC so operation receipts and revision CAS cannot be bypassed.
@@ -52,7 +52,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $apply_watchlist_mutation$
 declare
     v_user_id uuid := auth.uid();
     v_entry_id uuid;
@@ -179,7 +179,7 @@ begin
 
     return query select 'applied'::text, v_revision, v_result_entry;
 end;
-$$;
+$apply_watchlist_mutation$;
 
 revoke all on function public.apply_watchlist_mutation(uuid, text, jsonb, bigint) from public, anon;
 grant execute on function public.apply_watchlist_mutation(uuid, text, jsonb, bigint) to authenticated;
