@@ -7,7 +7,7 @@ immutable
 strict
 parallel safe
 set search_path = ''
-as $
+as $$
     select coalesce(
         sum(case
             when pg_catalog.ascii(pg_catalog.substr(p_value, character_index, 1)) > 65535 then 2
@@ -16,7 +16,7 @@ as $
         0
     )::integer
     from pg_catalog.generate_series(1, pg_catalog.char_length(p_value)) as chars(character_index);
-$;
+$$;
 
 -- Clients may read their own rows, but all mutations must pass through the
 -- security-definer RPC so operation receipts and revision CAS cannot be bypassed.
