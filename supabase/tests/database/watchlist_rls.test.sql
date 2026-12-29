@@ -22,7 +22,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is(
     (select count(*)::int from public.watchlist_entries),
     1,
-    'user A can read own inserted watchlist entry'
+    'user A can read own seeded watchlist entry'
 );
 
 select is(
@@ -58,7 +58,7 @@ select throws_ok(
 select is(
     (select count(*)::int from public.watchlist_entries),
     1,
-    'user B can insert and read own row'
+    'user B can read own seeded row'
 );
 
 select is(
