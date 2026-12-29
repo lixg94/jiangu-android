@@ -17,6 +17,11 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      QA_KEYSTORE_BASE64: ${{ secrets.QA_KEYSTORE_BASE64 }}
+      QA_KEYSTORE_PASSWORD: ${{ secrets.QA_KEYSTORE_PASSWORD }}
+      QA_KEY_ALIAS: ${{ secrets.QA_KEY_ALIAS }}
+      QA_KEY_PASSWORD: ${{ secrets.QA_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -92,6 +97,20 @@ jobs:
             ./gradlew --no-daemon --dependency-verification=strict :app:connectedDebugAndroidTest
             python3 .github/scripts/verify_process_death_restore.py
 
+      - name: Prepare protected QA signing key
+        if: ${{ env.QA_KEYSTORE_BASE64 != '' && env.QA_KEYSTORE_PASSWORD != '' && env.QA_KEY_ALIAS != '' && env.QA_KEY_PASSWORD != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          key_path="$RUNNER_TEMP/jiangu-qa-signing.jks"
+          printf '%s' "$QA_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+          chmod 600 "$key_path"
+          echo "QA_KEYSTORE_PATH=$key_path" >> "$GITHUB_ENV"
+
+      - name: Build co-installable QA APK with stable signing identity
+        if: ${{ env.QA_KEYSTORE_BASE64 != '' && env.QA_KEYSTORE_PASSWORD != '' && env.QA_KEY_ALIAS != '' && env.QA_KEY_PASSWORD != '' }}
+        run: ./gradlew --no-daemon --dependency-verification=strict :app:assembleQa
+
       - name: Upload CI-built Debug APK for real-device verification
         if: always()
         uses: actions/upload-artifact@v4
@@ -99,6 +118,15 @@ jobs:
           name: android-debug-apk-${{ github.sha }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload co-installable QA APK for real-device verification
+        if: ${{ env.QA_KEYSTORE_BASE64 != '' && env.QA_KEYSTORE_PASSWORD != '' && env.QA_KEY_ALIAS != '' && env.QA_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-qa-apk-${{ github.sha }}
+          path: app/build/outputs/apk/qa/app-qa.apk
+          if-no-files-found: error
           retention-days: 14
 
       - name: Upload Android instrumentation and process-restoration results
