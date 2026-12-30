@@ -11,6 +11,12 @@ data class WatchlistCorruptionStatus(
     val failureType: String?
 )
 
+data class WatchlistIncidentVerification(
+    val verified: Boolean,
+    val failureReason: String?,
+    val verifiedFiles: Int
+)
+
 enum class WatchlistBackupImportMode { REPLACE, MERGE }
 
 data class WatchlistBackupImportPreview(
@@ -40,6 +46,14 @@ class AppContainer(context: Context) {
                     it.incidentId, it.createdAt, it.status, it.incidentDirectory, it.failureType
                 )
             }
+
+    /** Verifies only the preserved incident copy; it never opens SQLite. */
+    fun verifyWatchlistCorruptionIncident(): WatchlistIncidentVerification {
+        val result = WatchlistDatabase.verifyCorruptionIncidentCopy(appContext)
+        return WatchlistIncidentVerification(
+            result.verified, result.failureReason, result.verifiedFiles
+        )
+    }
 
     fun exportWatchlistBackup(): String = withDatabase { it.exportBackupJson() }
 
