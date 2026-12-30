@@ -644,61 +644,8 @@ class WatchlistDatabase private constructor(
         }
     }
 
-    private fun parseBackupEntries(json: String): List<WatchlistEntry> {
-        val root = JSONObject(json)
-        require(root.opt("format") is String && root.getString("format") == BACKUP_FORMAT) {
-            "不支持的备份格式"
-        }
-        val formatVersion = root.opt("formatVersion") as? Number
-        require(formatVersion?.toString()?.toLongOrNull() == BACKUP_FORMAT_VERSION.toLong()) {
-            "不支持的备份版本"
-        }
-        require(root.opt("createdAt") is String) { "备份时间字段无效" }
-        Instant.parse(root.getString("createdAt"))
-        val array = root.opt("entries") as? JSONArray ?: error("备份缺少 entries 数组")
-        val ids = mutableSetOf<UUID>()
-        val securities = mutableSetOf<String>()
-        return buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: error("第 ${index + 1} 条记录格式无效")
-                val requiredStrings = listOf(
-                    "id", "securityId", "symbol", "securityName", "exchange",
-                    "note", "createdAt", "updatedAt"
-                )
-                require(requiredStrings.all { item.opt(it) is String }) {
-                    "第 ${index + 1} 条记录包含无效字段"
-                }
-                val sortOrderValue = item.opt("sortOrder") as? Number
-                require(sortOrderValue?.toString()?.toLongOrNull() != null) { "排序字段无效" }
-                require(item.isNull("board") || item.opt("board") is String) { "板块字段无效" }
-                val idText = item.getString("id")
-                val id = UUID.fromString(idText)
-                require(id.toString() == idText.lowercase()) { "记录 UUID 格式无效" }
-                val securityId = item.getString("securityId")
-                val symbol = item.getString("symbol")
-                val name = item.getString("securityName")
-                val exchange = Exchange.valueOf(item.getString("exchange"))
-                val board = if (item.isNull("board")) null else item.getString("board")
-                val note = item.getString("note")
-                val sortOrder = requireNotNull(sortOrderValue.toString().toLongOrNull())
-                val createdAt = Instant.parse(item.getString("createdAt"))
-                val updatedAt = Instant.parse(item.getString("updatedAt"))
-                require(ids.add(id)) { "备份包含重复记录 ID" }
-                require(securities.add(securityId)) { "备份包含重复证券" }
-                require(securityId.startsWith("${exchange.name}:")) { "证券标识与交易所不匹配" }
-                val entry = WatchlistEntry(
-                    id = id,
-                    security = Security(SecurityId(securityId), symbol, name, exchange, board),
-                    note = note,
-                    sortOrder = sortOrder,
-                    createdAt = createdAt,
-                    updatedAt = updatedAt
-                )
-                requireValid(entry)
-                add(entry)
-            }
-        }
-    }
+    private fun parseBackupEntries(json: String): List<WatchlistEntry> =
+        WatchlistBackupCodec.parse(json).entries
 
     fun findActive(securityId: SecurityId): WatchlistEntry? =
         readableDatabase.query(
@@ -952,8 +899,8 @@ class WatchlistDatabase private constructor(
 
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 4
-        const val BACKUP_FORMAT = "jiangu-watchlist-backup"
-        const val BACKUP_FORMAT_VERSION = 1
+        const val BACKUP_FORMAT = WatchlistBackupCodec.FORMAT
+        const val BACKUP_FORMAT_VERSION = WatchlistBackupCodec.FORMAT_VERSION
     }
 }
 
