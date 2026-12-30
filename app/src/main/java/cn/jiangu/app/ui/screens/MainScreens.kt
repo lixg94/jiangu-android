@@ -20,7 +20,6 @@ import cn.jiangu.core.designsystem.component.DataQualityState
 import cn.jiangu.core.designsystem.component.EmptyState
 import cn.jiangu.core.designsystem.component.SectionHeader
 import cn.jiangu.core.designsystem.theme.JianguSpacing
-import cn.jiangu.app.data.watchlist.WatchlistDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,7 +108,7 @@ fun WatchlistScreen(modifier: Modifier = Modifier) = PageFrame("自选", "持续
 }
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(onExportWatchlistBackup: () -> String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var backupStatus by remember { mutableStateOf("备份文件仅包含有效自选证券和研究备注，不包含账号及云同步状态。") }
@@ -121,12 +120,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 backupStatus = "正在生成备份…"
                 try {
                     withContext(Dispatchers.IO) {
-                        val database = WatchlistDatabase(context)
-                        val json = try {
-                            database.exportBackupJson()
-                        } finally {
-                            database.close()
-                        }
+                        val json = onExportWatchlistBackup()
                         val output = context.contentResolver.openOutputStream(uri)
                             ?: error("无法创建备份文件")
                         output.bufferedWriter(Charsets.UTF_8).use { writer ->
