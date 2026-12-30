@@ -91,27 +91,7 @@ class WatchlistDatabase private constructor(
 
     override fun onCreate(db: SQLiteDatabase) {
         corruptionGuard.assertAvailable()
-        db.execSQL("""CREATE TABLE watchlist_entries (
-            id TEXT PRIMARY KEY NOT NULL, security_id TEXT NOT NULL, symbol TEXT NOT NULL,
-            security_name TEXT NOT NULL, exchange_code TEXT NOT NULL, board TEXT,
-            note TEXT NOT NULL, sort_order INTEGER NOT NULL, created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL, deleted_at TEXT, remote_revision INTEGER
-        )""".trimIndent())
-        db.execSQL("""CREATE UNIQUE INDEX index_watchlist_active_security
-            ON watchlist_entries(security_id) WHERE deleted_at IS NULL""".trimIndent())
-        db.execSQL("""CREATE TABLE sync_outbox (
-            operation_id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL,
-            operation_type TEXT NOT NULL CHECK(operation_type IN ('UPSERT','DELETE')),
-            base_remote_revision INTEGER, payload TEXT NOT NULL, created_at TEXT NOT NULL,
-            attempt_count INTEGER NOT NULL DEFAULT 0, last_error TEXT,
-            FOREIGN KEY(entry_id) REFERENCES watchlist_entries(id)
-        )""".trimIndent())
-        db.execSQL("CREATE INDEX index_sync_outbox_created ON sync_outbox(created_at, operation_id)")
-        createSyncStateTable(db)
-        createRemoteConflictTable(db)
-        createWorkspaceStateTable(db)
-        db.execSQL("ALTER TABLE sync_outbox ADD COLUMN account_id TEXT")
-        createOutboxAccountIndex(db)
+        WatchlistDatabaseSchema.createCurrentSchema(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
