@@ -20,7 +20,13 @@ import java.util.UUID
  * The incident marker is written before file copying. If preservation fails, the marker still
  * blocks future helper opens; the original database is never deleted or recreated here.
  */
-data class WatchlistIncidentVerificationResult(\n    val verified: Boolean,\n    val failureReason: String?,\n    val verifiedFiles: Int\n)\n\ndata class WatchlistCorruptionIncidentStatus(
+data class WatchlistIncidentVerificationResult(
+    val verified: Boolean,
+    val failureReason: String?,
+    val verifiedFiles: Int
+)
+
+data class WatchlistCorruptionIncidentStatus(
     val incidentId: String?,
     val createdAt: String?,
     val status: String,
