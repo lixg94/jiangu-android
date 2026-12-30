@@ -936,6 +936,13 @@ class WatchlistDatabase private constructor(
     }
 
     companion object {
+        /** Reads the durable incident marker without opening SQLite. */
+        fun readCorruptionIncidentStatus(context: Context): WatchlistCorruptionIncidentStatus? =
+            WatchlistDatabaseCorruptionGuard(
+                context.applicationContext,
+                DATABASE_NAME
+            ).readIncidentStatus()
+
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 4
         const val BACKUP_FORMAT = "jiangu-watchlist-backup"
