@@ -101,6 +101,31 @@ class WatchlistRecoveryDatabaseTest {
         }
     }
 
+    @Test fun closedStagingVerifierRejectsChangedDatabaseBytes() {
+        val name = stagingName()
+        try {
+            val validatedBackup = backup()
+            val staged = WatchlistRecoveryDatabase.stage(context, name, validatedBackup)
+            val changed = SQLiteDatabase.openDatabase(
+                staged.file.path, null, SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                changed.execSQL(
+                    "UPDATE watchlist_entries SET note = ? WHERE id = ?",
+                    arrayOf("tampered", "11111111-1111-4111-8111-111111111111")
+                )
+            } finally {
+                changed.close()
+            }
+
+            assertThrows(IllegalStateException::class.java) {
+                WatchlistRecoveryDatabase.verifyClosedStagingDatabase(staged, validatedBackup)
+            }
+        } finally {
+            removeFiles(name)
+        }
+    }
+
     @Test fun stageRefusesToOverwriteExistingStagingDatabase() {
         val name = stagingName()
         val existing = context.getDatabasePath(name)
