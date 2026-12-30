@@ -262,3 +262,20 @@ Any unrecognized, malformed, or unreadable marker is fail-closed. There is no au
 - Android emulator CI is necessary but not sufficient; Doubao must verify the full recovery interaction on a physical device before the corruption-recovery gate can be accepted.
 
 Decision: implement the coordinator and state-machine tests before adding recovery UI. Until those tests pass, keep the current quarantine UI as a protective notice only. Corruption handling remains **partially implemented; not accepted**.
+
+
+### Recovery implementation source audit (2026-12-30; implementation boundary confirmed)
+
+A source audit of the current integration/foundations-ci head confirms the existing portable-backup path cannot be reused directly for corruption recovery:
+
+- WatchlistDatabase.parseBackupEntries() is currently a private instance method. Although it parses before opening a write transaction, it is coupled to the ordinary database class and calls its private domain-validation helper.
+- previewBackupImport() opens readableDatabase and checks the workspace binding. It therefore cannot be used while the corruption marker correctly blocks ordinary helper access.
+- importBackup(REPLACE) also enters the ordinary helper transaction and checks the workspace binding. It is suitable for a healthy unbound workspace, not for a quarantined database.
+- The ordinary helper onCreate() creates schema version 4, including watchlist_entries, the partial unique active-security index, outbox, sync state, remote conflicts, and an unbound workspace_state. The normal helper onCreate() is guarded and must remain blocked whenever an incident marker exists.
+- The current quarantine guard reads and verifies the incident marker/copy without opening SQLite. That boundary must remain intact.
+
+**Implementation decision:** extract the portable JSON parser/domain validation into a pure WatchlistBackupCodec that returns an immutable validated backup snapshot and can run without constructing WatchlistDatabase. Extract schema installation into a shared, deterministic schema installer used by both the ordinary helper and a dedicated recovery-only helper. The recovery helper must use a distinct staging database filename and disable WAL so that, after close and integrity/snapshot verification, promotion can operate on one closed database file. It must never be instantiated by normal repositories or receive a generic bypass flag.
+
+The coordinator will own the single-use recovery capability and all file transitions. It will retain the incident copy, move any live DB sidecars into a separately manifested rollback directory, build/import/verify the staging database, close it, verify no staging sidecars remain, and only then promote it. The quarantine marker remains authoritative until the promoted database passes a final recovery-only verification and a durable completion record is written. On interruption, normal helper access stays blocked and the next launch resumes only through explicit recovery handling.
+
+No production recovery code is accepted by this audit. This entry records the concrete source-level constraints and implementation seam; the corruption-recovery gate remains **not accepted** pending implementation, fault-injection tests, CI, and Doubao physical-device verification.
