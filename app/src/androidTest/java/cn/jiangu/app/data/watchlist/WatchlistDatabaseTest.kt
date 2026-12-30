@@ -1153,6 +1153,7 @@ class WatchlistDatabaseTest {
         } finally {
             recreatedHelper.close()
         }
+        Unit
     }
 
     @Test fun failedCorruptionPreservationStillLeavesDatabaseQuarantined(): Unit = runBlocking {
