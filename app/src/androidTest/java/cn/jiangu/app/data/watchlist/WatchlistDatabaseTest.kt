@@ -1157,6 +1157,68 @@ class WatchlistDatabaseTest {
         Unit
     }
 
+    @Test fun corruptionDiscoveredDuringOpenHandleOperationQuarantinesDatabase(): Unit = runBlocking {
+        resetToUnboundWorkspace()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val openDatabase = database.writableDatabase
+        openDatabase.execSQL("CREATE TABLE corruption_probe (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+        repeat(200) { index ->
+            openDatabase.execSQL(
+                "INSERT INTO corruption_probe (payload) VALUES (?)",
+                arrayOf("payload-$index-" + "x".repeat(128))
+            )
+        }
+        openDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+        openDatabase.execSQL("PRAGMA shrink_memory")
+
+        val pageSize = openDatabase.rawQuery("PRAGMA page_size", null).use {
+            assertTrue(it.moveToFirst())
+            it.getInt(0)
+        }
+        val rootPage = openDatabase.rawQuery(
+            "SELECT rootpage FROM sqlite_master WHERE type='table' AND name='corruption_probe'",
+            null
+        ).use {
+            assertTrue(it.moveToFirst())
+            it.getInt(0)
+        }
+        assertTrue("probe table must occupy a real database page", rootPage > 1)
+        val mainFile = context.getDatabasePath(WatchlistDatabase.DATABASE_NAME)
+        RandomAccessFile(mainFile, "rw").use { file ->
+            file.seek((rootPage.toLong() - 1L) * pageSize)
+            file.write(0x5a)
+            file.fd.sync()
+        }
+        val damagedBytes = mainFile.readBytes()
+        openDatabase.execSQL("PRAGMA shrink_memory")
+
+        assertThrows(android.database.sqlite.SQLiteDatabaseCorruptException::class.java) {
+            openDatabase.rawQuery("SELECT COUNT(*) FROM corruption_probe", null).use {
+                assertTrue(it.moveToFirst())
+            }
+        }
+        assertTrue(
+            "operation-time SQLite corruption must persist the incident marker",
+            WatchlistDatabaseCorruptionGuard.markerFile(
+                context, WatchlistDatabase.DATABASE_NAME
+            ).exists()
+        )
+        val incidentRoot = WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(
+            context, WatchlistDatabase.DATABASE_NAME
+        )
+        val incident = requireNotNull(incidentRoot.listFiles()?.singleOrNull())
+        val preserved = File(incident, mainFile.name)
+        assertTrue("the database must be preserved during operation-time corruption", preserved.isFile)
+        assertArrayEquals(damagedBytes, preserved.readBytes())
+
+        val reopenedHelper = WatchlistDatabase(context)
+        try {
+            assertThrows(IllegalStateException::class.java) { reopenedHelper.readableDatabase }
+        } finally {
+            reopenedHelper.close()
+        }
+    }
+
     @Test fun realCorruptDatabaseHeaderTriggersHandlerAndPreservesOriginalFile(): Unit = runBlocking {
         resetToUnboundWorkspace()
         repository.add(entry("600092"))
