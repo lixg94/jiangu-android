@@ -20,7 +20,7 @@ import java.util.UUID
  * The incident marker is written before file copying. If preservation fails, the marker still
  * blocks future helper opens; the original database is never deleted or recreated here.
  */
-internal data class WatchlistCorruptionIncidentStatus(
+data class WatchlistCorruptionIncidentStatus(
     val incidentId: String?,
     val createdAt: String?,
     val status: String,
