@@ -52,6 +52,32 @@ class WatchlistDatabaseTest {
         )
     }
 
+    @Test fun logicalBackupExportsUserFieldsButNeverCloudSyncMetadata() = runBlocking {
+        val first = entry("600000").copy(note = "含研究备注", remoteRevision = 9L)
+        val second = entry("000001").copy(
+            security = Security(SecurityId("SZSE:000001"), "000001", "另一只证券", Exchange.SZSE),
+            sortOrder = 2L
+        )
+        repository.add(first)
+        repository.add(second)
+
+        val backup = JSONObject(database.exportBackupJson())
+        assertEquals(WatchlistDatabase.BACKUP_FORMAT, backup.getString("format"))
+        assertEquals(WatchlistDatabase.BACKUP_FORMAT_VERSION, backup.getInt("formatVersion"))
+        val entries = backup.getJSONArray("entries")
+        assertEquals(2, entries.length())
+        val exportedFirst = (0 until entries.length())
+            .map { entries.getJSONObject(it) }
+            .first { it.getString("id") == first.id.toString() }
+        assertEquals("SSE:600000", exportedFirst.getString("securityId"))
+        assertEquals("含研究备注", exportedFirst.getString("note"))
+        assertFalse(exportedFirst.has("remoteRevision"))
+        assertFalse(exportedFirst.has("deletedAt"))
+        assertFalse(backup.has("accountId"))
+        assertFalse(backup.has("outbox"))
+        assertFalse(backup.has("syncState"))
+        assertFalse(backup.has("conflicts"))
+    }
     @Test fun addCommitsEntryAndOutboxTogether() = runBlocking {
         val item = entry()
         repository.add(item)
