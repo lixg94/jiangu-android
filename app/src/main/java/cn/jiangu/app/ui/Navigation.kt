@@ -26,6 +26,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import cn.jiangu.app.ui.screens.*
+import cn.jiangu.app.WatchlistBackupImportMode
+import cn.jiangu.app.WatchlistBackupImportPreview
+import cn.jiangu.app.WatchlistBackupImportResult
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -55,7 +58,13 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-fun JianguApp(onExportWatchlistBackup: () -> String = { error("Backup export is not configured") }) {
+fun JianguApp(
+    onExportWatchlistBackup: () -> String = { error("Backup export is not configured") },
+    onPreviewWatchlistBackupImport: (String) -> WatchlistBackupImportPreview = { error("Backup import is not configured") },
+    onImportWatchlistBackup: (String, WatchlistBackupImportMode) -> WatchlistBackupImportResult = { _, _ ->
+        error("Backup import is not configured")
+    }
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -109,7 +118,11 @@ fun JianguApp(onExportWatchlistBackup: () -> String = { error("Backup export is 
             composable<ScreeningRoute> { ScreeningScreen() }
             composable<StrategyRoute> { StrategyScreen() }
             composable<WatchlistRoute> { WatchlistScreen() }
-            composable<SettingsRoute> { SettingsScreen(onExportWatchlistBackup = onExportWatchlistBackup) }
+            composable<SettingsRoute> { SettingsScreen(
+                onExportWatchlistBackup = onExportWatchlistBackup,
+                onPreviewWatchlistBackupImport = onPreviewWatchlistBackupImport,
+                onImportWatchlistBackup = onImportWatchlistBackup
+            ) }
             composable<SecurityDetailRoute> { entry ->
                 val route = entry.toRoute<SecurityDetailRoute>()
                 SecurityDetailScreen(
