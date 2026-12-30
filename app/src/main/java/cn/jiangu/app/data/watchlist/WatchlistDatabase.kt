@@ -551,7 +551,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 """UPDATE watchlist_entries
                    SET remote_revision = MAX(COALESCE(remote_revision, 0), ?)
                    WHERE id = ?""".trimIndent(),
-                arrayOf<Any>(revision, entryId)
+                arrayOf<Any>(revision, entryId.toString())
             )
             db.delete(
                 "sync_outbox", "operation_id = ? AND account_id = ?",
@@ -561,7 +561,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             // accepted, advance every queued successor to the returned server revision.
             db.execSQL(
                 "UPDATE sync_outbox SET base_remote_revision = ? WHERE entry_id = ? AND account_id = ?",
-                arrayOf<Any>(revision, entryId, accountId.toString())
+                arrayOf<Any>(revision, entryId.toString(), accountId.toString())
             )
         }
     }
