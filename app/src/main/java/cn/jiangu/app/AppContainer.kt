@@ -2,7 +2,6 @@ package cn.jiangu.app
 
 import android.content.Context
 import cn.jiangu.app.data.watchlist.WatchlistDatabase
-import cn.jiangu.app.data.watchlist.WatchlistDatabaseCorruptionGuard
 
 data class WatchlistCorruptionStatus(
     val incidentId: String?,
@@ -35,8 +34,7 @@ class AppContainer(context: Context) {
 
     /** Reads the incident marker only; it never opens the quarantined SQLite file. */
     fun readWatchlistCorruptionStatus(): WatchlistCorruptionStatus? =
-        WatchlistDatabaseCorruptionGuard(appContext, WatchlistDatabase.DATABASE_NAME)
-            .readIncidentStatus()
+        WatchlistDatabase.readCorruptionIncidentStatus(appContext)
             ?.let {
                 WatchlistCorruptionStatus(
                     it.incidentId, it.createdAt, it.status, it.incidentDirectory, it.failureType
