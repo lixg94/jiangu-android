@@ -2,6 +2,15 @@ package cn.jiangu.app
 
 import android.content.Context
 import cn.jiangu.app.data.watchlist.WatchlistDatabase
+import cn.jiangu.app.data.watchlist.WatchlistDatabaseCorruptionGuard
+
+data class WatchlistCorruptionStatus(
+    val incidentId: String?,
+    val createdAt: String?,
+    val status: String,
+    val incidentDirectory: String?,
+    val failureType: String?
+)
 
 enum class WatchlistBackupImportMode { REPLACE, MERGE }
 
@@ -23,6 +32,16 @@ data class WatchlistBackupImportResult(
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+
+    /** Reads the incident marker only; it never opens the quarantined SQLite file. */
+    fun readWatchlistCorruptionStatus(): WatchlistCorruptionStatus? =
+        WatchlistDatabaseCorruptionGuard(appContext, WatchlistDatabase.DATABASE_NAME)
+            .readIncidentStatus()
+            ?.let {
+                WatchlistCorruptionStatus(
+                    it.incidentId, it.createdAt, it.status, it.incidentDirectory, it.failureType
+                )
+            }
 
     fun exportWatchlistBackup(): String = withDatabase { it.exportBackupJson() }
 
