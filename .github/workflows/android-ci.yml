@@ -117,7 +117,7 @@ jobs:
 
   qa-signing:
     needs: verify
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/integration/foundations-ci' && vars.QA_SIGNING_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: qa-signing
     steps:
