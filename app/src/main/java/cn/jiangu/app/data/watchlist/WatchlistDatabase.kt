@@ -530,7 +530,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     fun previewBackupImport(json: String): BackupImportPreview {
         val entries = parseBackupEntries(json)
         val db = readableDatabase
-        requireUnboundWorkspaceWithoutPendingSync(db)
+        requireUnboundWorkspace(db)
         val current = getActiveEntries()
         val currentBySecurity = current.associateBy { it.security.id.value }
         val currentIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
@@ -557,7 +557,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
      */
     fun importBackup(json: String, mode: BackupImportMode): BackupImportResult = inTransaction { db ->
         val entries = parseBackupEntries(json)
-        requireUnboundWorkspaceWithoutPendingSync(db)
+        requireUnboundWorkspace(db)
         val existing = db.query(
             "watchlist_entries", arrayOf("id", "security_id"), "deleted_at IS NULL",
             null, null, null, null
@@ -578,6 +578,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
 
         if (mode == BackupImportMode.REPLACE) {
+            // Remove stale local-only mutations before replacing their referenced rows.
+            db.delete("sync_outbox", null, null)
             db.delete("watchlist_entries", null, null)
             entries.forEach { entry ->
                 requireValid(entry)
@@ -600,15 +602,10 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    private fun requireUnboundWorkspaceWithoutPendingSync(db: SQLiteDatabase) {
+    private fun requireUnboundWorkspace(db: SQLiteDatabase) {
         val accountId = getWorkspaceAccountIdForWrite(db)
         check(accountId == null) {
             "当前工作区已绑定云账号。为避免跨账号同步副作用，请先解除云同步后再导入。"
-        }
-        val hasPending = db.rawQuery("SELECT EXISTS(SELECT 1 FROM sync_outbox)", null)
-            .use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
-        check(!hasPending) {
-            "当前工作区存在待同步操作，暂不能导入备份。请先处理同步队列。"
         }
     }
 
