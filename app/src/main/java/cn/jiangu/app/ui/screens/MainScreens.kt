@@ -15,6 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import cn.jiangu.app.WatchlistBackupImportMode
+import cn.jiangu.app.WatchlistBackupImportPreview
+import cn.jiangu.app.WatchlistBackupImportResult
 import cn.jiangu.core.designsystem.component.DataQualityBadge
 import cn.jiangu.core.designsystem.component.DataQualityState
 import cn.jiangu.core.designsystem.component.EmptyState
@@ -108,10 +111,21 @@ fun WatchlistScreen(modifier: Modifier = Modifier) = PageFrame("自选", "持续
 }
 
 @Composable
-fun SettingsScreen(onExportWatchlistBackup: () -> String, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    onExportWatchlistBackup: () -> String,
+    onPreviewWatchlistBackupImport: (String) -> WatchlistBackupImportPreview,
+    onImportWatchlistBackup: (String, WatchlistBackupImportMode) -> WatchlistBackupImportResult,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var backupStatus by remember { mutableStateOf("备份文件仅包含有效自选证券和研究备注，不包含账号及云同步状态。JSON 文件未加密，请妥善保管。") }
+    var backupStatus by remember {
+        mutableStateOf("备份文件仅包含有效自选证券和研究备注，不包含账号及云同步状态。JSON 文件未加密，请妥善保管。")
+    }
+    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    var importPreview by remember { mutableStateOf<WatchlistBackupImportPreview?>(null) }
+    var showReplaceConfirmation by remember { mutableStateOf(false) }
+
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -123,9 +137,7 @@ fun SettingsScreen(onExportWatchlistBackup: () -> String, modifier: Modifier = M
                         val json = onExportWatchlistBackup()
                         val output = context.contentResolver.openOutputStream(uri)
                             ?: error("无法创建备份文件")
-                        output.bufferedWriter(Charsets.UTF_8).use { writer ->
-                            writer.write(json)
-                        }
+                        output.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(json) }
                     }
                     backupStatus = "备份已导出。请妥善保存文件，并确认文件可在目标位置找到。"
                 } catch (error: Exception) {
@@ -135,14 +147,66 @@ fun SettingsScreen(onExportWatchlistBackup: () -> String, modifier: Modifier = M
         }
     }
 
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupStatus = "正在读取并校验备份…"
+                try {
+                    val json = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("无法读取备份文件")
+                        require(bytes.size <= 10 * 1024 * 1024) { "备份文件不能超过 10 MB" }
+                        bytes.toString(Charsets.UTF_8)
+                    }
+                    val preview = withContext(Dispatchers.IO) { onPreviewWatchlistBackupImport(json) }
+                    pendingBackupJson = json
+                    importPreview = preview
+                    backupStatus = "备份校验通过。请检查预览并明确选择导入方式。"
+                } catch (error: Exception) {
+                    backupStatus = "备份导入预检失败：${error.message ?: "未知错误"}"
+                }
+            }
+        }
+    }
+
+    val performImport: (WatchlistBackupImportMode) -> Unit = { mode ->
+        val json = pendingBackupJson
+        if (json != null) {
+            scope.launch {
+                backupStatus = "正在导入备份…"
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        onImportWatchlistBackup(json, mode)
+                    }
+                    backupStatus = when (mode) {
+                        WatchlistBackupImportMode.REPLACE ->
+                            "替换完成：已导入 ${result.importedEntries} 条自选证券。"
+                        WatchlistBackupImportMode.MERGE ->
+                            "合并完成：新增 ${result.importedEntries} 条，跳过重复证券 ${result.skippedExistingSecurities} 条。"
+                    }
+                    pendingBackupJson = null
+                    importPreview = null
+                    showReplaceConfirmation = false
+                } catch (error: Exception) {
+                    backupStatus = "备份导入失败，原有数据未确认改变：${error.message ?: "未知错误"}"
+                }
+            }
+        }
+    }
+
     PageFrame("我的", "数据、隐私与工作台设置", modifier) {
-        SectionHeader("备份与恢复", supportingText = "先提供安全的单向导出；导入将在校验与预览流程完成后开放")
+        SectionHeader("备份与恢复", supportingText = "导入前完整校验与预览；云账号绑定的工作区暂不允许导入")
         Button(
             onClick = { exportLauncher.launch("jiangu-watchlist-backup.json") },
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("导出自选备份")
-        }
+        ) { Text("导出自选备份") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { importLauncher.launch(arrayOf("application/json")) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("选择备份文件并预览") }
         Text(
             backupStatus,
             style = MaterialTheme.typography.bodySmall,
@@ -152,6 +216,57 @@ fun SettingsScreen(onExportWatchlistBackup: () -> String, modifier: Modifier = M
         listOf("数据源管理", "AI 研究助手", "隐私与安全", "诊断与日志", "关于见股").forEach {
             ListItem(headlineContent = { Text(it) })
         }
+    }
+
+    importPreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = {
+                importPreview = null
+                pendingBackupJson = null
+            },
+            title = { Text("备份导入预览") },
+            text = {
+                Text(
+                    "备份共 ${preview.totalEntries} 条；当前本地 ${preview.currentEntries} 条。\n" +
+                        "按证券代码去重后，预计新增 ${preview.newEntries} 条，重复证券 ${preview.duplicateSecurities} 条。\n\n" +
+                        "合并：保留本地记录，仅添加备份中的新证券。\n替换：删除当前本地自选及其未绑定同步队列，再导入备份内容。"
+                )
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { performImport(WatchlistBackupImportMode.MERGE) }) {
+                        Text("合并导入")
+                    }
+                    TextButton(onClick = { showReplaceConfirmation = true }) {
+                        Text("选择替换")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    importPreview = null
+                    pendingBackupJson = null
+                }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showReplaceConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showReplaceConfirmation = false },
+            title = { Text("确认替换本地自选？") },
+            text = {
+                Text("此操作会清空当前本地自选列表，并用备份中的 ${importPreview?.totalEntries ?: 0} 条记录替换。该操作不可自动撤销，请确认你已另行保存当前数据。")
+            },
+            confirmButton = {
+                TextButton(onClick = { performImport(WatchlistBackupImportMode.REPLACE) }) {
+                    Text("确认替换")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReplaceConfirmation = false }) { Text("返回") }
+            }
+        )
     }
 }
 
