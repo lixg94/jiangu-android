@@ -1119,7 +1119,7 @@ class WatchlistDatabaseTest {
         preserved.close()
     }
 
-    @Test fun corruptionCallbackPreservesDatabaseAndWalSidecarsAndBlocksBothOpenPaths() = runBlocking {
+    @Test fun corruptionCallbackPreservesDatabaseAndWalSidecarsAndBlocksBothOpenPaths(): Unit = runBlocking {
         resetToUnboundWorkspace()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         repository.add(entry("600090"))
@@ -1155,7 +1155,7 @@ class WatchlistDatabaseTest {
         }
     }
 
-    @Test fun failedCorruptionPreservationStillLeavesDatabaseQuarantined() = runBlocking {
+    @Test fun failedCorruptionPreservationStillLeavesDatabaseQuarantined(): Unit = runBlocking {
         resetToUnboundWorkspace()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         repository.add(entry("600091"))
