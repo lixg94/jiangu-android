@@ -477,27 +477,35 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
      * remote revisions, cursors and conflict state are deliberately excluded.
      */
     fun exportBackupJson(): String {
-        val entries = JSONArray()
-        getActiveEntries().forEach { entry ->
-            entries.put(JSONObject().apply {
-                put("id", entry.id.toString())
-                put("securityId", entry.security.id.value)
-                put("symbol", entry.security.symbol)
-                put("securityName", entry.security.name)
-                put("exchange", entry.security.exchange.name)
-                put("board", entry.security.board)
-                put("note", entry.note)
-                put("sortOrder", entry.sortOrder)
-                put("createdAt", entry.createdAt.toString())
-                put("updatedAt", entry.updatedAt.toString())
-            })
+        val db = readableDatabase
+        db.beginTransaction()
+        try {
+            val entries = JSONArray()
+            getActiveEntries().forEach { entry ->
+                entries.put(JSONObject().apply {
+                    put("id", entry.id.toString())
+                    put("securityId", entry.security.id.value)
+                    put("symbol", entry.security.symbol)
+                    put("securityName", entry.security.name)
+                    put("exchange", entry.security.exchange.name)
+                    put("board", entry.security.board)
+                    put("note", entry.note)
+                    put("sortOrder", entry.sortOrder)
+                    put("createdAt", entry.createdAt.toString())
+                    put("updatedAt", entry.updatedAt.toString())
+                })
+            }
+            val backup = JSONObject().apply {
+                put("format", BACKUP_FORMAT)
+                put("formatVersion", BACKUP_FORMAT_VERSION)
+                put("createdAt", Instant.now().toString())
+                put("entries", entries)
+            }.toString(2)
+            db.setTransactionSuccessful()
+            return backup
+        } finally {
+            db.endTransaction()
         }
-        return JSONObject().apply {
-            put("format", BACKUP_FORMAT)
-            put("formatVersion", BACKUP_FORMAT_VERSION)
-            put("createdAt", Instant.now().toString())
-            put("entries", entries)
-        }.toString(2)
     }
     fun findActive(securityId: SecurityId): WatchlistEntry? =
         readableDatabase.query(
