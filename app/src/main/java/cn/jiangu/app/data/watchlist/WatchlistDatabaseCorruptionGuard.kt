@@ -147,6 +147,38 @@ internal class WatchlistDatabaseCorruptionGuard(
         }
     }
 
+    /**
+     * Performs one compare-and-set transition on the durable incident marker.
+     * This is intentionally not a general quarantine bypass: every transition keeps the
+     * marker in place, and normal database access remains blocked throughout recovery.
+     */
+    internal fun transitionRecoveryStatus(
+        incidentId: String,
+        expectedStatus: String,
+        newStatus: String,
+        failureType: String? = null
+    ): WatchlistCorruptionIncidentStatus {
+        require(incidentId.isNotBlank()) { "incident_id_missing" }
+        require(
+            (expectedStatus == "preserved" && newStatus == "recovery_in_progress") ||
+                (expectedStatus == "recovery_failed" && newStatus == "recovery_in_progress") ||
+                (expectedStatus == "recovery_in_progress" && newStatus in setOf("recovery_failed", "recovered"))
+        ) { "recovery_status_transition_not_allowed" }
+
+        check(marker.isFile) { "incident_marker_missing" }
+        val current = JSONObject(marker.readText(Charsets.UTF_8))
+        check(current.optString("incidentId") == incidentId) { "incident_id_mismatch" }
+        check(current.optString("status") == expectedStatus) { "incident_status_changed" }
+
+        current.put("status", newStatus)
+        current.put("updatedAt", Instant.now().toString())
+        if (failureType == null) current.remove("failureType") else current.put("failureType", failureType)
+        persistMarker(current, incidentId)
+
+        return readIncidentStatus()
+            ?: error("incident_marker_missing_after_transition")
+    }
+
     fun assertAvailable() {
         check(!isQuarantined()) {
             "The local watchlist database is quarantined after a corruption event. " +
@@ -264,6 +296,10 @@ internal class WatchlistDatabaseCorruptionGuard(
         if (incidentDirectory != null) json.put("incidentDirectory", incidentDirectory)
         if (failureType != null) json.put("failureType", failureType)
 
+        persistMarker(json, incidentId)
+    }
+
+    private fun persistMarker(json: JSONObject, incidentId: String) {
         val temporary = File(marker.parentFile, "${marker.name}.$incidentId.tmp")
         writeAndSync(temporary, json.toString().toByteArray(Charsets.UTF_8))
         Files.move(
