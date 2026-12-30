@@ -78,6 +78,64 @@ class WatchlistDatabaseTest {
         assertFalse(backup.has("syncState"))
         assertFalse(backup.has("conflicts"))
     }
+    @Test fun logicalBackupPreviewAndReplaceImportAreAtomicInUnboundWorkspace() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        database.close()
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        database = WatchlistDatabase(context)
+        repository = SqliteWatchlistRepository(database)
+
+        val first = entry("600000")
+        val second = entry("000001").copy(
+            security = Security(SecurityId("SZSE:000001"), "000001", "另一只证券", Exchange.SZSE)
+        )
+        repository.add(first)
+        val backup = database.exportBackupJson()
+        repository.add(second)
+
+        val preview = database.previewBackupImport(backup)
+        assertEquals(1, preview.totalEntries)
+        assertEquals(0, preview.newEntries)
+        assertEquals(1, preview.duplicateSecurities)
+        assertEquals(2, preview.currentEntries)
+        assertEquals(2, repository.listActive().size)
+
+        val result = database.importBackup(backup, BackupImportMode.REPLACE)
+        assertEquals(1, result.importedEntries)
+        assertEquals(BackupImportMode.REPLACE, result.mode)
+        assertEquals(listOf(first), repository.listActive())
+        val pendingCount = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        assertEquals(0, pendingCount)
+    }
+
+    @Test fun malformedBackupDoesNotChangeLocalData() = runBlocking {
+        val before = entry()
+        repository.add(before)
+        try {
+            database.importBackup("{not-json", BackupImportMode.REPLACE)
+            fail("Malformed JSON must be rejected")
+        } catch (_: org.json.JSONException) {
+            // Expected: parsing fails before the write transaction begins.
+        }
+        assertEquals(listOf(before), repository.listActive())
+        assertEquals(1, repository.pending(workspaceAccount).size)
+    }
+
+    @Test fun boundWorkspaceRejectsBackupImportBeforeAnyWrite() = runBlocking {
+        repository.add(entry())
+        val backup = database.exportBackupJson()
+        try {
+            database.previewBackupImport(backup)
+            fail("A cloud-bound workspace must reject portable import")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("已绑定云账号"))
+        }
+        assertEquals(1, repository.listActive().size)
+        assertEquals(1, repository.pending(workspaceAccount).size)
+    }
+
     @Test fun addCommitsEntryAndOutboxTogether() = runBlocking {
         val item = entry()
         repository.add(item)
