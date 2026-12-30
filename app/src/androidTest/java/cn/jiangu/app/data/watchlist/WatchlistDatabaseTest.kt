@@ -177,6 +177,38 @@ class WatchlistDatabaseTest {
         assertEquals(expected, repository.listActive().sortedBy { it.sortOrder })
     }
 
+    @Test fun fractionalBackupVersionIsRejectedWithoutChangingData() = runBlocking {
+        resetToUnboundWorkspace()
+        val existing = entry()
+        repository.add(existing)
+        val fractionalBackup = JSONObject(database.exportBackupJson())
+            .put("formatVersion", 1.5)
+            .toString()
+        try {
+            database.importBackup(fractionalBackup, BackupImportMode.REPLACE)
+            fail("Fractional format versions must be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("备份版本"))
+        }
+        assertEquals(listOf(existing), repository.listActive())
+    }
+
+    @Test fun fractionalSortOrderIsRejectedWithoutChangingData() = runBlocking {
+        resetToUnboundWorkspace()
+        val existing = entry()
+        repository.add(existing)
+        val fractionalBackup = JSONObject(database.exportBackupJson())
+        val first = fractionalBackup.getJSONArray("entries").getJSONObject(0)
+        first.put("sortOrder", 2.75)
+        try {
+            database.importBackup(fractionalBackup.toString(), BackupImportMode.REPLACE)
+            fail("Fractional sort orders must be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("排序字段"))
+        }
+        assertEquals(listOf(existing), repository.listActive())
+    }
+
     @Test fun unsupportedFutureBackupVersionIsRejectedWithoutChangingData() = runBlocking {
         resetToUnboundWorkspace()
         val existing = entry()
