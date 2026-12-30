@@ -59,3 +59,12 @@ tag 类型：emulator-runner v2.38.0 与 gradle/actions v4.4.3 为 annotated tag
 
 ## 方案 C 状态统一
 已选 C：QA 私钥签名移出 CI、维护者本地签名。待维护者确认的不可逆操作：删除 qa-signing job、删除 Repository QA secrets。未确认前不删除、不启用 QA_SIGNING_ENABLED、不触发签名构建。迁移未实施，仅设计已定。
+
+
+## 公开仓库安全审计（2026-12-30）
+- 全历史扫描 374 提交：无 ghp_/github_pat_/sk-/AKIA/私钥头命中；历史文件名无 .jks/.keystore/.p12/.pem/.key。
+- QA keystore/密码只在 GitHub Secrets 与维护者本地，不在仓库/历史/artifact/日志/评论。
+- workflow 权限：android-ci permissions contents:read；无 pull_request_target；PR 路径不读 QA secrets；qa-signing 默认关闭且 Environment required reviewer=lixg94 已生效（2026-12-30 公开后配置），deployment 仅 integration 分支。
+- CI failure 52659718371 根因：私有仓 Actions 免费分钟用满 2000/2000 + $0 封顶停跑；转公开后重跑 Android 52659724209 success、Supabase 52659724189 success。
+- runner 依据：https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md （ubuntu-latest=24.04 软件清单含 Node 20/24）。
+- 待办：SECURITY.md、README 许可说明、main 分支保护核对、artifacts 保留期抽查，未确认前不删证据。
