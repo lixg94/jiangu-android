@@ -8,7 +8,7 @@
 
 - `WatchlistDatabase` uses Android `SQLiteOpenHelper`, schema version 4, and enables foreign keys and WAL.
 - Instrumentation tests cover basic local mutations, outbox atomicity, database reopen, and v1/v2/v3-to-v4 migration with one representative record.
-- The Settings page currently displays “备份与恢复” as a static list item; there is no user-accessible export/import flow.
+- The Settings page now exposes logical JSON export and an import-file picker with a validation preview, explicit merge choice, and a second confirmation before replace. The latest implementation still requires CI and device verification.
 - The helper does not register a custom `DatabaseErrorHandler`. Corruption handling and preservation of the original database/WAL/SHM files are therefore not an app-controlled, tested recovery workflow.
 - The current schema still mixes user watchlist data with cloud-sync outbox, account binding, cursor, and conflict metadata. A raw database file is not a portable interchange format.
 
@@ -49,7 +49,7 @@ Do not export account credentials, session tokens, Supabase state, outbox intern
 - Show a preview with valid entries, rejected entries, duplicate securities, and the exact effect on the current local list.
 - Support explicit replace and merge semantics only after preview. Never infer the user's choice.
 - Apply the accepted import atomically. Any validation or write failure must leave the pre-import local state unchanged.
-- Do not silently import the backup's sync metadata. When cloud sync remains present in the implementation, importing into a bound workspace must either be explicitly blocked with a clear explanation or use a separately designed, tested reconciliation operation. Do not manufacture outbox operations until account ownership and conflict semantics are defined.
+- Do not silently import the backup's sync metadata. The current implementation blocks preview/import while the workspace is bound to a cloud account. It does not manufacture outbox operations for imported rows. Replace clears unclaimed local outbox rows before replacing entries; merge preserves existing local rows and their queued mutations while adding only new securities.
 - Re-open the database after import and verify the resulting logical snapshot before reporting success.
 
 ## Corruption preservation and recovery
@@ -105,13 +105,29 @@ Until all required tests pass on CI and the UI exposes working user-controlled f
 
 ## Implementation progress (2026-12-30)
 
+### Logical export
 - Implemented a versioned logical JSON export for active watchlist entries (`jiangu-watchlist-backup`, format version 1).
 - Export is generated from a single SQLite read transaction and includes user fields only: entry ID, exchange-qualified security ID, symbol, name, board, note, sort order, and timestamps.
 - Export deliberately excludes remote revision, deletion tombstones, account binding, credentials, outbox, pull cursors, and conflict records.
 - Added a Settings action using Android's system document picker (`CreateDocument`) so the user chooses the destination.
 - The UI warns that the JSON file is not encrypted. Users should store it in a trusted location.
 - Added an instrumentation test verifying the format and that cloud-sync metadata is absent.
-- Concrete database access is wired through the single `AppContainer` composition root; the UI receives a narrow export function and does not import the data implementation.
-- Current code commits: database export `a35aad2` / consistent snapshot fix `5a36bff`; Settings UI and composition-root wiring are on the current PR head.
-- **Not yet accepted:** the latest Android/Database CI must pass; import, preview, replace/merge, round-trip restoration, corruption preservation, and migration rollback coverage remain unimplemented.
-- This is a one-way export milestone only. Do not describe the overall backup/restore feature as complete.
+
+### Logical import (implementation complete; CI/device acceptance pending)
+- Added full-file parsing before any write transaction. The parser validates format/version, required field types, canonical UUIDs, timestamps, exchange-qualified security IDs, duplicate IDs/securities, and the existing domain entry validator.
+- Added a preview operation reporting backup count, current local count, new securities, and duplicates without changing data.
+- Added explicit merge and replace modes. Merge preserves local rows and skips duplicate securities; replace clears the existing entries and their unclaimed outbox rows before inserting the backup snapshot.
+- Import is one SQLite transaction. Any parse/validation/insert failure rolls back the transaction.
+- To avoid cross-account side effects, preview/import is blocked when the workspace is cloud-account-bound. Imported rows do not create outbox operations or import remote metadata.
+- Settings now uses Android's `OpenDocument` picker, shows a preview, provides a merge action, and requires a second confirmation before replace. Input files are capped at 10 MiB.
+- Added instrumentation coverage for preview + replace, merge deduplication, malformed JSON rejection without data changes, and rejection of import in a cloud-bound workspace.
+- The current import code and UI commits are on the PR head; latest Android and database CI runs must pass before acceptance.
+
+### Remaining gaps
+- Full export → import → close/reopen → logical snapshot verification is still required.
+- Add negative tests for unknown future versions, invalid UUID/timestamp, duplicate IDs/securities, and transaction rollback after a database write failure.
+- Database corruption preservation/recovery is not implemented. Do not claim that raw database corruption can yet be recovered.
+- Migration tests still need multi-row coverage, unique-index conflict coverage, and injected migration-failure rollback.
+- Concrete database access remains wired through the single `AppContainer` composition root; UI does not import the data implementation.
+- PR #4 remains Draft/Open. Do not merge or modify `main`.
+
