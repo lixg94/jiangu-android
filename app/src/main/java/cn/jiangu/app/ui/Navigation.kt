@@ -16,8 +16,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -34,6 +39,10 @@ import cn.jiangu.app.WatchlistBackupImportMode
 import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
 import cn.jiangu.app.WatchlistCorruptionStatus
+import cn.jiangu.app.WatchlistIncidentVerification
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -69,8 +78,14 @@ fun JianguApp(
     onImportWatchlistBackup: (String, WatchlistBackupImportMode) -> WatchlistBackupImportResult = { _, _ ->
         error("Backup import is not configured")
     },
-    corruptionStatus: WatchlistCorruptionStatus? = null
+    corruptionStatus: WatchlistCorruptionStatus? = null,
+    onVerifyCorruptionIncidentCopy: () -> WatchlistIncidentVerification = {
+        error("Incident verification is not configured")
+    }
 ) {
+    val scope = rememberCoroutineScope()
+    var verificationInProgress by remember { mutableStateOf(false) }
+    var verificationMessage by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -102,6 +117,36 @@ fun JianguApp(
                         )
                         corruptionStatus.createdAt?.let {
                             Text("事故时间：$it", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (corruptionStatus.status == "preserved") {
+                            TextButton(
+                                enabled = !verificationInProgress,
+                                onClick = {
+                                    scope.launch {
+                                        verificationInProgress = true
+                                        verificationMessage = "正在校验事故副本…"
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
+                                                onVerifyCorruptionIncidentCopy()
+                                            }
+                                            verificationMessage = if (result.verified) {
+                                                "事故副本已验证：${result.verifiedFiles} 个文件的长度与 SHA-256 校验通过。"
+                                            } else {
+                                                "副本验证失败：${result.failureReason ?: "原因未知"}。数据库继续保持隔离。"
+                                            }
+                                        } catch (failure: Exception) {
+                                            verificationMessage = "副本验证失败：${failure.message ?: failure.javaClass.simpleName}。数据库继续保持隔离。"
+                                        } finally {
+                                            verificationInProgress = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (verificationInProgress) "正在验证…" else "验证事故副本")
+                            }
+                        }
+                        verificationMessage?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
