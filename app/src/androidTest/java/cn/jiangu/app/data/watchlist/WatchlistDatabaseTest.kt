@@ -97,6 +97,71 @@ class WatchlistDatabaseTest {
         repository = SqliteWatchlistRepository(database)
     }
 
+    @Test fun recoveryMarkerTransitionsUseCompareAndSetAndPreserveIncidentIdentity() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture()
+        val guard = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+        val before = guard.readIncidentStatus()!!
+        val started = guard.transitionRecoveryStatus(
+            incidentId = before.incidentId!!,
+            expectedStatus = "preserved",
+            newStatus = "recovery_in_progress"
+        )
+        assertEquals(before.incidentId, started.incidentId)
+        assertEquals(before.createdAt, started.createdAt)
+        assertEquals(before.incidentDirectory, started.incidentDirectory)
+        assertEquals("recovery_in_progress", started.status)
+        assertTrue(guard.isQuarantined())
+
+        val failed = guard.transitionRecoveryStatus(
+            incidentId = before.incidentId,
+            expectedStatus = "recovery_in_progress",
+            newStatus = "recovery_failed",
+            failureType = "test_failure"
+        )
+        assertEquals(before.incidentId, failed.incidentId)
+        assertEquals(before.incidentDirectory, failed.incidentDirectory)
+        assertEquals("recovery_failed", failed.status)
+        assertEquals("test_failure", failed.failureType)
+        assertTrue(guard.isQuarantined())
+    }
+
+    @Test fun recoveryMarkerTransitionRejectsStaleExpectedStatusWithoutMutation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture()
+        val guard = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+        val before = guard.readIncidentStatus()!!
+        try {
+            guard.transitionRecoveryStatus(
+                incidentId = before.incidentId!!,
+                expectedStatus = "recovery_failed",
+                newStatus = "recovery_in_progress"
+            )
+            fail("A stale expected status must not overwrite the incident marker")
+        } catch (expected: IllegalStateException) {
+            assertEquals("incident_status_changed", expected.message)
+        }
+        assertEquals("preserved", guard.readIncidentStatus()?.status)
+    }
+
+    @Test fun recoveryMarkerTransitionRejectsUnapprovedStateEdges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture()
+        val guard = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+        val incidentId = guard.readIncidentStatus()!!.incidentId!!
+        try {
+            guard.transitionRecoveryStatus(
+                incidentId = incidentId,
+                expectedStatus = "preserved",
+                newStatus = "recovered"
+            )
+            fail("Preserved incidents cannot jump directly to recovered")
+        } catch (expected: IllegalArgumentException) {
+            assertEquals("recovery_status_transition_not_allowed", expected.message)
+        }
+        assertEquals("preserved", guard.readIncidentStatus()?.status)
+    }
+
     @Test fun corruptionIncidentStatusReadsMarkerWithoutOpeningDatabase() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val marker = WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME)
