@@ -111,7 +111,7 @@ fun WatchlistScreen(modifier: Modifier = Modifier) = PageFrame("自选", "持续
 fun SettingsScreen(onExportWatchlistBackup: () -> String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var backupStatus by remember { mutableStateOf("备份文件仅包含有效自选证券和研究备注，不包含账号及云同步状态。") }
+    var backupStatus by remember { mutableStateOf("备份文件仅包含有效自选证券和研究备注，不包含账号及云同步状态。JSON 文件未加密，请妥善保管。") }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
