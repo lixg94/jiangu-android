@@ -1178,7 +1178,7 @@ class WatchlistDatabaseTest {
 
         val reopenedHelper = WatchlistDatabase(context)
         try {
-            assertThrows(IllegalStateException::class.java) {
+            assertThrows(android.database.sqlite.SQLiteDatabaseCorruptException::class.java) {
                 reopenedHelper.writableDatabase
             }
             assertTrue(
