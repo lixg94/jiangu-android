@@ -533,14 +533,6 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         requireUnboundWorkspace(db)
         val current = getActiveEntries()
         val currentBySecurity = current.associateBy { it.security.id.value }
-        val currentIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
-            buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
-        }
-        entries.forEach { entry ->
-            require(entry.id.toString() !in currentIds || current.any { it.id == entry.id }) {
-                "备份中的记录 ID 与本地其他记录冲突"
-            }
-        }
         val duplicateCount = entries.count { it.security.id.value in currentBySecurity }
         return BackupImportPreview(
             totalEntries = entries.size,
@@ -569,11 +561,13 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         val allIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
             buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
         }
-        entries.forEach { entry ->
-            val sameId = entry.id.toString() in allIds
-            val sameSecurity = entry.security.id.value in existing
-            require(!sameId || sameSecurity && existing[entry.security.id.value] == entry.id.toString()) {
-                "备份中的记录 ID 与本地其他记录冲突"
+        if (mode == BackupImportMode.MERGE) {
+            entries.forEach { entry ->
+                val sameId = entry.id.toString() in allIds
+                val sameSecurity = entry.security.id.value in existing
+                require(!sameId || sameSecurity && existing[entry.security.id.value] == entry.id.toString()) {
+                    "备份中的记录 ID 与本地其他记录冲突"
+                }
             }
         }
 
@@ -611,8 +605,11 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
 
     private fun parseBackupEntries(json: String): List<WatchlistEntry> {
         val root = JSONObject(json)
-        require(root.optString("format") == BACKUP_FORMAT) { "不支持的备份格式" }
-        require(root.optInt("formatVersion", -1) == BACKUP_FORMAT_VERSION) {
+        require(root.opt("format") is String && root.getString("format") == BACKUP_FORMAT) {
+            "不支持的备份格式"
+        }
+        require(root.opt("formatVersion") is Number &&
+            root.getInt("formatVersion") == BACKUP_FORMAT_VERSION) {
             "不支持的备份版本"
         }
         require(root.opt("createdAt") is String) { "备份时间字段无效" }
@@ -623,7 +620,18 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         return buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: error("第 ${index + 1} 条记录格式无效")
-                val id = UUID.fromString(item.getString("id"))
+                val requiredStrings = listOf(
+                    "id", "securityId", "symbol", "securityName", "exchange",
+                    "note", "createdAt", "updatedAt"
+                )
+                require(requiredStrings.all { item.opt(it) is String }) {
+                    "第 ${index + 1} 条记录包含无效字段"
+                }
+                require(item.opt("sortOrder") is Number) { "排序字段无效" }
+                require(item.isNull("board") || item.opt("board") is String) { "板块字段无效" }
+                val idText = item.getString("id")
+                val id = UUID.fromString(idText)
+                require(id.toString() == idText.lowercase()) { "记录 UUID 格式无效" }
                 val securityId = item.getString("securityId")
                 val symbol = item.getString("symbol")
                 val name = item.getString("securityName")
