@@ -89,6 +89,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE sync_outbox ADD COLUMN account_id TEXT")
             createWorkspaceStateTable(db)
             createOutboxAccountIndex(db)
+            db.execSQL("""CREATE UNIQUE INDEX IF NOT EXISTS index_watchlist_active_security
+                ON watchlist_entries(security_id) WHERE deleted_at IS NULL""".trimIndent())
         }
     }
 
