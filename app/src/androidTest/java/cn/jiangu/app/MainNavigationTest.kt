@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cn.jiangu.app.ui.JianguApp
 import org.junit.Rule
@@ -62,6 +63,26 @@ class MainNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_自选").assertIsSelected()
+    }
+
+    @Test
+    fun quarantineMarkerIsRefreshedWhenActivityReturnsToForeground() {
+        val scenario = composeRule.activityRule.scenario
+        val marker = scenario.onActivity { activity ->
+            java.io.File(activity.noBackupFilesDir, "jiangu-local.db.corruption-incident.json")
+        }
+        try {
+            scenario.moveToState(Lifecycle.State.CREATED)
+            marker.writeText(
+                """{"incidentId":"resume-test","createdAt":"2026-12-30T00:00:00Z","status":"preserved","incidentDirectory":"/private/resume-test"}"""
+            )
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
+            composeRule.onNodeWithText("验证事故副本").assertIsDisplayed()
+        } finally {
+            marker.delete()
+        }
     }
 
     @Test
