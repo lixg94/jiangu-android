@@ -95,12 +95,14 @@ Do not export account credentials, session tokens, Supabase state, outbox intern
 
 ## Acceptance status
 
-Until all required tests pass on CI and the UI exposes working user-controlled flows:
-- local watchlist persistence is **partially implemented**;
-- export/import is **not implemented**;
-- corruption recovery is **not accepted**;
-- local data safety is **not complete**;
-- this PR must remain Draft and must not be merged.
+Current gate status (2026-12-30):
+- Local watchlist persistence is **partially implemented**.
+- Logical JSON export is implemented; its export-focused instrumentation test was included in the successful Android CI run for commit `8395784`.
+- Logical import UI and database operations are implemented in code: whole-file validation, preview, merge, explicit replace confirmation, and transactional writes.
+- Import instrumentation coverage now includes preview/replace, merge deduplication, malformed JSON rejection, cloud-bound workspace rejection, unknown future format rejection, invalid UUID rejection, rollback after an injected insert failure, and export/import/reopen round-trip.
+- The latest import code has **not yet passed a complete Android CI run**; earlier runs were cancelled by the workflow concurrency policy. Do not treat cancellation as success or failure.
+- Corruption preservation/recovery and multi-row migration rollback/unique-index coverage are **not implemented or accepted**.
+- Local data safety remains **incomplete**. PR #4 must remain Draft/Open and must not be merged.
 
 
 ## Implementation progress (2026-12-30)
@@ -130,4 +132,18 @@ Until all required tests pass on CI and the UI exposes working user-controlled f
 - Migration tests still need multi-row coverage, unique-index conflict coverage, and injected migration-failure rollback.
 - Concrete database access remains wired through the single `AppContainer` composition root; UI does not import the data implementation.
 - PR #4 remains Draft/Open. Do not merge or modify `main`.
+
+### Additional verification work (2026-12-30)
+- Moved complete JSON parsing and domain validation outside the SQLite write transaction; the write transaction now begins only after the input document is fully validated.
+- Added round-trip instrumentation coverage that exports, imports into a clean database, closes/reopens SQLite, and compares the resulting logical records.
+- Added negative tests for unknown future backup versions and malformed UUIDs.
+- Added an injected SQLite trigger failure during replace to verify rollback restores the original watchlist rows and outbox mutations.
+- Android CI must be rerun against the final implementation head before these tests can be considered accepted.
+
+### Corruption-handler platform finding
+- Android's `DatabaseErrorHandler` callback is available from API 11 and is supplied through the `SQLiteOpenHelper` constructor overload.
+- AOSP's default handler closes the corrupt database and deletes its database file(s); therefore the default behavior is incompatible with the requirement to preserve original data before recovery.
+- A custom handler must preserve the main database and any existing WAL/SHM sidecars before any destructive action. It must not delegate to the default handler after a failed preservation attempt.
+- A custom handler alone is not sufficient: the app also needs a durable incident marker and a database-access gate so later helper opens cannot silently proceed against a damaged file or create a blank replacement.
+- Implementation is intentionally deferred until callback/open retry behavior and the incident gate can be tested on the project's emulator/API matrix. Do not treat the platform finding as an implemented corruption-recovery feature.
 
