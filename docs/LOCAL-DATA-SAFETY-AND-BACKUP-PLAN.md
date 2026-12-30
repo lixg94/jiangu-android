@@ -9,7 +9,7 @@
 - `WatchlistDatabase` uses Android `SQLiteOpenHelper`, schema version 4, and enables foreign keys and WAL.
 - Android 15 instrumentation covers basic local mutations, outbox atomicity, database reopen, and v1/v2/v3-to-v4 migration with multiple entries and outbox operations. The v4 migration creates and verifies the partial unique index for active securities; a duplicate-active-security legacy fixture verifies migration rollback.
 - The Settings page exposes logical JSON export and import with a validation preview, explicit merge choice, and a second confirmation before replace. Database instrumentation for export, import, rollback, and close/reopen round-trip passed on Android 15 CI; physical-device verification of the full UI flow remains outstanding.
-- The helper does not register a custom `DatabaseErrorHandler`. Corruption handling and preservation of the original database/WAL/SHM files are therefore not an app-controlled, tested recovery workflow.
+- `WatchlistDatabase` now registers a custom `DatabaseErrorHandler` and persists a private incident marker before attempting to preserve the database and existing WAL/SHM/journal sidecars. Android 15 CI has passed deterministic callback-level preservation and quarantine tests; a real damaged-file callback test has been added and is awaiting CI. Full recovery and user-visible handling are not yet accepted.
 - The current schema still mixes user watchlist data with cloud-sync outbox, account binding, cursor, and conflict metadata. A raw database file is not a portable interchange format.
 
 ## Non-negotiable safety rules
@@ -100,7 +100,7 @@ Current gate status (2026-12-30):
 - Logical JSON export/import is implemented. Android 15 instrumentation covers export filtering, preview/replace, merge deduplication, malformed and unsupported input rejection, cloud-bound workspace rejection, fractional numeric rejection, rollback after injected insert failure, and export/import/reopen round-trip.
 - Commit `36c042578228341f59e0469ee26e643b497fd90b` passed Android Push, Android PR, and Supabase Database CI on 2026-12-30. The Android Push run `52690672999` uploaded instrumentation artifact `18215253301`; its XML reports 50 tests, 0 failures, 0 errors, and 0 skipped. The new `duplicateActiveSecuritiesAbortVersionThreeMigrationAndPreserveLegacyData` test is present and passed (0.102 seconds).
 - The same instrumentation report includes v1/v2/v3 multi-record migration tests and the injected v3 migration rollback test. The successful migration path asserts that `index_watchlist_active_security` exists and is unique.
-- Corruption preservation/recovery is **not implemented or accepted**.
+- Corruption handling is **partially implemented; not accepted**. Callback-level preservation/quarantine tests pass, but the new test that damages a real SQLite database header and verifies SQLite invokes the handler is awaiting CI. User-visible recovery remains outstanding.
 - Local data safety remains **incomplete**. PR #4 must remain Draft/Open and must not be merged.
 
 
@@ -157,3 +157,12 @@ Current gate status (2026-12-30):
 - Added a v3 legacy database containing two active rows with the same `security_id`. The test verifies that index creation fails and SQLiteOpenHelper rolls the complete migration back: `user_version` remains 3, both legacy entries and both outbox operations remain, and the newly added `account_id` column is absent.
 - Commit `36c042578228341f59e0469ee26e643b497fd90b` passed Android Push run `52690672999` and Android PR run `52690675057`; Supabase Database run `52690674988` also passed. The downloaded Android instrumentation XML reports 50 tests, 0 failures, 0 errors, 0 skipped, and includes the new duplicate-security rollback test as a passing case.
 - This acceptance closes the multi-row and unique-index migration test gap. It does not close the separate corruption-preservation/recovery gate.
+
+
+### Corruption guard implementation progress (2026-12-30)
+- Added `WatchlistDatabaseCorruptionGuard` as the custom `DatabaseErrorHandler`. It writes a durable incident marker before copying the original main database and any existing WAL/SHM/journal sidecars into app-private no-backup storage; copies are flushed and checked by length and SHA-256, then the incident directory is atomically finalized.
+- The handler never delegates to Android's destructive default handler and never deletes/recreates the original database. It closes the corrupt handle after the preservation attempt. If preservation fails, the marker remains and future access stays quarantined (fail closed).
+- `WatchlistDatabase` checks the guard before and after both writable and readable opens and from SQLiteOpenHelper lifecycle callbacks, preventing the platform open retry or read-only fallback from silently returning a recreated/usable database after a corruption callback.
+- Android Push run `52696247790` passed on commit `7535fe93004d973377b91cecfddd43aa448ddc50`. Its instrumentation XML reports **52 tests, 0 failures, 0 errors, 0 skipped**. Both callback-level tests passed: `corruptionCallbackPreservesDatabaseAndWalSidecarsAndBlocksBothOpenPaths` and `failedCorruptionPreservationStillLeavesDatabaseQuarantined`. Android PR run `52696253473` and Supabase Database run `52696253491` also passed.
+- Added `realCorruptDatabaseHeaderTriggersHandlerAndPreservesOriginalFile` in commit `5c98c8951dfa51e3ffedae8c72a13e06a108dd07`. This test damages the actual SQLite header on disk, then asks SQLiteOpenHelper to open it and asserts that the real SQLite callback persists the marker, preserves the damaged bytes, and blocks a later helper open. This test is awaiting Android CI and is not yet counted as accepted evidence.
+- Remaining gaps: a deterministic test of corruption discovered during an operation on an already-open handle; verification of the full WAL/SHM preservation path under a real corruption callback; a user-visible quarantine/recovery screen and explicit safe recovery/reset workflow; physical-device verification. Do not mark the corruption gate complete until these are closed.
