@@ -157,6 +157,16 @@ class WatchlistDatabaseTest {
         assertEquals("incident_copy_length_mismatch", result.failureReason)
     }
 
+    @Test fun incidentCopyVerificationRejectsSameLengthChecksumTampering() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = createIncidentFixture()
+        File(directory, WatchlistDatabase.DATABASE_NAME).writeBytes(byteArrayOf(4, 3, 2, 1))
+        val result = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+            .verifyIncidentCopy()
+        assertFalse(result.verified)
+        assertEquals("incident_copy_checksum_mismatch", result.failureReason)
+    }
+
     @Test fun incidentCopyVerificationRejectsMissingMainDatabase() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         createIncidentFixture(mapOf("${WatchlistDatabase.DATABASE_NAME}-wal" to byteArrayOf(1, 2)))
