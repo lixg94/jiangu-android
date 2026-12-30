@@ -547,8 +547,10 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
      * No outbox rows are manufactured: import is a local data recovery operation,
      * not an implicit cloud-sync command.
      */
-    fun importBackup(json: String, mode: BackupImportMode): BackupImportResult = inTransaction { db ->
+    fun importBackup(json: String, mode: BackupImportMode): BackupImportResult {
+        // Parse and validate the complete document before opening a write transaction.
         val entries = parseBackupEntries(json)
+        return inTransaction { db ->
         requireUnboundWorkspace(db)
         val existing = db.query(
             "watchlist_entries", arrayOf("id", "security_id"), "deleted_at IS NULL",
@@ -593,6 +595,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 }
             }
             BackupImportResult(imported, skipped, mode)
+        }
         }
     }
 
