@@ -1,7 +1,6 @@
 package cn.jiangu.app
 
 import android.content.Context
-import cn.jiangu.app.data.watchlist.BackupImportMode
 import cn.jiangu.app.data.watchlist.WatchlistDatabase
 
 enum class WatchlistBackupImportMode { REPLACE, MERGE }
@@ -42,7 +41,7 @@ class AppContainer(context: Context) {
     ): WatchlistBackupImportResult = withDatabase { database ->
         val result = database.importBackup(
             json,
-            if (mode == WatchlistBackupImportMode.REPLACE) BackupImportMode.REPLACE else BackupImportMode.MERGE
+            if (mode == WatchlistBackupImportMode.REPLACE) cn.jiangu.app.data.watchlist.BackupImportMode.REPLACE else cn.jiangu.app.data.watchlist.BackupImportMode.MERGE
         )
         WatchlistBackupImportResult(result.importedEntries, result.skippedExistingSecurities)
     }
