@@ -611,8 +611,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
         require(root.opt("format") is String && root.getString("format") == BACKUP_FORMAT) {
             "不支持的备份格式"
         }
-        require(root.opt("formatVersion") is Number &&
-            root.getInt("formatVersion") == BACKUP_FORMAT_VERSION) {
+        val formatVersion = root.opt("formatVersion") as? Number
+        require(formatVersion?.toString()?.toLongOrNull() == BACKUP_FORMAT_VERSION.toLong()) {
             "不支持的备份版本"
         }
         require(root.opt("createdAt") is String) { "备份时间字段无效" }
@@ -630,7 +630,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 require(requiredStrings.all { item.opt(it) is String }) {
                     "第 ${index + 1} 条记录包含无效字段"
                 }
-                require(item.opt("sortOrder") is Number) { "排序字段无效" }
+                val sortOrderValue = item.opt("sortOrder") as? Number
+                require(sortOrderValue?.toString()?.toLongOrNull() != null) { "排序字段无效" }
                 require(item.isNull("board") || item.opt("board") is String) { "板块字段无效" }
                 val idText = item.getString("id")
                 val id = UUID.fromString(idText)
@@ -641,7 +642,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
                 val exchange = Exchange.valueOf(item.getString("exchange"))
                 val board = if (item.isNull("board")) null else item.getString("board")
                 val note = item.getString("note")
-                val sortOrder = item.getLong("sortOrder")
+                val sortOrder = requireNotNull(sortOrderValue.toString().toLongOrNull())
                 val createdAt = Instant.parse(item.getString("createdAt"))
                 val updatedAt = Instant.parse(item.getString("updatedAt"))
                 require(ids.add(id)) { "备份包含重复记录 ID" }
