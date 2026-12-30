@@ -1,6 +1,10 @@
 package cn.jiangu.app.ui
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -29,6 +33,7 @@ import cn.jiangu.app.ui.screens.*
 import cn.jiangu.app.WatchlistBackupImportMode
 import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
+import cn.jiangu.app.WatchlistCorruptionStatus
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -63,7 +68,8 @@ fun JianguApp(
     onPreviewWatchlistBackupImport: (String) -> WatchlistBackupImportPreview = { error("Backup import is not configured") },
     onImportWatchlistBackup: (String, WatchlistBackupImportMode) -> WatchlistBackupImportResult = { _, _ ->
         error("Backup import is not configured")
-    }
+    },
+    corruptionStatus: WatchlistCorruptionStatus? = null
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -71,6 +77,36 @@ fun JianguApp(
     val isSecurityDetail = currentDestination?.hasRoute<SecurityDetailRoute>() == true
 
     Scaffold(
+        topBar = {
+            if (corruptionStatus != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.padding(12.dp)
+                    ) {
+                        Text(
+                            "本地数据已隔离，暂不可读写",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            when (corruptionStatus.status) {
+                                "preserved" -> "事故文件已保存。请先验证副本，再选择备份恢复；应用不会自动重建数据库。"
+                                "preservation_failed" -> "原始数据副本保存失败。请勿清除应用数据或尝试重置，当前禁止自动恢复。"
+                                "preserving" -> "正在保存事故文件或上次保存未完成。请勿重置数据库。"
+                                "recovery_in_progress" -> "恢复流程尚未完成。原始事故文件仍应保留，可在安全恢复流程中重试。"
+                                else -> "隔离状态无法确认（${corruptionStatus.status}）。为保护数据，应用已禁止自动重建数据库。"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        corruptionStatus.createdAt?.let {
+                            Text("事故时间：$it", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        },
         bottomBar = {
             if (!isSecurityDetail) {
                 NavigationBar {
