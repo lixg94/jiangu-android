@@ -14,12 +14,13 @@ import cn.jiangu.core.designsystem.theme.JianguTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val appContainer = AppContainer(applicationContext)
         setContent {
             JianguTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
-                ) { JianguApp() }
+                ) { JianguApp(onExportWatchlistBackup = appContainer::exportWatchlistBackup) }
             }
         }
     }
