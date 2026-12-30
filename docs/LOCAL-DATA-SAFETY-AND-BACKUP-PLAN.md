@@ -101,3 +101,17 @@ Until all required tests pass on CI and the UI exposes working user-controlled f
 - corruption recovery is **not accepted**;
 - local data safety is **not complete**;
 - this PR must remain Draft and must not be merged.
+
+
+## Implementation progress (2026-12-30)
+
+- Implemented a versioned logical JSON export for active watchlist entries (`jiangu-watchlist-backup`, format version 1).
+- Export is generated from a single SQLite read transaction and includes user fields only: entry ID, exchange-qualified security ID, symbol, name, board, note, sort order, and timestamps.
+- Export deliberately excludes remote revision, deletion tombstones, account binding, credentials, outbox, pull cursors, and conflict records.
+- Added a Settings action using Android's system document picker (`CreateDocument`) so the user chooses the destination.
+- The UI warns that the JSON file is not encrypted. Users should store it in a trusted location.
+- Added an instrumentation test verifying the format and that cloud-sync metadata is absent.
+- Concrete database access is wired through the single `AppContainer` composition root; the UI receives a narrow export function and does not import the data implementation.
+- Current code commits: database export `a35aad2` / consistent snapshot fix `5a36bff`; Settings UI and composition-root wiring are on the current PR head.
+- **Not yet accepted:** the latest Android/Database CI must pass; import, preview, replace/merge, round-trip restoration, corruption preservation, and migration rollback coverage remain unimplemented.
+- This is a one-way export milestone only. Do not describe the overall backup/restore feature as complete.
