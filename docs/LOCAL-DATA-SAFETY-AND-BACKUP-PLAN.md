@@ -224,3 +224,41 @@ Current gate status (2026-12-30):
 - Android Push run `52752842253`, Android PR run `52752847084`, and Supabase Database run `52752846957` all completed successfully. Both Android verification jobs passed architecture validation, strict dependency verification, connected instrumentation, navigation/process-restoration checks, and artifact upload.
 - Downloaded instrumentation artifact `18242907479`; its XML reports **64 tests, 0 failures, 0 errors, 0 skipped**. `quarantineMarkerIsRefreshedWhenActivityReturnsToForeground` is present and passed (5.301 seconds).
 - This is a second successful CI confirmation of the lifecycle refresh behavior. It remains emulator-CI evidence, not physical-device acceptance. Safe database recovery/restore, real operation-time WAL/SHM preservation evidence, and Doubao physical-device verification remain outstanding. Corruption handling remains **partially implemented; not accepted as a complete recovery feature**.
+
+### Safe recovery design gate (decision, 2026-12-30; implementation not yet accepted)
+The recovery workflow must be a separate, explicit operation. A verified forensic incident copy is evidence of preservation, not authorization or proof that the database can be reopened.
+
+#### State machine
+- `healthy`: no incident marker; ordinary database operations are permitted.
+- `preserving`: corruption callback has durably written the initial marker; all database access is blocked.
+- `preserved`: the incident directory and manifest were finalized; every listed file passed length and SHA-256 verification. Database access remains blocked.
+- `preservation_failed`: preservation could not be completed or verified. Automatic recovery/reset is prohibited; the original database and any partial incident artifacts must remain untouched.
+- `recovery_in_progress`: user explicitly selected a valid logical JSON backup and confirmed replacement. The marker and forensic incident directory remain durable throughout recovery.
+- `recovery_failed`: restore did not reach every postcondition. Keep the marker and incident directory; database access remains blocked. A retry must start from a known clean recovery staging state, never by trusting a partially imported database.
+- `recovered`: only a transient committed state after all verification postconditions pass. The marker may then be atomically retired; preserve the incident directory.
+
+Any unrecognized, malformed, or unreadable marker is fail-closed. There is no automatic transition from a corruption state to `healthy`.
+
+#### Required user flow
+1. User chooses a JSON backup through the document picker. Parse and validate the complete file, including format/version, all fields, UUIDs, timestamps, security identifiers, duplicate constraints, and domain rules, without opening SQLite or changing any files.
+2. Show a recovery-specific preview: backup timestamp, entry count, validation result, and a clear statement that current local data will be replaced. Do not offer MERGE for corruption recovery; restore is a clean REPLACE into a newly created database.
+3. Require a separate explicit confirmation. Reject recovery unless marker status is exactly `preserved` and the incident-copy verifier succeeds. Reject `preserving`, `preservation_failed`, `recovery_in_progress`, `recovery_failed`, `marker_unreadable`, missing marker, or any unknown state.
+4. Persist `recovery_in_progress` atomically before touching the live database. The update must retain incident ID, original incident directory, and original incident manifest reference.
+5. Close all helper handles. Ensure no repository/UI code retains a live SQLite handle. Move any existing live DB, WAL, SHM, and journal files into a separate recovery rollback directory (do not overwrite or delete the forensic incident copy). Verify the moved bytes and record their manifest before creating a replacement.
+6. Create the replacement database only through a narrowly scoped recovery factory/permit that is unavailable to ordinary app code. The normal helper constructor and all normal open paths remain quarantined while the marker exists. Do not add a general-purpose `allowRecovery` boolean to normal database APIs.
+7. Import the already validated backup using a recovery-only transactional REPLACE operation. It must not create outbox mutations, restore account bindings, credentials, sync cursors, remote revisions, or conflicts. Any failure rolls back the import transaction.
+8. Close the recovery helper, reopen through the recovery verifier (not the normal app path), run SQLite integrity checks, verify required schema/indexes/foreign keys, and compare the resulting logical watchlist snapshot with the validated backup. Verify the expected entry count and all user fields.
+9. Persist a recovery-complete record durably before atomically retiring the quarantine marker. Only after marker retirement may the ordinary helper be made available. Keep the forensic incident directory and recovery rollback copy until a later, separate user-directed cleanup policy exists.
+10. On any exception, process death, failed fsync/rename, failed integrity check, or snapshot mismatch, leave a durable `recovery_failed` marker (or retain `recovery_in_progress` if marker update itself fails), preserve both original forensic and rollback copies, and keep ordinary DB access blocked. A retry must revalidate the backup and repeat from an isolated staging database; never accept a partial restore.
+
+#### Implementation boundaries and test gates
+- Introduce a recovery coordinator with an explicit, single-use recovery capability. Only the coordinator may obtain the recovery database factory; UI receives narrow preview/execute operations through `AppContainer`.
+- Separate backup parsing/validation from SQLite writes so validation can complete while the corrupt database remains quarantined. Reuse the logical backup contract, but do not call ordinary `previewBackupImport` if it opens the quarantined helper.
+- Prefer building and verifying a new database in a separate staging path, then atomically promote it only when closed and fully verified. If Android SQLite file naming/WAL behavior prevents safe atomic promotion, use a documented rollback protocol with the same no-data-loss guarantees; do not improvise by deleting the original first.
+- A marker must never be removed merely because import returned successfully. Marker retirement is the final commit point after integrity, schema, and logical snapshot checks.
+- Tests must inject failure after every durable boundary: initial marker update, rollback copy, staging DB creation, import midway, helper close, integrity check, snapshot comparison, promotion, completion record, and marker retirement. Include simulated process death/restart at each state and prove normal helpers remain blocked.
+- Test `preservation_failed` rejection, invalid/future-version backup rejection, duplicate/malformed backup rejection, user cancellation, backup changed between preview and confirmation, and retry after interrupted recovery.
+- Assert throughout that the forensic incident copy remains byte-identical and that no credentials, account binding, outbox, sync cursor, conflict, or remote metadata enters the restored workspace.
+- Android emulator CI is necessary but not sufficient; Doubao must verify the full recovery interaction on a physical device before the corruption-recovery gate can be accepted.
+
+Decision: implement the coordinator and state-machine tests before adding recovery UI. Until those tests pass, keep the current quarantine UI as a protective notice only. Corruption handling remains **partially implemented; not accepted**.
