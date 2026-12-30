@@ -218,7 +218,7 @@ fun SettingsScreen(
         }
     }
 
-    importPreview?.let { preview ->
+    if (!showReplaceConfirmation) importPreview?.let { preview ->
         AlertDialog(
             onDismissRequest = {
                 importPreview = null
