@@ -20,7 +20,11 @@ class MainActivity : ComponentActivity() {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
-                ) { JianguApp(onExportWatchlistBackup = appContainer::exportWatchlistBackup) }
+                ) { JianguApp(
+                    onExportWatchlistBackup = appContainer::exportWatchlistBackup,
+                    onPreviewWatchlistBackupImport = appContainer::previewWatchlistBackupImport,
+                    onImportWatchlistBackup = appContainer::importWatchlistBackup
+                ) }
             }
         }
     }
