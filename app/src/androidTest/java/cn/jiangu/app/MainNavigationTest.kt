@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cn.jiangu.app.ui.JianguApp
 import org.junit.Rule
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -64,7 +65,7 @@ class MainNavigationTest {
 
     @Test
     fun preservedIncidentCanBeVerifiedFromTheQuarantineNotice() {
-        var verificationCalls = 0
+        val verificationCalls = AtomicInteger()
         composeRule.setContent {
             JianguApp(
                 corruptionStatus = WatchlistCorruptionStatus(
@@ -75,7 +76,7 @@ class MainNavigationTest {
                     failureType = null
                 ),
                 onVerifyCorruptionIncidentCopy = {
-                    verificationCalls++
+                    verificationCalls.incrementAndGet()
                     WatchlistIncidentVerification(true, null, 3)
                 }
             )
@@ -83,7 +84,7 @@ class MainNavigationTest {
 
         composeRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
         composeRule.onNodeWithText("验证事故副本").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { verificationCalls == 1 }
+        composeRule.waitUntil(timeoutMillis = 5_000) { verificationCalls.get() == 1 }
         composeRule.onNodeWithText(
             "事故副本已验证：3 个文件的长度与 SHA-256 校验通过。"
         ).assertIsDisplayed()
