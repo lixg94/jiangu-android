@@ -61,7 +61,124 @@ internal object WatchlistRecoveryDatabase {
         check(sidecars.none { it.exists() }) {
             "Recovery staging database retained unexpected SQLite sidecar files"
         }
-        return StagedDatabase(file, backup.entries.size, sha256(file))
+        val staged = StagedDatabase(file, backup.entries.size, sha256(file))
+        verifyClosedStagingDatabase(staged, backup)
+        return staged
+    }
+
+    /**
+     * Reopens only the closed staging file read-only and verifies its bytes, schema,
+     * indexes, constraints, metadata isolation, and exact logical snapshot.
+     * This deliberately has no route to the quarantined live database.
+     */
+    fun verifyClosedStagingDatabase(
+        staged: StagedDatabase,
+        backup: ValidatedWatchlistBackup
+    ) {
+        val file = staged.file.canonicalFile
+        require(file.isFile) { "Recovery staging database is missing" }
+        require(file.name.endsWith(".recovery-staging.db")) {
+            "Recovery verifier accepts only dedicated staging database files"
+        }
+        val sidecars = listOf("-wal", "-shm", "-journal").map { File(file.path + it) }
+        check(sidecars.none { it.exists() }) {
+            "Recovery staging database has unexpected sidecar files"
+        }
+        check(file.length() > 0L && sha256(file) == staged.sha256) {
+            "Recovery staging database file digest mismatch"
+        }
+        check(staged.entryCount == backup.entries.size) {
+            "Recovery staging metadata does not match validated backup"
+        }
+
+        val db = SQLiteDatabase.openDatabase(
+            file.path, null, SQLiteDatabase.OPEN_READONLY
+        )
+        try {
+            verifyDatabase(db, backup.entries)
+            val requiredTables = setOf(
+                "watchlist_entries", "sync_outbox", "sync_state",
+                "sync_remote_conflicts", "workspace_state"
+            )
+            val actualTables = db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type = 'table'", null
+            ).use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            check(actualTables.containsAll(requiredTables)) {
+                "Recovery staging database is missing required schema tables"
+            }
+            val activeIndex = db.rawQuery(
+                "PRAGMA index_list('watchlist_entries')", null
+            ).use { cursor ->
+                var valid = false
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(cursor.getColumnIndexOrThrow("name")) ==
+                        "index_watchlist_active_security"
+                    ) {
+                        valid = cursor.getInt(cursor.getColumnIndexOrThrow("unique")) == 1 &&
+                            cursor.getInt(cursor.getColumnIndexOrThrow("partial")) == 1
+                    }
+                }
+                valid
+            }
+            check(activeIndex) { "Recovery staging active-security unique index is invalid" }
+
+            val actualEntries = db.rawQuery(
+                """SELECT id, security_id, symbol, security_name, exchange_code, board,
+                          note, sort_order, created_at, updated_at, deleted_at, remote_revision
+                   FROM watchlist_entries ORDER BY id""".trimIndent(),
+                null
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(
+                            listOf(
+                                cursor.getString(0),
+                                cursor.getString(1),
+                                cursor.getString(2),
+                                cursor.getString(3),
+                                if (cursor.isNull(4)) null else cursor.getString(4),
+                                if (cursor.isNull(5)) null else cursor.getString(5),
+                                cursor.getString(6),
+                                cursor.getLong(7).toString(),
+                                cursor.getString(8),
+                                cursor.getString(9),
+                                if (cursor.isNull(10)) null else cursor.getString(10),
+                                if (cursor.isNull(11)) null else cursor.getLong(11).toString()
+                            )
+                        )
+                    }
+                }
+            }
+            val expectedEntries = backup.entries.sortedBy { it.id.toString() }.map { entry ->
+                listOf(
+                    entry.id.toString(),
+                    entry.security.id.value,
+                    entry.security.symbol,
+                    entry.security.name,
+                    entry.security.exchange.name,
+                    entry.security.board,
+                    entry.note,
+                    entry.sortOrder.toString(),
+                    entry.createdAt.toString(),
+                    entry.updatedAt.toString(),
+                    null,
+                    null
+                )
+            }
+            check(actualEntries == expectedEntries) {
+                "Recovery staging logical snapshot does not match the validated backup"
+            }
+        } finally {
+            db.close()
+        }
+        check(sidecars.none { it.exists() }) {
+            "Read-only recovery verification created unexpected sidecar files"
+        }
+        check(sha256(file) == staged.sha256) {
+            "Recovery staging database changed during read-only verification"
+        }
     }
 
     private class StagingHelper(
