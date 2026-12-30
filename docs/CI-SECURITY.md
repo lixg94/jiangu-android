@@ -31,3 +31,17 @@ C. 签名移出 CI，维护者本地签名。
 - Required reviewers（计划限制）；QA secrets 迁 Environment 待启用签名时与维护者配合。
 - 豆包 Run #287 标题 6/6→7/7 更正与 #267/#287 证据 ZIP 原件归档：原件不在 Muse 手里，待豆包上传 GitHub 原生附件后核 SHA-256；豆包自报哈希非 CEO 独立复核。
 - verify-signatures=false 供应链签名验证后续项。
+
+## 审计表补充（2026-12-30 回复 8204747750）
+覆盖范围：三份 workflow 全部 uses 引用共 21 处，逐条映射如下（行号以 f7981b5 为准，注释提交后行号不变）：
+- android-ci.yml:22,125 checkout v5.1.0；27 wrapper-validation v4.4.3；30,130 setup-java v5.7.0；36,136 setup-android v3.2.2；47,144 setup-gradle v4.4.3；84 emulator-runner v2.38.0；99,108,169 upload-artifact v4.6.2。
+- supabase-ci.yml:28 checkout v5.1.0；33 setup-cli v3.2.0。
+- dependency-bootstrap.yml:25 checkout v5.1.0；30 wrapper-validation v4.4.3；33 setup-java v5.7.0；39 setup-android v3.2.2；47 setup-gradle v4.4.3；83 upload-artifact v4.6.2。
+无漏项；workflow pin SHA 与解引用 commit SHA 逐条一致。
+
+tag 类型：emulator-runner v2.38.0 与 gradle/actions v4.4.3 为 annotated tag（tag object 与 peeled commit 分列上表）；其余为 lightweight tag，tag ref 即 commit（ls-remote 无 ^{} 行），上表「同左」即此意。
+官方链接：github.com/actions/checkout、github.com/actions/setup-java、github.com/android-actions/setup-android、github.com/reactivecircus/android-emulator-runner、github.com/actions/upload-artifact、github.com/supabase/setup-cli、github.com/gradle/actions；tag 核验 https://github.com/<repo>/releases/tag/<tag>。Node runtime 依据各 tag action.yml runs.using；runner 依据 GitHub 官方 runner-images（github.com/actions/runner-images，ubuntu-latest 含 Node 20/24）与 docs.github.com/actions/using-github-hosted-runners。
+
+## QA 本地签名迁移设计（方案 C，CEO 已选）
+约束：QA variant 包名 cn.jiangu.app.qa，与 debug/release 共存靠 applicationIdSuffix；覆盖安装要求签名证书一致，换证书须卸载重装（数据丢失）。现 QA keystore 别名 jiangu-qa，维护者持有四项材料。
+迁移：CI 只产出未签名/调试构建产物；维护者本地用 apksigner 以 QA keystore 签名后交豆包真机安装，核 SHA-256 与证书指纹。CI 的 qa-signing job 保持默认关闭，后续可删除 job 与 Repository QA secrets（删除 secrets 需维护者确认，属不可逆凭据操作）。真机流程影响：多一步本地签名与转交，包身份不变。
