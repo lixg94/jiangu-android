@@ -145,8 +145,10 @@ Current gate status (2026-12-30):
 - Android's `DatabaseErrorHandler` callback is available from API 11 and is supplied through the `SQLiteOpenHelper` constructor overload.
 - AOSP's default handler closes the corrupt database and deletes its database file(s); therefore the default behavior is incompatible with the requirement to preserve original data before recovery.
 - A custom handler must preserve the main database and any existing WAL/SHM sidecars before any destructive action. It must not delegate to the default handler after a failed preservation attempt.
-- A custom handler alone is not sufficient: the app also needs a durable incident marker and a database-access gate so later helper opens cannot silently proceed against a damaged file or create a blank replacement.
-- Implementation is intentionally deferred until callback/open retry behavior and the incident gate can be tested on the project's emulator/API matrix. Do not treat the platform finding as an implemented corruption-recovery feature.
+- A custom handler alone is not sufficient: AOSP `SQLiteDatabase.open()` invokes `onCorruption()` and then retries `openInner()`. `SQLiteOpenHelper` also sets `CREATE_IF_NECESSARY`, caches an opened database, and its readable path may fall back to a read-only open. The app must therefore persist an incident marker during the callback and gate both `getWritableDatabase()` and `getReadableDatabase()` before and after the superclass call; the post-open check must close any database returned after the callback marked the file corrupt.
+- The custom handler must never delegate to `DefaultDatabaseErrorHandler`: AOSP's default handler closes and deletes the database file(s). Preserve first, set a durable marker, close the corrupt handle without deleting files, and fail closed if preservation or marker persistence fails.
+- Deterministic emulator tests must cover corruption reported before a handle opens and during an operation on an open handle, verify main DB plus existing WAL/SHM copies byte-for-byte, verify the marker blocks both writable and readable access (including helper recreation/process restart), and verify a preservation failure cannot result in a new empty database.
+- Implementation is intentionally deferred until the callback retry, cached-helper, read-only fallback, marker durability, and file-preservation behaviors are tested on the project's emulator/API matrix. Do not treat the platform finding as an implemented corruption-recovery feature.
 
 
 ### Migration unique-index acceptance (2026-12-30)
