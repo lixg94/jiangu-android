@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
                 ) { JianguApp(
                     onExportWatchlistBackup = appContainer::exportWatchlistBackup,
                     onPreviewWatchlistBackupImport = appContainer::previewWatchlistBackupImport,
-                    onImportWatchlistBackup = appContainer::importWatchlistBackup
+                    onImportWatchlistBackup = appContainer::importWatchlistBackup,
+                    corruptionStatus = appContainer.readWatchlistCorruptionStatus()
                 ) }
             }
         }
