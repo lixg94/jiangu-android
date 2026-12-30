@@ -4,14 +4,26 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cn.jiangu.core.designsystem.component.DataQualityBadge
 import cn.jiangu.core.designsystem.component.DataQualityState
 import cn.jiangu.core.designsystem.component.EmptyState
 import cn.jiangu.core.designsystem.component.SectionHeader
 import cn.jiangu.core.designsystem.theme.JianguSpacing
+import cn.jiangu.app.data.watchlist.WatchlistDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun PageFrame(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
@@ -97,9 +109,55 @@ fun WatchlistScreen(modifier: Modifier = Modifier) = PageFrame("自选", "持续
 }
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) = PageFrame("我的", "数据、隐私与工作台设置", modifier) {
-    listOf("数据源管理", "AI 研究助手", "备份与恢复", "隐私与安全", "诊断与日志", "关于见股").forEach {
-        ListItem(headlineContent = { Text(it) })
+fun SettingsScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var backupStatus by remember { mutableStateOf("备份文件仅包含有效自选证券和研究备注，不包含账号及云同步状态。") }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupStatus = "正在生成备份…"
+                try {
+                    withContext(Dispatchers.IO) {
+                        val database = WatchlistDatabase(context)
+                        val json = try {
+                            database.exportBackupJson()
+                        } finally {
+                            database.close()
+                        }
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("无法创建备份文件")
+                        output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                            writer.write(json)
+                        }
+                    }
+                    backupStatus = "备份已导出。请妥善保存文件，并确认文件可在目标位置找到。"
+                } catch (error: Exception) {
+                    backupStatus = "备份导出失败：${error.message ?: "未知错误"}"
+                }
+            }
+        }
+    }
+
+    PageFrame("我的", "数据、隐私与工作台设置", modifier) {
+        SectionHeader("备份与恢复", supportingText = "先提供安全的单向导出；导入将在校验与预览流程完成后开放")
+        Button(
+            onClick = { exportLauncher.launch("jiangu-watchlist-backup.json") },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("导出自选备份")
+        }
+        Text(
+            backupStatus,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(12.dp))
+        listOf("数据源管理", "AI 研究助手", "隐私与安全", "诊断与日志", "关于见股").forEach {
+            ListItem(headlineContent = { Text(it) })
+        }
     }
 }
 
