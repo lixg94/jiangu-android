@@ -1168,7 +1168,7 @@ class WatchlistDatabaseTest {
                 arrayOf("payload-$index-" + "x".repeat(128))
             )
         }
-        openDatabase.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
+        openDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
         openDatabase.execSQL("PRAGMA shrink_memory")
 
         val pageSize = openDatabase.rawQuery("PRAGMA page_size", null).use {
