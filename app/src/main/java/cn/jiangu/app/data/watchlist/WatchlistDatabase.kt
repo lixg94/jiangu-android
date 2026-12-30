@@ -22,6 +22,7 @@ import cn.jiangu.app.domain.repository.LocalWorkspaceAccountRepository
 import cn.jiangu.app.domain.repository.PendingSyncRepository
 import cn.jiangu.app.domain.repository.SyncCursorRepository
 import cn.jiangu.app.domain.repository.WatchlistRepository
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.util.UUID
@@ -471,6 +472,33 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             "sort_order ASC, created_at ASC"
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toEntry()) } }
 
+    /**
+     * Exports only user-owned active watchlist fields. Account bindings, sync outbox,
+     * remote revisions, cursors and conflict state are deliberately excluded.
+     */
+    fun exportBackupJson(): String {
+        val entries = JSONArray()
+        getActiveEntries().forEach { entry ->
+            entries.put(JSONObject().apply {
+                put("id", entry.id.toString())
+                put("securityId", entry.security.id.value)
+                put("symbol", entry.security.symbol)
+                put("securityName", entry.security.name)
+                put("exchange", entry.security.exchange.name)
+                put("board", entry.security.board)
+                put("note", entry.note)
+                put("sortOrder", entry.sortOrder)
+                put("createdAt", entry.createdAt.toString())
+                put("updatedAt", entry.updatedAt.toString())
+            })
+        }
+        return JSONObject().apply {
+            put("format", BACKUP_FORMAT)
+            put("formatVersion", BACKUP_FORMAT_VERSION)
+            put("createdAt", Instant.now().toString())
+            put("entries", entries)
+        }.toString(2)
+    }
     fun findActive(securityId: SecurityId): WatchlistEntry? =
         readableDatabase.query(
             "watchlist_entries", null, "security_id = ? AND deleted_at IS NULL",
@@ -709,6 +737,8 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     companion object {
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 4
+        const val BACKUP_FORMAT = "jiangu-watchlist-backup"
+        const val BACKUP_FORMAT_VERSION = 1
     }
 }
 
