@@ -55,7 +55,7 @@ class WatchlistRecoveryDatabaseTest {
             val staged = WatchlistRecoveryDatabase.stage(context, name, backup())
             assertTrue(staged.file.isFile)
             assertEquals(1, staged.entryCount)
-            assertEquals(64, staged.sha256.length())
+            assertEquals(64, staged.sha256.length)
             assertFalse(File("${staged.file.path}-wal").exists())
             assertFalse(File("${staged.file.path}-shm").exists())
             assertFalse(File("${staged.file.path}-journal").exists())
