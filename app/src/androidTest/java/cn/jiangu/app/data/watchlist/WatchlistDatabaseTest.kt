@@ -18,6 +18,7 @@ import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.RandomAccessFile
 import java.time.Instant
 import java.util.UUID
 
@@ -1154,6 +1155,57 @@ class WatchlistDatabaseTest {
             recreatedHelper.close()
         }
         Unit
+    }
+
+    @Test fun realCorruptDatabaseHeaderTriggersHandlerAndPreservesOriginalFile(): Unit = runBlocking {
+        resetToUnboundWorkspace()
+        repository.add(entry("600092"))
+        database.close()
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val mainFile = context.getDatabasePath(WatchlistDatabase.DATABASE_NAME)
+        val corruptOriginal = mainFile.readBytes()
+        assertTrue(corruptOriginal.size > 100)
+
+        // Damage the SQLite header on disk, then let SQLite itself discover the corruption.
+        RandomAccessFile(mainFile, "rw").use { file ->
+            file.seek(0)
+            file.write(ByteArray(16) { 0x5a })
+            file.fd.sync()
+        }
+        val damagedBytes = mainFile.readBytes()
+        assertFalse(corruptOriginal.contentEquals(damagedBytes))
+
+        val reopenedHelper = WatchlistDatabase(context)
+        try {
+            assertThrows(IllegalStateException::class.java) {
+                reopenedHelper.writableDatabase
+            }
+            assertTrue(
+                "SQLite's real corruption callback must persist the incident marker",
+                WatchlistDatabaseCorruptionGuard.markerFile(
+                    context, WatchlistDatabase.DATABASE_NAME
+                ).exists()
+            )
+            val incidentRoot = WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(
+                context, WatchlistDatabase.DATABASE_NAME
+            )
+            val incident = requireNotNull(incidentRoot.listFiles()?.singleOrNull())
+            val preserved = File(incident, mainFile.name)
+            assertTrue("the damaged original database must be preserved", preserved.isFile)
+            assertArrayEquals(damagedBytes, preserved.readBytes())
+        } finally {
+            reopenedHelper.close()
+        }
+
+        val afterRestartHelper = WatchlistDatabase(context)
+        try {
+            assertThrows(IllegalStateException::class.java) {
+                afterRestartHelper.readableDatabase
+            }
+        } finally {
+            afterRestartHelper.close()
+        }
     }
 
     @Test fun failedCorruptionPreservationStillLeavesDatabaseQuarantined(): Unit = runBlocking {
