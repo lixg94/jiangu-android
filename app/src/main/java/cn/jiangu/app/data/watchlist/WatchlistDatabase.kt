@@ -550,53 +550,53 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     fun importBackup(json: String, mode: BackupImportMode): BackupImportResult {
         // Parse and validate the complete document before opening a write transaction.
         val entries = parseBackupEntries(json)
-        return inTransaction { db ->
-        requireUnboundWorkspace(db)
-        val existing = db.query(
-            "watchlist_entries", arrayOf("id", "security_id"), "deleted_at IS NULL",
-            null, null, null, null
-        ).use { cursor ->
-            buildMap {
-                while (cursor.moveToNext()) put(cursor.getString(1), cursor.getString(0))
-            }
-        }
-        val allIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
-            buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
-        }
-        if (mode == BackupImportMode.MERGE) {
-            entries.forEach { entry ->
-                val sameId = entry.id.toString() in allIds
-                val sameSecurity = entry.security.id.value in existing
-                require(!sameId || sameSecurity && existing[entry.security.id.value] == entry.id.toString()) {
-                    "备份中的记录 ID 与本地其他记录冲突"
+            return inTransaction { db ->
+            requireUnboundWorkspace(db)
+            val existing = db.query(
+                "watchlist_entries", arrayOf("id", "security_id"), "deleted_at IS NULL",
+                null, null, null, null
+            ).use { cursor ->
+                buildMap {
+                    while (cursor.moveToNext()) put(cursor.getString(1), cursor.getString(0))
                 }
             }
-        }
-
-        if (mode == BackupImportMode.REPLACE) {
-            // Remove stale local-only mutations before replacing their referenced rows.
-            db.delete("sync_outbox", null, null)
-            db.delete("watchlist_entries", null, null)
-            entries.forEach { entry ->
-                requireValid(entry)
-                db.insertOrThrow("watchlist_entries", null, entryValues(entry))
+            val allIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
             }
-            BackupImportResult(entries.size, 0, mode)
-        } else {
-            var imported = 0
-            var skipped = 0
-            entries.forEach { entry ->
-                if (entry.security.id.value in existing) {
-                    skipped++
-                } else {
+            if (mode == BackupImportMode.MERGE) {
+                entries.forEach { entry ->
+                    val sameId = entry.id.toString() in allIds
+                    val sameSecurity = entry.security.id.value in existing
+                    require(!sameId || sameSecurity && existing[entry.security.id.value] == entry.id.toString()) {
+                        "备份中的记录 ID 与本地其他记录冲突"
+                    }
+                }
+            }
+
+            if (mode == BackupImportMode.REPLACE) {
+                // Remove stale local-only mutations before replacing their referenced rows.
+                db.delete("sync_outbox", null, null)
+                db.delete("watchlist_entries", null, null)
+                entries.forEach { entry ->
                     requireValid(entry)
                     db.insertOrThrow("watchlist_entries", null, entryValues(entry))
-                    imported++
                 }
+                BackupImportResult(entries.size, 0, mode)
+            } else {
+                var imported = 0
+                var skipped = 0
+                entries.forEach { entry ->
+                    if (entry.security.id.value in existing) {
+                        skipped++
+                    } else {
+                        requireValid(entry)
+                        db.insertOrThrow("watchlist_entries", null, entryValues(entry))
+                        imported++
+                    }
+                }
+                BackupImportResult(imported, skipped, mode)
             }
-            BackupImportResult(imported, skipped, mode)
-        }
-        }
+            }
     }
 
     private fun requireUnboundWorkspace(db: SQLiteDatabase) {
