@@ -25,7 +25,7 @@
 A. 保持现状（删除 keystore 后上传，upload-artifact 为 GitHub 官方 action 已钉 SHA）。
 B. 签名 job 用 gh CLI 上传到 draft release，独立 job 下载转 artifact；代价 contents:write 权限与 release 管理。
 C. 签名移出 CI，维护者本地签名。
-签名默认关闭期间无实际暴露；请 CEO 选型后再实施，不声称已隔离。
+签名默认关闭期间无实际暴露；CEO 已选方案 C（见后段），A/B 不再实施，不声称已隔离。
 
 ## 未完成项
 - Required reviewers（计划限制）；QA secrets 迁 Environment 待启用签名时与维护者配合。
@@ -45,3 +45,17 @@ tag 类型：emulator-runner v2.38.0 与 gradle/actions v4.4.3 为 annotated tag
 ## QA 本地签名迁移设计（方案 C，CEO 已选）
 约束：QA variant 包名 cn.jiangu.app.qa，与 debug/release 共存靠 applicationIdSuffix；覆盖安装要求签名证书一致，换证书须卸载重装（数据丢失）。现 QA keystore 别名 jiangu-qa，维护者持有四项材料。
 迁移：CI 只产出未签名/调试构建产物；维护者本地用 apksigner 以 QA keystore 签名后交豆包真机安装，核 SHA-256 与证书指纹。CI 的 qa-signing job 保持默认关闭，后续可删除 job 与 Repository QA secrets（删除 secrets 需维护者确认，属不可逆凭据操作）。真机流程影响：多一步本地签名与转交，包身份不变。
+
+
+## 官方证据链接（逐项，2026-12-30 补）
+- checkout v5.1.0: https://github.com/actions/checkout/releases/tag/v5.1.0 ；action.yml https://github.com/actions/checkout/blob/v5.1.0/action.yml (node24)
+- setup-java v5.7.0: https://github.com/actions/setup-java/releases/tag/v5.7.0 ；https://github.com/actions/setup-java/blob/v5.7.0/action.yml (node24)
+- setup-android v3.2.2: https://github.com/android-actions/setup-android/releases/tag/v3.2.2 ；https://github.com/android-actions/setup-android/blob/v3.2.2/action.yml (node20)
+- emulator-runner v2.38.0: https://github.com/reactivecircus/android-emulator-runner/releases/tag/v2.38.0 ；https://github.com/reactivecircus/android-emulator-runner/blob/v2.38.0/action.yml (node24)
+- upload-artifact v4.6.2: https://github.com/actions/upload-artifact/releases/tag/v4.6.2 ；https://github.com/actions/upload-artifact/blob/v4.6.2/action.yml (node20)
+- setup-cli v3.2.0: https://github.com/supabase/setup-cli/releases/tag/v3.2.0 ；https://github.com/supabase/setup-cli/blob/v3.2.0/action.yml (composite)
+- gradle/actions v4.4.3: https://github.com/gradle/actions/releases/tag/v4.4.3 ；https://github.com/gradle/actions/blob/v4.4.3/setup-gradle/action.yml 与 wrapper-validation/action.yml (node20)
+- runner: https://github.com/actions/runner-images （ubuntu-latest 镜像清单含 Node 20/24）；https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners ；JavaScript action runtime https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions#runs-for-javascript-actions
+
+## 方案 C 状态统一
+已选 C：QA 私钥签名移出 CI、维护者本地签名。待维护者确认的不可逆操作：删除 qa-signing job、删除 Repository QA secrets。未确认前不删除、不启用 QA_SIGNING_ENABLED、不触发签名构建。迁移未实施，仅设计已定。
