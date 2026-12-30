@@ -41,9 +41,17 @@ for source_root, patterns in RULES.items():
         if "/build/" in path.as_posix():
             continue
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if any(pattern.search(line.strip()) for pattern in compiled):
+            normalized = line.strip()
+            relative_path = path.relative_to(ROOT).as_posix()
+            # The application composition root is the single permitted place
+            # to construct concrete data adapters and wire them into the UI.
+            allowed_composition_import = (
+                relative_path == "app/src/main/java/cn/jiangu/app/AppContainer.kt"
+                and normalized == "import cn.jiangu.app.data.watchlist.WatchlistDatabase"
+            )
+            if not allowed_composition_import and any(pattern.search(normalized) for pattern in compiled):
                 violations.append(
-                    f"{path.relative_to(ROOT)}:{line_number}: forbidden dependency import: {line.strip()}"
+                    f"{relative_path}:{line_number}: forbidden dependency import: {normalized}"
                 )
 
 for module, expected in EXPECTED_PROJECT_DEPENDENCIES.items():
