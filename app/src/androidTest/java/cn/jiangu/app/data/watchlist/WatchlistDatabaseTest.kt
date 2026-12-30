@@ -31,7 +31,7 @@ class WatchlistDatabaseTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
         WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME).delete()
-        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context).deleteRecursively()
+        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context, WatchlistDatabase.DATABASE_NAME).deleteRecursively()
         database = WatchlistDatabase(context)
         repository = SqliteWatchlistRepository(database)
         runBlocking { repository.claim(workspaceAccount, confirmedLocalDataAdoption = false) }
@@ -42,7 +42,7 @@ class WatchlistDatabaseTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
         WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME).delete()
-        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context).deleteRecursively()
+        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context, WatchlistDatabase.DATABASE_NAME).deleteRecursively()
     }
 
     private fun entry(symbol: String = "600000"): WatchlistEntry {
