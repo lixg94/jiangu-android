@@ -943,6 +943,13 @@ class WatchlistDatabase private constructor(
                 DATABASE_NAME
             ).readIncidentStatus()
 
+        /** Verifies preserved incident files without opening SQLite. */
+        fun verifyCorruptionIncidentCopy(context: Context): WatchlistIncidentVerificationResult =
+            WatchlistDatabaseCorruptionGuard(
+                context.applicationContext,
+                DATABASE_NAME
+            ).verifyIncidentCopy()
+
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 4
         const val BACKUP_FORMAT = "jiangu-watchlist-backup"
