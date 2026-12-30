@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cn.jiangu.app.ui.JianguApp
 import org.junit.Rule
@@ -64,57 +65,6 @@ class MainNavigationTest {
     }
 
     @Test
-    fun preservedIncidentCanBeVerifiedFromTheQuarantineNotice() {
-        val verificationCalls = AtomicInteger()
-        composeRule.setContent {
-            JianguApp(
-                corruptionStatus = WatchlistCorruptionStatus(
-                    incidentId = "incident-test",
-                    createdAt = "2026-12-30T00:00:00Z",
-                    status = "preserved",
-                    incidentDirectory = "/private/incident",
-                    failureType = null
-                ),
-                onVerifyCorruptionIncidentCopy = {
-                    verificationCalls.incrementAndGet()
-                    WatchlistIncidentVerification(true, null, 3)
-                }
-            )
-        }
-
-        composeRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
-        composeRule.onNodeWithText("验证事故副本").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { verificationCalls.get() == 1 }
-        composeRule.onNodeWithText(
-            "事故副本已验证：3 个文件的长度与 SHA-256 校验通过。"
-        ).assertIsDisplayed()
-    }
-
-    @Test
-    fun failedIncidentVerificationKeepsDatabaseQuarantineVisible() {
-        composeRule.setContent {
-            JianguApp(
-                corruptionStatus = WatchlistCorruptionStatus(
-                    incidentId = "incident-test",
-                    createdAt = null,
-                    status = "preserved",
-                    incidentDirectory = "/private/incident",
-                    failureType = null
-                ),
-                onVerifyCorruptionIncidentCopy = {
-                    WatchlistIncidentVerification(false, "incident_copy_checksum_mismatch", 0)
-                }
-            )
-        }
-
-        composeRule.onNodeWithText("验证事故副本").performClick()
-        composeRule.onNodeWithText(
-            "副本验证失败：incident_copy_checksum_mismatch。数据库继续保持隔离。"
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
-    }
-
-    @Test
     fun everyPrimaryTabNavigatesToItsOwnScreenAndUpdatesSelection() {
         val destinations = listOf(
             Triple("选股", "把筛选条件变成可解释的研究结果", "选股"),
@@ -130,4 +80,63 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("nav_$selectedTab").assertIsSelected()
         }
     }
+}
+
+@RunWith(AndroidJUnit4::class)
+class IncidentVerificationTest {
+
+    @get:Rule
+    val incidentRule = createComposeRule()
+
+    @Test
+    fun preservedIncidentCanBeVerifiedFromTheQuarantineNotice() {
+        val verificationCalls = AtomicInteger()
+        incidentRule.setContent {
+            JianguApp(
+                corruptionStatus = WatchlistCorruptionStatus(
+                    incidentId = "incident-test",
+                    createdAt = "2026-12-30T00:00:00Z",
+                    status = "preserved",
+                    incidentDirectory = "/private/incident",
+                    failureType = null
+                ),
+                onVerifyCorruptionIncidentCopy = {
+                    verificationCalls.incrementAndGet()
+                    WatchlistIncidentVerification(true, null, 3)
+                }
+            )
+        }
+
+        incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
+        incidentRule.onNodeWithText("验证事故副本").performClick()
+        incidentRule.waitUntil(timeoutMillis = 5_000) { verificationCalls.get() == 1 }
+        incidentRule.onNodeWithText(
+            "事故副本已验证：3 个文件的长度与 SHA-256 校验通过。"
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun failedIncidentVerificationKeepsDatabaseQuarantineVisible() {
+        incidentRule.setContent {
+            JianguApp(
+                corruptionStatus = WatchlistCorruptionStatus(
+                    incidentId = "incident-test",
+                    createdAt = null,
+                    status = "preserved",
+                    incidentDirectory = "/private/incident",
+                    failureType = null
+                ),
+                onVerifyCorruptionIncidentCopy = {
+                    WatchlistIncidentVerification(false, "incident_copy_checksum_mismatch", 0)
+                }
+            )
+        }
+
+        incidentRule.onNodeWithText("验证事故副本").performClick()
+        incidentRule.onNodeWithText(
+            "副本验证失败：incident_copy_checksum_mismatch。数据库继续保持隔离。"
+        ).assertIsDisplayed()
+        incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
+    }
+
 }
