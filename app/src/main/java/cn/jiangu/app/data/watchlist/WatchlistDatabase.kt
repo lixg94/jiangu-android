@@ -31,6 +31,21 @@ import java.util.UUID
  * Local-first watchlist store. Entry changes and their outbox mutations are committed
  * together; callers must not write either table independently.
  */
+enum class BackupImportMode { REPLACE, MERGE }
+
+data class BackupImportPreview(
+    val totalEntries: Int,
+    val newEntries: Int,
+    val duplicateSecurities: Int,
+    val currentEntries: Int
+)
+
+data class BackupImportResult(
+    val importedEntries: Int,
+    val skippedExistingSecurities: Int,
+    val mode: BackupImportMode
+)
+
 class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION
 ) {
@@ -507,6 +522,137 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
             db.endTransaction()
         }
     }
+    /**
+     * Fully parses and validates a portable backup without writing to SQLite.
+     * Imports are deliberately unavailable while cloud ownership or queued sync work
+     * exists; this prevents portable data from creating cross-account mutations.
+     */
+    fun previewBackupImport(json: String): BackupImportPreview {
+        val entries = parseBackupEntries(json)
+        val db = readableDatabase
+        requireUnboundWorkspaceWithoutPendingSync(db)
+        val current = getActiveEntries()
+        val currentBySecurity = current.associateBy { it.security.id.value }
+        val currentIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        entries.forEach { entry ->
+            require(entry.id.toString() !in currentIds || current.any { it.id == entry.id }) {
+                "备份中的记录 ID 与本地其他记录冲突"
+            }
+        }
+        val duplicateCount = entries.count { it.security.id.value in currentBySecurity }
+        return BackupImportPreview(
+            totalEntries = entries.size,
+            newEntries = entries.size - duplicateCount,
+            duplicateSecurities = duplicateCount,
+            currentEntries = current.size
+        )
+    }
+
+    /**
+     * Revalidates the complete backup and applies it in one SQLite transaction.
+     * No outbox rows are manufactured: import is a local data recovery operation,
+     * not an implicit cloud-sync command.
+     */
+    fun importBackup(json: String, mode: BackupImportMode): BackupImportResult = inTransaction { db ->
+        val entries = parseBackupEntries(json)
+        requireUnboundWorkspaceWithoutPendingSync(db)
+        val existing = db.query(
+            "watchlist_entries", arrayOf("id", "security_id"), "deleted_at IS NULL",
+            null, null, null, null
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) put(cursor.getString(1), cursor.getString(0))
+            }
+        }
+        val allIds = db.rawQuery("SELECT id FROM watchlist_entries", null).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        entries.forEach { entry ->
+            val sameId = entry.id.toString() in allIds
+            val sameSecurity = entry.security.id.value in existing
+            require(!sameId || sameSecurity && existing[entry.security.id.value] == entry.id.toString()) {
+                "备份中的记录 ID 与本地其他记录冲突"
+            }
+        }
+
+        if (mode == BackupImportMode.REPLACE) {
+            db.delete("watchlist_entries", null, null)
+            entries.forEach { entry ->
+                requireValid(entry)
+                db.insertOrThrow("watchlist_entries", null, entryValues(entry))
+            }
+            BackupImportResult(entries.size, 0, mode)
+        } else {
+            var imported = 0
+            var skipped = 0
+            entries.forEach { entry ->
+                if (entry.security.id.value in existing) {
+                    skipped++
+                } else {
+                    requireValid(entry)
+                    db.insertOrThrow("watchlist_entries", null, entryValues(entry))
+                    imported++
+                }
+            }
+            BackupImportResult(imported, skipped, mode)
+        }
+    }
+
+    private fun requireUnboundWorkspaceWithoutPendingSync(db: SQLiteDatabase) {
+        val accountId = getWorkspaceAccountIdForWrite(db)
+        check(accountId == null) {
+            "当前工作区已绑定云账号。为避免跨账号同步副作用，请先解除云同步后再导入。"
+        }
+        val hasPending = db.rawQuery("SELECT EXISTS(SELECT 1 FROM sync_outbox)", null)
+            .use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
+        check(!hasPending) {
+            "当前工作区存在待同步操作，暂不能导入备份。请先处理同步队列。"
+        }
+    }
+
+    private fun parseBackupEntries(json: String): List<WatchlistEntry> {
+        val root = JSONObject(json)
+        require(root.optString("format") == BACKUP_FORMAT) { "不支持的备份格式" }
+        require(root.optInt("formatVersion", -1) == BACKUP_FORMAT_VERSION) {
+            "不支持的备份版本"
+        }
+        require(root.opt("createdAt") is String) { "备份时间字段无效" }
+        Instant.parse(root.getString("createdAt"))
+        val array = root.opt("entries") as? JSONArray ?: error("备份缺少 entries 数组")
+        val ids = mutableSetOf<UUID>()
+        val securities = mutableSetOf<String>()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: error("第 ${index + 1} 条记录格式无效")
+                val id = UUID.fromString(item.getString("id"))
+                val securityId = item.getString("securityId")
+                val symbol = item.getString("symbol")
+                val name = item.getString("securityName")
+                val exchange = Exchange.valueOf(item.getString("exchange"))
+                val board = if (item.isNull("board")) null else item.getString("board")
+                val note = item.getString("note")
+                val sortOrder = item.getLong("sortOrder")
+                val createdAt = Instant.parse(item.getString("createdAt"))
+                val updatedAt = Instant.parse(item.getString("updatedAt"))
+                require(ids.add(id)) { "备份包含重复记录 ID" }
+                require(securities.add(securityId)) { "备份包含重复证券" }
+                require(securityId.startsWith("${exchange.name}:")) { "证券标识与交易所不匹配" }
+                val entry = WatchlistEntry(
+                    id = id,
+                    security = Security(SecurityId(securityId), symbol, name, exchange, board),
+                    note = note,
+                    sortOrder = sortOrder,
+                    createdAt = createdAt,
+                    updatedAt = updatedAt
+                )
+                requireValid(entry)
+                add(entry)
+            }
+        }
+    }
+
     fun findActive(securityId: SecurityId): WatchlistEntry? =
         readableDatabase.query(
             "watchlist_entries", null, "security_id = ? AND deleted_at IS NULL",
