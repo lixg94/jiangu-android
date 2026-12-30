@@ -20,6 +20,14 @@ import java.util.UUID
  * The incident marker is written before file copying. If preservation fails, the marker still
  * blocks future helper opens; the original database is never deleted or recreated here.
  */
+internal data class WatchlistCorruptionIncidentStatus(
+    val incidentId: String?,
+    val createdAt: String?,
+    val status: String,
+    val incidentDirectory: String?,
+    val failureType: String?
+)
+
 internal class WatchlistDatabaseCorruptionGuard(
     context: Context,
     private val databaseName: String,
@@ -35,6 +43,29 @@ internal class WatchlistDatabaseCorruptionGuard(
         private set
 
     fun isQuarantined(): Boolean = corruptionObserved || marker.exists()
+
+    /** Reads only the private marker; deliberately does not open SQLite. */
+    fun readIncidentStatus(): WatchlistCorruptionIncidentStatus? {
+        if (!marker.exists()) return null
+        return runCatching {
+            val json = JSONObject(marker.readText(Charsets.UTF_8))
+            WatchlistCorruptionIncidentStatus(
+                incidentId = json.optString("incidentId").takeIf { it.isNotBlank() },
+                createdAt = json.optString("createdAt").takeIf { it.isNotBlank() },
+                status = json.optString("status").takeIf { it.isNotBlank() } ?: "unknown",
+                incidentDirectory = json.optString("incidentDirectory").takeIf { it.isNotBlank() },
+                failureType = json.optString("failureType").takeIf { it.isNotBlank() }
+            )
+        }.getOrElse {
+            WatchlistCorruptionIncidentStatus(
+                incidentId = null,
+                createdAt = null,
+                status = "marker_unreadable",
+                incidentDirectory = null,
+                failureType = it.javaClass.simpleName
+            )
+        }
+    }
 
     fun assertAvailable() {
         check(!isQuarantined()) {
