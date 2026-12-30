@@ -110,6 +110,38 @@ class WatchlistDatabaseTest {
         assertEquals(0, pendingCount)
     }
 
+    @Test fun logicalBackupMergeAddsOnlyNewSecuritiesAndPreservesLocalRows() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        database.close()
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        database = WatchlistDatabase(context)
+        repository = SqliteWatchlistRepository(database)
+
+        val first = entry("600000")
+        val second = entry("000001").copy(
+            security = Security(SecurityId("SZSE:000001"), "000001", "另一只证券", Exchange.SZSE)
+        )
+        repository.add(first)
+        repository.add(second)
+        val backup = database.exportBackupJson()
+
+        database.close()
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        database = WatchlistDatabase(context)
+        repository = SqliteWatchlistRepository(database)
+        repository.add(first)
+
+        val preview = database.previewBackupImport(backup)
+        assertEquals(2, preview.totalEntries)
+        assertEquals(1, preview.newEntries)
+        assertEquals(1, preview.duplicateSecurities)
+
+        val result = database.importBackup(backup, BackupImportMode.MERGE)
+        assertEquals(1, result.importedEntries)
+        assertEquals(1, result.skippedExistingSecurities)
+        assertEquals(setOf(first.id, second.id), repository.listActive().map { it.id }.toSet())
+    }
+
     @Test fun malformedBackupDoesNotChangeLocalData() = runBlocking {
         val before = entry()
         repository.add(before)
