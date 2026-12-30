@@ -46,16 +46,51 @@ data class BackupImportResult(
     val mode: BackupImportMode
 )
 
-class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
-    context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION
+class WatchlistDatabase private constructor(
+    context: Context,
+    internal val corruptionGuard: WatchlistDatabaseCorruptionGuard
+) : SQLiteOpenHelper(
+    context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION, corruptionGuard
 ) {
+    constructor(context: Context) : this(
+        context.applicationContext,
+        WatchlistDatabaseCorruptionGuard(context.applicationContext, DATABASE_NAME)
+    )
+
+    override fun getWritableDatabase(): SQLiteDatabase {
+        corruptionGuard.assertAvailable()
+        val opened = super.getWritableDatabase()
+        if (corruptionGuard.isQuarantined()) {
+            super.close()
+            corruptionGuard.assertAvailable()
+        }
+        return opened
+    }
+
+    override fun getReadableDatabase(): SQLiteDatabase {
+        corruptionGuard.assertAvailable()
+        val opened = super.getReadableDatabase()
+        if (corruptionGuard.isQuarantined()) {
+            super.close()
+            corruptionGuard.assertAvailable()
+        }
+        return opened
+    }
+
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
         db.enableWriteAheadLogging()
+        corruptionGuard.assertAvailable()
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        corruptionGuard.assertAvailable()
     }
 
     override fun onCreate(db: SQLiteDatabase) {
+        corruptionGuard.assertAvailable()
         db.execSQL("""CREATE TABLE watchlist_entries (
             id TEXT PRIMARY KEY NOT NULL, security_id TEXT NOT NULL, symbol TEXT NOT NULL,
             security_name TEXT NOT NULL, exchange_code TEXT NOT NULL, board TEXT,
@@ -80,6 +115,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        corruptionGuard.assertAvailable()
         if (newVersion != DATABASE_VERSION) {
             throw IllegalStateException("Unsupported database migration: $oldVersion -> $newVersion")
         }
