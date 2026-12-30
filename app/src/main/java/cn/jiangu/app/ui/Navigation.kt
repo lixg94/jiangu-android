@@ -55,7 +55,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-fun JianguApp() {
+fun JianguApp(onExportWatchlistBackup: () -> String = { error("Backup export is not configured") }) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -109,7 +109,7 @@ fun JianguApp() {
             composable<ScreeningRoute> { ScreeningScreen() }
             composable<StrategyRoute> { StrategyScreen() }
             composable<WatchlistRoute> { WatchlistScreen() }
-            composable<SettingsRoute> { SettingsScreen() }
+            composable<SettingsRoute> { SettingsScreen(onExportWatchlistBackup = onExportWatchlistBackup) }
             composable<SecurityDetailRoute> { entry ->
                 val route = entry.toRoute<SecurityDetailRoute>()
                 SecurityDetailScreen(
