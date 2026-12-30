@@ -68,8 +68,9 @@ class MainNavigationTest {
     @Test
     fun quarantineMarkerIsRefreshedWhenActivityReturnsToForeground() {
         val scenario = composeRule.activityRule.scenario
-        val marker = scenario.onActivity { activity ->
-            java.io.File(activity.noBackupFilesDir, "jiangu-local.db.corruption-incident.json")
+        lateinit var marker: java.io.File
+        scenario.onActivity { activity ->
+            marker = java.io.File(activity.noBackupFilesDir, "jiangu-local.db.corruption-incident.json")
         }
         try {
             scenario.moveToState(Lifecycle.State.CREATED)
