@@ -24,7 +24,8 @@ class MainActivity : ComponentActivity() {
                     onExportWatchlistBackup = appContainer::exportWatchlistBackup,
                     onPreviewWatchlistBackupImport = appContainer::previewWatchlistBackupImport,
                     onImportWatchlistBackup = appContainer::importWatchlistBackup,
-                    corruptionStatus = appContainer.readWatchlistCorruptionStatus()
+                    corruptionStatus = appContainer.readWatchlistCorruptionStatus(),
+                    onVerifyCorruptionIncidentCopy = appContainer::verifyWatchlistCorruptionIncident
                 ) }
             }
         }
