@@ -66,6 +66,41 @@ class WatchlistDatabaseTest {
         repository = SqliteWatchlistRepository(database)
     }
 
+    @Test fun corruptionIncidentStatusReadsMarkerWithoutOpeningDatabase() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val marker = WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME)
+        marker.writeText(
+            JSONObject()
+                .put("incidentId", "incident-test")
+                .put("createdAt", "2026-12-30T08:00:00Z")
+                .put("status", "preserved")
+                .put("incidentDirectory", "/private/incident")
+                .toString()
+        )
+
+        val status = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+            .readIncidentStatus()
+
+        assertNotNull(status)
+        assertEquals("incident-test", status?.incidentId)
+        assertEquals("preserved", status?.status)
+        assertEquals("/private/incident", status?.incidentDirectory)
+        assertTrue(marker.isFile)
+    }
+
+    @Test fun unreadableCorruptionMarkerProducesVisibleFailClosedStatus() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val marker = WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME)
+        marker.writeText("{invalid")
+
+        val guard = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+        val status = guard.readIncidentStatus()
+
+        assertNotNull(status)
+        assertEquals("marker_unreadable", status?.status)
+        assertTrue(guard.isQuarantined())
+    }
+
     @Test fun logicalBackupExportsUserFieldsButNeverCloudSyncMetadata() = runBlocking {
         val first = entry("600000").copy(note = "含研究备注", remoteRevision = 9L)
         val second = entry("000001").copy(
