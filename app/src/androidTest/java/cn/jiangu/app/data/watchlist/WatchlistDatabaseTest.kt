@@ -17,6 +17,7 @@ import org.junit.Before
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.time.Instant
 import java.util.UUID
 
@@ -29,6 +30,8 @@ class WatchlistDatabaseTest {
     @Before fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME).delete()
+        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context).deleteRecursively()
         database = WatchlistDatabase(context)
         repository = SqliteWatchlistRepository(database)
         runBlocking { repository.claim(workspaceAccount, confirmedLocalDataAdoption = false) }
@@ -36,8 +39,10 @@ class WatchlistDatabaseTest {
 
     @After fun tearDown() {
         database.close()
-        InstrumentationRegistry.getInstrumentation().targetContext
-            .deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME).delete()
+        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context).deleteRecursively()
     }
 
     private fun entry(symbol: String = "600000"): WatchlistEntry {
@@ -1112,6 +1117,66 @@ class WatchlistDatabaseTest {
         }
         assertEquals(operationIds.values.toSet(), preservedOperationIds)
         preserved.close()
+    }
+
+    @Test fun corruptionCallbackPreservesDatabaseAndWalSidecarsAndBlocksBothOpenPaths() = runBlocking {
+        resetToUnboundWorkspace()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        repository.add(entry("600090"))
+        val openDatabase = database.writableDatabase
+        val mainFile = context.getDatabasePath(WatchlistDatabase.DATABASE_NAME)
+        val sidecars = listOf("-wal", "-shm").map { suffix -> File(mainFile.path + suffix) }
+            .filter { it.exists() }
+        assertTrue("test must create the main database file", mainFile.exists())
+        assertTrue("WAL mode should produce at least one sidecar while the database is open", sidecars.isNotEmpty())
+        val sources = listOf(mainFile) + sidecars
+        val originalBytes = sources.associate { it.name to it.readBytes() }
+
+        database.corruptionGuard.onCorruption(openDatabase)
+
+        val incidentDirectory = requireNotNull(database.corruptionGuard.lastIncidentDirectory)
+        sources.forEach { source ->
+            val preserved = File(incidentDirectory, source.name)
+            assertTrue("missing preserved file ${source.name}", preserved.exists())
+            assertArrayEquals(originalBytes.getValue(source.name), preserved.readBytes())
+        }
+        assertTrue(WatchlistDatabaseCorruptionGuard.markerFile(
+            context, WatchlistDatabase.DATABASE_NAME
+        ).exists())
+        assertThrows(IllegalStateException::class.java) { database.writableDatabase }
+        assertThrows(IllegalStateException::class.java) { database.readableDatabase }
+
+        val recreatedHelper = WatchlistDatabase(context)
+        try {
+            assertThrows(IllegalStateException::class.java) { recreatedHelper.readableDatabase }
+            assertThrows(IllegalStateException::class.java) { recreatedHelper.writableDatabase }
+        } finally {
+            recreatedHelper.close()
+        }
+    }
+
+    @Test fun failedCorruptionPreservationStillLeavesDatabaseQuarantined() = runBlocking {
+        resetToUnboundWorkspace()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        repository.add(entry("600091"))
+        val openDatabase = database.writableDatabase
+        val blocker = File(context.cacheDir, "not-a-directory-corruption-test")
+        blocker.deleteRecursively()
+        blocker.writeText("block")
+        val failingGuard = WatchlistDatabaseCorruptionGuard(
+            context, WatchlistDatabase.DATABASE_NAME, incidentRoot = blocker
+        )
+
+        failingGuard.onCorruption(openDatabase)
+
+        assertTrue(failingGuard.isQuarantined())
+        assertTrue(WatchlistDatabaseCorruptionGuard.markerFile(
+            context, WatchlistDatabase.DATABASE_NAME
+        ).exists())
+        assertTrue("the original database must remain in place after preservation failure",
+            context.getDatabasePath(WatchlistDatabase.DATABASE_NAME).exists())
+        assertThrows(IllegalStateException::class.java) { database.readableDatabase }
+        blocker.delete()
     }
 
     @Test fun versionOneDatabaseMigratesPreservingLocalDataAndOutbox() {
