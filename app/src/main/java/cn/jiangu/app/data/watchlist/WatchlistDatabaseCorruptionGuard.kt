@@ -20,7 +20,7 @@ import java.util.UUID
  * The incident marker is written before file copying. If preservation fails, the marker still
  * blocks future helper opens; the original database is never deleted or recreated here.
  */
-data class WatchlistCorruptionIncidentStatus(
+data class WatchlistIncidentVerificationResult(\n    val verified: Boolean,\n    val failureReason: String?,\n    val verifiedFiles: Int\n)\n\ndata class WatchlistCorruptionIncidentStatus(
     val incidentId: String?,
     val createdAt: String?,
     val status: String,
@@ -63,6 +63,80 @@ internal class WatchlistDatabaseCorruptionGuard(
                 status = "marker_unreadable",
                 incidentDirectory = null,
                 failureType = it.javaClass.simpleName
+            )
+        }
+    }
+
+    /** Verifies the preserved incident copy without opening or mutating SQLite. */
+    fun verifyIncidentCopy(): WatchlistIncidentVerificationResult {
+        val status = readIncidentStatus()
+            ?: return WatchlistIncidentVerificationResult(false, "incident_marker_missing", 0)
+        if (status.status != "preserved") {
+            return WatchlistIncidentVerificationResult(false, "incident_not_preserved", 0)
+        }
+        val incidentId = status.incidentId
+            ?: return WatchlistIncidentVerificationResult(false, "incident_id_missing", 0)
+        val directoryPath = status.incidentDirectory
+            ?: return WatchlistIncidentVerificationResult(false, "incident_directory_missing", 0)
+
+        return runCatching {
+            val root = incidentRoot.canonicalFile
+            val directory = File(directoryPath).canonicalFile
+            require(directory.parentFile == root && directory.name == incidentId) {
+                "incident_directory_outside_private_root"
+            }
+            require(directory.isDirectory) { "incident_directory_missing" }
+
+            val manifestFile = File(directory, "manifest.json")
+            require(manifestFile.canonicalFile.parentFile == directory && manifestFile.isFile) {
+                "incident_manifest_missing"
+            }
+            val manifest = JSONObject(manifestFile.readText(Charsets.UTF_8))
+            require(manifest.getString("incidentId") == incidentId) {
+                "incident_manifest_id_mismatch"
+            }
+            require(manifest.getString("createdAt") == status.createdAt) {
+                "incident_manifest_timestamp_mismatch"
+            }
+
+            val files = manifest.getJSONArray("files")
+            require(files.length() > 0) { "incident_manifest_files_empty" }
+            val seen = mutableSetOf<String>()
+            var verified = 0
+            var hasMainDatabase = false
+            for (index in 0 until files.length()) {
+                val item = files.getJSONObject(index)
+                val name = item.getString("name")
+                require(name.isNotBlank() && name == File(name).name && name != "." && name != "..") {
+                    "incident_manifest_unsafe_filename"
+                }
+                require(name in setOf(databaseName, "$databaseName-wal", "$databaseName-shm", "$databaseName-journal")) {
+                    "incident_manifest_unexpected_filename"
+                }
+                require(seen.add(name)) { "incident_manifest_duplicate_filename" }
+
+                val file = File(directory, name)
+                require(file.canonicalFile.parentFile == directory && file.isFile) {
+                    "incident_copy_file_missing"
+                }
+                val expectedLength = item.getLong("length")
+                require(expectedLength >= 0L && file.length() == expectedLength) {
+                    "incident_copy_length_mismatch"
+                }
+                val expectedDigest = item.getString("sha256")
+                require(expectedDigest.matches(Regex("[0-9a-f]{64}")) && sha256(file) == expectedDigest) {
+                    "incident_copy_checksum_mismatch"
+                }
+                if (name == databaseName) hasMainDatabase = true
+                verified++
+            }
+            require(hasMainDatabase) { "incident_main_database_missing" }
+            WatchlistIncidentVerificationResult(true, null, verified)
+        }.getOrElse { failure ->
+            WatchlistIncidentVerificationResult(
+                false,
+                failure.message?.takeIf { it.isNotBlank() } ?: failure.javaClass.simpleName,
+                0
             )
         }
     }
