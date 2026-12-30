@@ -99,8 +99,8 @@ Current gate status (2026-12-30):
 - Local watchlist persistence is **partially implemented**.
 - Logical JSON export is implemented; its export-focused instrumentation test was included in the successful Android CI run for commit `8395784`.
 - Logical import UI and database operations are implemented in code: whole-file validation, preview, merge, explicit replace confirmation, and transactional writes.
-- Import instrumentation coverage now includes preview/replace, merge deduplication, malformed JSON rejection, cloud-bound workspace rejection, unknown future format rejection, invalid UUID rejection, rollback after an injected insert failure, and export/import/reopen round-trip.
-- The latest import code has **not yet passed a complete Android CI run**; earlier runs were cancelled by the workflow concurrency policy. Do not treat cancellation as success or failure.
+- Import instrumentation coverage now includes preview/replace, merge deduplication, malformed JSON rejection, cloud-bound workspace rejection, unknown future and fractional format version rejection, invalid UUID rejection, fractional sort-order rejection, rollback after an injected insert failure, and export/import/reopen round-trip.
+- Commit `f9cf08d` passed both Android CI runs on 2026-12-30. The PR-triggered run was rerun after a transient emulator navigation/ANR failure; the rerun completed all steps successfully, including `:app:connectedDebugAndroidTest` and process-death restoration.
 - Corruption preservation/recovery and multi-row migration rollback/unique-index coverage are **not implemented or accepted**.
 - Local data safety remains **incomplete**. PR #4 must remain Draft/Open and must not be merged.
 
@@ -123,11 +123,11 @@ Current gate status (2026-12-30):
 - To avoid cross-account side effects, preview/import is blocked when the workspace is cloud-account-bound. Imported rows do not create outbox operations or import remote metadata.
 - Settings now uses Android's `OpenDocument` picker, shows a preview, provides a merge action, and requires a second confirmation before replace. Input files are capped at 10 MiB.
 - Added instrumentation coverage for preview + replace, merge deduplication, malformed JSON rejection without data changes, and rejection of import in a cloud-bound workspace.
-- The current import code and UI commits are on the PR head; latest Android and database CI runs must pass before acceptance.
+- Commit `f9cf08d` has passed the Android PR and push verification runs. Physical-device verification of the complete import/export flow remains outstanding.
 
 ### Remaining gaps
-- Full export → import → close/reopen → logical snapshot verification is still required.
-- Add negative tests for unknown future versions, invalid UUID/timestamp, duplicate IDs/securities, and transaction rollback after a database write failure.
+- The automated export → import → close/reopen logical snapshot round-trip test is implemented and passed in the Android instrumentation run for commit `f9cf08d`.
+- Additional negative coverage remains desirable for invalid timestamps and duplicate IDs/securities.
 - Database corruption preservation/recovery is not implemented. Do not claim that raw database corruption can yet be recovered.
 - Migration tests still need multi-row coverage, unique-index conflict coverage, and injected migration-failure rollback.
 - Concrete database access remains wired through the single `AppContainer` composition root; UI does not import the data implementation.
@@ -137,8 +137,10 @@ Current gate status (2026-12-30):
 - Moved complete JSON parsing and domain validation outside the SQLite write transaction; the write transaction now begins only after the input document is fully validated.
 - Added round-trip instrumentation coverage that exports, imports into a clean database, closes/reopens SQLite, and compares the resulting logical records.
 - Added negative tests for unknown future backup versions and malformed UUIDs.
+- Follow-up review identified lossy numeric parsing risks. The next patch enforces integer-only JSON values for `formatVersion` and `sortOrder`, with fractional-value rejection tests.
+- A UI review identified overlapping preview/replace dialogs; the replace confirmation now suppresses the preview dialog while active.
 - Added an injected SQLite trigger failure during replace to verify rollback restores the original watchlist rows and outbox mutations.
-- Android CI must be rerun against the final implementation head before these tests can be considered accepted.
+- Android CI for commit `f9cf08d` passed on both push and PR events, including connected instrumentation and process-restoration checks.
 
 ### Corruption-handler platform finding
 - Android's `DatabaseErrorHandler` callback is available from API 11 and is supplied through the `SQLiteOpenHelper` constructor overload.
