@@ -837,45 +837,48 @@ class WatchlistDatabaseTest {
             )""".trimIndent())
         }
 
-        val local = entry("60006$version")
-        val operationId = UUID.randomUUID()
-        legacy.insertOrThrow("watchlist_entries", null, ContentValues().apply {
-            put("id", local.id.toString())
-            put("security_id", local.security.id.value)
-            put("symbol", local.security.symbol)
-            put("security_name", local.security.name)
-            put("exchange_code", local.security.exchange.name)
-            putNull("board")
-            put("note", local.note)
-            put("sort_order", local.sortOrder)
-            put("created_at", local.createdAt.toString())
-            put("updated_at", local.updatedAt.toString())
-            putNull("deleted_at")
-            putNull("remote_revision")
-        })
-        legacy.insertOrThrow("sync_outbox", null, ContentValues().apply {
-            put("operation_id", operationId.toString())
-            put("entry_id", local.id.toString())
-            put("operation_type", "UPSERT")
-            putNull("base_remote_revision")
-            put("payload", JSONObject().apply {
+        val locals = listOf(entry("60006$version"), entry("60007$version"))
+        val operationIds = locals.associate { it.id to UUID.randomUUID() }
+        locals.forEach { local ->
+            legacy.insertOrThrow("watchlist_entries", null, ContentValues().apply {
                 put("id", local.id.toString())
-                put("securityId", local.security.id.value)
+                put("security_id", local.security.id.value)
                 put("symbol", local.security.symbol)
-                put("securityName", local.security.name)
-                put("exchange", local.security.exchange.name)
-                put("board", local.security.board)
+                put("security_name", local.security.name)
+                put("exchange_code", local.security.exchange.name)
+                putNull("board")
                 put("note", local.note)
-                put("sortOrder", local.sortOrder)
-                put("createdAt", local.createdAt.toString())
-                put("updatedAt", local.updatedAt.toString())
-                put("deletedAt", local.deletedAt?.toString())
-                put("remoteRevision", local.remoteRevision)
-            }.toString())
-            put("created_at", local.createdAt.toString())
-            put("attempt_count", 0)
-            putNull("last_error")
-        })
+                put("sort_order", local.sortOrder)
+                put("created_at", local.createdAt.toString())
+                put("updated_at", local.updatedAt.toString())
+                putNull("deleted_at")
+                putNull("remote_revision")
+            })
+            val operationId = requireNotNull(operationIds[local.id])
+            legacy.insertOrThrow("sync_outbox", null, ContentValues().apply {
+                put("operation_id", operationId.toString())
+                put("entry_id", local.id.toString())
+                put("operation_type", "UPSERT")
+                putNull("base_remote_revision")
+                put("payload", JSONObject().apply {
+                    put("id", local.id.toString())
+                    put("securityId", local.security.id.value)
+                    put("symbol", local.security.symbol)
+                    put("securityName", local.security.name)
+                    put("exchange", local.security.exchange.name)
+                    put("board", local.security.board)
+                    put("note", local.note)
+                    put("sortOrder", local.sortOrder)
+                    put("createdAt", local.createdAt.toString())
+                    put("updatedAt", local.updatedAt.toString())
+                    put("deletedAt", local.deletedAt?.toString())
+                    put("remoteRevision", local.remoteRevision)
+                }.toString())
+                put("created_at", local.createdAt.toString())
+                put("attempt_count", 0)
+                putNull("last_error")
+            })
+        }
         legacy.execSQL("PRAGMA user_version = $version")
         legacy.close()
 
@@ -883,19 +886,21 @@ class WatchlistDatabaseTest {
         repository = SqliteWatchlistRepository(database)
         assertEquals(WatchlistDatabase.DATABASE_VERSION, database.readableDatabase.version)
         assertNull(repository.boundAccountId())
-        assertEquals(local.id, repository.listActive().single().id)
-        val migratedOperation = database.readableDatabase.rawQuery(
-            "SELECT operation_id FROM sync_outbox WHERE entry_id = ?",
-            arrayOf(local.id.toString())
-        ).use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            UUID.fromString(cursor.getString(0))
+        assertEquals(locals.map { it.id }.toSet(), repository.listActive().map { it.id }.toSet())
+        locals.forEach { local ->
+            val migratedOperation = database.readableDatabase.rawQuery(
+                "SELECT operation_id FROM sync_outbox WHERE entry_id = ?",
+                arrayOf(local.id.toString())
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                UUID.fromString(cursor.getString(0))
+            }
+            assertEquals(operationIds[local.id], migratedOperation)
         }
-        assertEquals(operationId, migratedOperation)
         val unclaimed = database.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM sync_outbox WHERE account_id IS NULL", null
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
-        assertEquals(1, unclaimed)
+        assertEquals(2, unclaimed)
 
         val requiredTables = database.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('sync_state', 'sync_remote_conflicts', 'workspace_state')",
@@ -913,8 +918,8 @@ class WatchlistDatabaseTest {
             "SELECT COUNT(*) FROM sync_outbox WHERE account_id = ?",
             arrayOf(workspaceAccount.toString())
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
-        assertEquals(1, owned)
-        assertEquals(operationId, repository.pending(workspaceAccount).single().operationId)
+        assertEquals(2, owned)
+        assertEquals(operationIds.values.toSet(), repository.pending(workspaceAccount).map { it.operationId }.toSet())
     }
 
     @Test fun failedVersionThreeMigrationRollsBackSchemaAndPreservesLegacyRows() {
