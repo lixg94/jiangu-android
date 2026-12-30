@@ -7,8 +7,8 @@
 ## Current verified baseline
 
 - `WatchlistDatabase` uses Android `SQLiteOpenHelper`, schema version 4, and enables foreign keys and WAL.
-- Instrumentation tests cover basic local mutations, outbox atomicity, database reopen, and v1/v2/v3-to-v4 migration with one representative record.
-- The Settings page now exposes logical JSON export and an import-file picker with a validation preview, explicit merge choice, and a second confirmation before replace. The latest implementation still requires CI and device verification.
+- Android 15 instrumentation covers basic local mutations, outbox atomicity, database reopen, and v1/v2/v3-to-v4 migration with multiple entries and outbox operations. The v4 migration creates and verifies the partial unique index for active securities; a duplicate-active-security legacy fixture verifies migration rollback.
+- The Settings page exposes logical JSON export and import with a validation preview, explicit merge choice, and a second confirmation before replace. Database instrumentation for export, import, rollback, and close/reopen round-trip passed on Android 15 CI; physical-device verification of the full UI flow remains outstanding.
 - The helper does not register a custom `DatabaseErrorHandler`. Corruption handling and preservation of the original database/WAL/SHM files are therefore not an app-controlled, tested recovery workflow.
 - The current schema still mixes user watchlist data with cloud-sync outbox, account binding, cursor, and conflict metadata. A raw database file is not a portable interchange format.
 
@@ -74,7 +74,7 @@ Do not export account credentials, session tokens, Supabase state, outbox intern
 
 ### Migration
 - v1/v2/v3 migration preserves multiple entries and all supported fields.
-- Unique-index conflicts are exercised.
+- A v3 fixture with duplicate active securities verifies that v4 unique-index creation fails atomically and rolls back the migration.
 - An injected migration failure rolls back; the original database remains readable and retains its prior schema/data.
 - Migration tests do not rely only on a single-row happy path.
 
@@ -86,22 +86,21 @@ Do not export account credentials, session tokens, Supabase state, outbox intern
 
 ## Delivery sequence
 
-1. Resolve the local-vs-cloud schema boundary; do not extend the sync protocol as part of this gate.
+1. Keep the local-vs-cloud schema boundary visible as a separate architectural follow-up; do not extend the sync protocol as part of this gate.
 2. Implement and test a versioned logical export format.
 3. Implement previewed, transactional import with explicit replace/merge choice.
-4. Implement and test corruption preservation and a user-visible recovery state.
-5. Expand migration rollback and multi-record tests.
-6. Update the Settings screen only when the end-to-end flows are real and tested.
+4. Expand and verify multi-record migration success and rollback, including unique-index conflicts.
+5. Implement and test corruption preservation and a user-visible recovery state.
+6. Complete physical-device verification of the Settings import/export flows.
 
 ## Acceptance status
 
 Current gate status (2026-12-30):
 - Local watchlist persistence is **partially implemented**.
-- Logical JSON export is implemented; its export-focused instrumentation test was included in the successful Android CI run for commit `8395784`.
-- Logical import UI and database operations are implemented in code: whole-file validation, preview, merge, explicit replace confirmation, and transactional writes.
-- Import instrumentation coverage now includes preview/replace, merge deduplication, malformed JSON rejection, cloud-bound workspace rejection, unknown future and fractional format version rejection, invalid UUID rejection, fractional sort-order rejection, rollback after an injected insert failure, and export/import/reopen round-trip.
-- Commit `f9cf08d` passed both Android CI runs on 2026-12-30. The PR-triggered run was rerun after a transient emulator navigation/ANR failure; the rerun completed all steps successfully, including `:app:connectedDebugAndroidTest` and process-death restoration.
-- Corruption preservation/recovery and multi-row migration rollback/unique-index coverage are **not implemented or accepted**.
+- Logical JSON export/import is implemented. Android 15 instrumentation covers export filtering, preview/replace, merge deduplication, malformed and unsupported input rejection, cloud-bound workspace rejection, fractional numeric rejection, rollback after injected insert failure, and export/import/reopen round-trip.
+- Commit `36c042578228341f59e0469ee26e643b497fd90b` passed Android Push, Android PR, and Supabase Database CI on 2026-12-30. The Android Push run `52690672999` uploaded instrumentation artifact `18215253301`; its XML reports 50 tests, 0 failures, 0 errors, and 0 skipped. The new `duplicateActiveSecuritiesAbortVersionThreeMigrationAndPreserveLegacyData` test is present and passed (0.102 seconds).
+- The same instrumentation report includes v1/v2/v3 multi-record migration tests and the injected v3 migration rollback test. The successful migration path asserts that `index_watchlist_active_security` exists and is unique.
+- Corruption preservation/recovery is **not implemented or accepted**.
 - Local data safety remains **incomplete**. PR #4 must remain Draft/Open and must not be merged.
 
 
@@ -115,7 +114,7 @@ Current gate status (2026-12-30):
 - The UI warns that the JSON file is not encrypted. Users should store it in a trusted location.
 - Added an instrumentation test verifying the format and that cloud-sync metadata is absent.
 
-### Logical import (implementation complete; CI/device acceptance pending)
+### Logical import (implementation and Android instrumentation accepted; physical-device UI verification pending)
 - Added full-file parsing before any write transaction. The parser validates format/version, required field types, canonical UUIDs, timestamps, exchange-qualified security IDs, duplicate IDs/securities, and the existing domain entry validator.
 - Added a preview operation reporting backup count, current local count, new securities, and duplicates without changing data.
 - Added explicit merge and replace modes. Merge preserves local rows and skips duplicate securities; replace clears the existing entries and their unclaimed outbox rows before inserting the backup snapshot.
@@ -123,13 +122,13 @@ Current gate status (2026-12-30):
 - To avoid cross-account side effects, preview/import is blocked when the workspace is cloud-account-bound. Imported rows do not create outbox operations or import remote metadata.
 - Settings now uses Android's `OpenDocument` picker, shows a preview, provides a merge action, and requires a second confirmation before replace. Input files are capped at 10 MiB.
 - Added instrumentation coverage for preview + replace, merge deduplication, malformed JSON rejection without data changes, and rejection of import in a cloud-bound workspace.
-- Commit `f9cf08d` has passed the Android PR and push verification runs. Physical-device verification of the complete import/export flow remains outstanding.
+- Commit `36c0425` passed Android Push and PR verification, including connected instrumentation. Physical-device verification of the complete import/export UI flow remains outstanding.
 
 ### Remaining gaps
-- The automated export → import → close/reopen logical snapshot round-trip test is implemented and passed in the Android instrumentation run for commit `f9cf08d`.
+- The automated export → import → close/reopen logical snapshot round-trip test passed in Android instrumentation for commit `36c0425`.
 - Additional negative coverage remains desirable for invalid timestamps and duplicate IDs/securities.
 - Database corruption preservation/recovery is not implemented. Do not claim that raw database corruption can yet be recovered.
-- Migration tests still need multi-row coverage, unique-index conflict coverage, and injected migration-failure rollback.
+- Migration tests now cover multiple rows for v1/v2/v3 success paths, duplicate-active-security unique-index conflict rollback, and an injected v3 migration failure rollback; all passed in the Android 15 instrumentation run for commit `36c0425`.
 - Concrete database access remains wired through the single `AppContainer` composition root; UI does not import the data implementation.
 - PR #4 remains Draft/Open. Do not merge or modify `main`.
 
@@ -149,3 +148,10 @@ Current gate status (2026-12-30):
 - A custom handler alone is not sufficient: the app also needs a durable incident marker and a database-access gate so later helper opens cannot silently proceed against a damaged file or create a blank replacement.
 - Implementation is intentionally deferred until callback/open retry behavior and the incident gate can be tested on the project's emulator/API matrix. Do not treat the platform finding as an implemented corruption-recovery feature.
 
+
+### Migration unique-index acceptance (2026-12-30)
+- Fixed the v1/v2/v3-to-v4 migration to create the same partial unique index used by fresh databases: active (non-deleted) watchlist rows must have unique `security_id` values.
+- Added post-migration schema verification using `PRAGMA index_list('watchlist_entries')` and an explicit assertion that the named index is unique.
+- Added a v3 legacy database containing two active rows with the same `security_id`. The test verifies that index creation fails and SQLiteOpenHelper rolls the complete migration back: `user_version` remains 3, both legacy entries and both outbox operations remain, and the newly added `account_id` column is absent.
+- Commit `36c042578228341f59e0469ee26e643b497fd90b` passed Android Push run `52690672999` and Android PR run `52690675057`; Supabase Database run `52690674988` also passed. The downloaded Android instrumentation XML reports 50 tests, 0 failures, 0 errors, 0 skipped, and includes the new duplicate-security rollback test as a passing case.
+- This acceptance closes the multi-row and unique-index migration test gap. It does not close the separate corruption-preservation/recovery gate.
