@@ -58,6 +58,37 @@ class WatchlistDatabaseTest {
         )
     }
 
+    private fun createIncidentFixture(
+        fileContents: Map<String, ByteArray> = mapOf(WatchlistDatabase.DATABASE_NAME to byteArrayOf(1, 2, 3, 4))
+    ): File {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val incidentId = UUID.randomUUID().toString()
+        val createdAt = "2026-12-30T09:00:00Z"
+        val root = WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(context, WatchlistDatabase.DATABASE_NAME)
+        val directory = File(root, incidentId)
+        assertTrue(directory.mkdirs())
+        val manifestFiles = org.json.JSONArray()
+        fileContents.forEach { (name, bytes) ->
+            File(directory, name).writeBytes(bytes)
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(bytes).joinToString("") { "%02x".format(it) }
+            manifestFiles.put(
+                JSONObject().put("name", name).put("length", bytes.size).put("sha256", digest)
+            )
+        }
+        File(directory, "manifest.json").writeText(
+            JSONObject().put("incidentId", incidentId).put("createdAt", createdAt)
+                .put("files", manifestFiles).toString()
+        )
+        WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME)
+            .writeText(
+                JSONObject().put("incidentId", incidentId).put("createdAt", createdAt)
+                    .put("status", "preserved").put("incidentDirectory", directory.absolutePath)
+                    .toString()
+            )
+        return directory
+    }
+
     private fun resetToUnboundWorkspace() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         database.close()
@@ -99,6 +130,52 @@ class WatchlistDatabaseTest {
         assertNotNull(status)
         assertEquals("marker_unreadable", status?.status)
         assertTrue(guard.isQuarantined())
+    }
+
+    @Test fun incidentCopyVerificationAcceptsMatchingManifestAndChecksums() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture(
+            mapOf(
+                WatchlistDatabase.DATABASE_NAME to byteArrayOf(1, 2, 3, 4),
+                "${WatchlistDatabase.DATABASE_NAME}-wal" to byteArrayOf(5, 6, 7)
+            )
+        )
+        val result = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+            .verifyIncidentCopy()
+        assertTrue(result.failureReason.orEmpty(), result.verified)
+        assertEquals(2, result.verifiedFiles)
+        assertNull(result.failureReason)
+    }
+
+    @Test fun incidentCopyVerificationRejectsTamperedFile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = createIncidentFixture()
+        File(directory, WatchlistDatabase.DATABASE_NAME).writeBytes(byteArrayOf(9, 9, 9))
+        val result = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+            .verifyIncidentCopy()
+        assertFalse(result.verified)
+        assertEquals("incident_copy_length_mismatch", result.failureReason)
+    }
+
+    @Test fun incidentCopyVerificationRejectsMissingMainDatabase() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture(mapOf("${WatchlistDatabase.DATABASE_NAME}-wal" to byteArrayOf(1, 2)))
+        val result = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+            .verifyIncidentCopy()
+        assertFalse(result.verified)
+        assertEquals("incident_main_database_missing", result.failureReason)
+    }
+
+    @Test fun incidentCopyVerificationRejectsManifestPathTraversal() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = createIncidentFixture()
+        val manifest = JSONObject(File(directory, "manifest.json").readText())
+        manifest.getJSONArray("files").getJSONObject(0).put("name", "../outside.db")
+        File(directory, "manifest.json").writeText(manifest.toString())
+        val result = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+            .verifyIncidentCopy()
+        assertFalse(result.verified)
+        assertEquals("incident_manifest_unsafe_filename", result.failureReason)
     }
 
     @Test fun logicalBackupExportsUserFieldsButNeverCloudSyncMetadata() = runBlocking {
