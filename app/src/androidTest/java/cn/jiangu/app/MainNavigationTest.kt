@@ -68,21 +68,22 @@ class MainNavigationTest {
     @Test
     fun quarantineMarkerIsRefreshedWhenActivityReturnsToForeground() {
         val scenario = composeRule.activityRule.scenario
-        lateinit var marker: java.io.File
-        scenario.onActivity { activity ->
-            marker = java.io.File(activity.noBackupFilesDir, "jiangu-local.db.corruption-incident.json")
-        }
+        val markerName = "jiangu-local.db.corruption-incident.json"
         try {
             scenario.moveToState(Lifecycle.State.CREATED)
-            marker.writeText(
-                """{"incidentId":"resume-test","createdAt":"2026-12-30T00:00:00Z","status":"preserved","incidentDirectory":"/private/resume-test"}"""
-            )
+            scenario.onActivity { activity ->
+                java.io.File(activity.noBackupFilesDir, markerName).writeText(
+                    """{"incidentId":"resume-test","createdAt":"2026-12-30T00:00:00Z","status":"preserved","incidentDirectory":"/private/resume-test"}"""
+                )
+            }
             scenario.moveToState(Lifecycle.State.RESUMED)
             composeRule.waitForIdle()
             composeRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
             composeRule.onNodeWithText("验证事故副本").assertIsDisplayed()
         } finally {
-            marker.delete()
+            scenario.onActivity { activity ->
+                java.io.File(activity.noBackupFilesDir, markerName).delete()
+            }
         }
     }
 
