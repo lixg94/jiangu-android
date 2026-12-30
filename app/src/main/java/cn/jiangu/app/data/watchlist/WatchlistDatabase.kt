@@ -550,7 +550,7 @@ class WatchlistDatabase(context: Context) : SQLiteOpenHelper(
     fun importBackup(json: String, mode: BackupImportMode): BackupImportResult {
         // Parse and validate the complete document before opening a write transaction.
         val entries = parseBackupEntries(json)
-            return inTransaction { db ->
+        return inTransaction { db ->
             requireUnboundWorkspace(db)
             val existing = db.query(
                 "watchlist_entries", arrayOf("id", "security_id"), "deleted_at IS NULL",
