@@ -52,6 +52,14 @@ class WatchlistDatabaseTest {
         )
     }
 
+    private fun resetToUnboundWorkspace() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        database.close()
+        context.deleteDatabase(WatchlistDatabase.DATABASE_NAME)
+        database = WatchlistDatabase(context)
+        repository = SqliteWatchlistRepository(database)
+    }
+
     @Test fun logicalBackupExportsUserFieldsButNeverCloudSyncMetadata() = runBlocking {
         val first = entry("600000").copy(note = "含研究备注", remoteRevision = 9L)
         val second = entry("000001").copy(
@@ -140,6 +148,101 @@ class WatchlistDatabaseTest {
         assertEquals(1, result.importedEntries)
         assertEquals(1, result.skippedExistingSecurities)
         assertEquals(setOf(first.id, second.id), repository.listActive().map { it.id }.toSet())
+    }
+
+    @Test fun logicalBackupRoundTripSurvivesDatabaseReopen() = runBlocking {
+        resetToUnboundWorkspace()
+        val first = entry("600000").copy(note = "往返验证备注", sortOrder = 2L)
+        val second = entry("000001").copy(
+            security = Security(SecurityId("SZSE:000001"), "000001", "另一只证券", Exchange.SZSE),
+            sortOrder = 1L
+        )
+        repository.add(first)
+        repository.add(second)
+        val expected = repository.listActive().sortedBy { it.sortOrder }
+        val backup = database.exportBackupJson()
+
+        resetToUnboundWorkspace()
+        val preview = database.previewBackupImport(backup)
+        assertEquals(2, preview.totalEntries)
+        assertEquals(2, preview.newEntries)
+        database.importBackup(backup, BackupImportMode.REPLACE)
+        assertEquals(expected, repository.listActive().sortedBy { it.sortOrder })
+
+        database.close()
+        database = WatchlistDatabase(
+            InstrumentationRegistry.getInstrumentation().targetContext
+        )
+        repository = SqliteWatchlistRepository(database)
+        assertEquals(expected, repository.listActive().sortedBy { it.sortOrder })
+    }
+
+    @Test fun unsupportedFutureBackupVersionIsRejectedWithoutChangingData() = runBlocking {
+        resetToUnboundWorkspace()
+        val existing = entry()
+        repository.add(existing)
+        val futureBackup = JSONObject(database.exportBackupJson())
+            .put("formatVersion", WatchlistDatabase.BACKUP_FORMAT_VERSION + 1)
+            .toString()
+        try {
+            database.importBackup(futureBackup, BackupImportMode.REPLACE)
+            fail("Unknown future format versions must be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("备份版本"))
+        }
+        assertEquals(listOf(existing), repository.listActive())
+        assertEquals(1, database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
+    }
+
+    @Test fun invalidBackupUuidIsRejectedWithoutChangingData() = runBlocking {
+        resetToUnboundWorkspace()
+        val existing = entry()
+        repository.add(existing)
+        val invalid = JSONObject(database.exportBackupJson())
+        invalid.getJSONArray("entries").getJSONObject(0).put("id", "not-a-uuid")
+        try {
+            database.importBackup(invalid.toString(), BackupImportMode.REPLACE)
+            fail("Invalid UUID must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: UUID parsing fails before any row is changed.
+        }
+        assertEquals(listOf(existing), repository.listActive())
+    }
+
+    @Test fun failedReplaceInsertRollsBackDeletedRowsAndOutbox() = runBlocking {
+        resetToUnboundWorkspace()
+        val backupFirst = entry("600000")
+        val backupSecond = entry("000001").copy(
+            security = Security(SecurityId("SZSE:000001"), "000001", "另一只证券", Exchange.SZSE)
+        )
+        repository.add(backupFirst)
+        repository.add(backupSecond)
+        val backup = database.exportBackupJson()
+
+        resetToUnboundWorkspace()
+        val original = entry("300750").copy(
+            security = Security(SecurityId("SZSE:300750"), "300750", "原有本地证券", Exchange.SZSE)
+        )
+        repository.add(original)
+        database.writableDatabase.execSQL(
+            """CREATE TRIGGER fail_second_backup_insert
+               BEFORE INSERT ON watchlist_entries
+               WHEN NEW.symbol = '000001'
+               BEGIN SELECT RAISE(ABORT, 'injected backup insert failure'); END"""
+        )
+
+        try {
+            database.importBackup(backup, BackupImportMode.REPLACE)
+            fail("Injected insert failure must abort replace")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // Expected: the enclosing transaction must roll back both deletes and inserts.
+        }
+        assertEquals(listOf(original), repository.listActive())
+        assertEquals(1, database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM sync_outbox", null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
     }
 
     @Test fun malformedBackupDoesNotChangeLocalData() = runBlocking {
