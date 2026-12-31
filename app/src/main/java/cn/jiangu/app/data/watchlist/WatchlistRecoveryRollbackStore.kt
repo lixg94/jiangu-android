@@ -41,7 +41,7 @@ internal object WatchlistRecoveryRollbackStore {
 
         val appContext = context.applicationContext
         val incidentStatus = WatchlistDatabaseCorruptionGuard(appContext, databaseName).readIncidentStatus()
-        check(incidentStatus?.incidentId == incidentId && incidentStatus.status == "recovery_in_progress") {
+        check(incidentStatus != null && incidentStatus.incidentId == incidentId && incidentStatus.status == "recovery_in_progress") {
             "rollback_requires_matching_recovery_in_progress_incident"
         }
         val databaseFile = appContext.getDatabasePath(databaseName).canonicalFile
