@@ -91,7 +91,7 @@ fun JianguApp(
     onPreviewCorruptionRecovery: (String) -> WatchlistCorruptionRecoveryPreview = {
         error("Recovery preview is not configured")
     },
-    onRecoverFromCorruptionBackup: (WatchlistRecoveryBackupPreview, String) -> String = { _, _ ->
+    onRecoverFromCorruptionBackup: (WatchlistCorruptionRecoveryPreview, String) -> String = { _, _ ->
         error("Recovery is not configured")
     },
     onRecoveryFinished: () -> Unit = {}
@@ -103,7 +103,7 @@ fun JianguApp(
     var recoveryInProgress by remember { mutableStateOf(false) }
     var recoveryMessage by remember { mutableStateOf<String?>(null) }
     var pendingRecoveryJson by remember { mutableStateOf<String?>(null) }
-    var recoveryPreview by remember { mutableStateOf<WatchlistRecoveryBackupPreview?>(null) }
+    var recoveryPreview by remember { mutableStateOf<WatchlistCorruptionRecoveryPreview?>(null) }
     var showRecoveryConfirmation by remember { mutableStateOf(false) }
     val recoveryFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
