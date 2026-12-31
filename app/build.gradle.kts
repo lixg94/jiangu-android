@@ -96,5 +96,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Instrumentation tests run against the qa variant (testBuildType),
     // so the Compose test activity manifest must be in qa too.
-    qaImplementation("androidx.compose.ui:ui-test-manifest")
+    add("qaImplementation", "androidx.compose.ui:ui-test-manifest")
 }
