@@ -55,7 +55,7 @@ class WatchlistRecoveryPromotionCoordinatorTest {
     }
 
     private fun prepare(): Prepared {
-        val databaseName = "recovery-coordinator-${UUID.randomUUID()}.db"
+        val databaseName = "promoted-${UUID.randomUUID()}.db"
         val incidentId = UUID.randomUUID().toString()
         val stageName = "recovery-${incidentId}.recovery-staging.db"
         val oldJson = backupJson("原有数据")
