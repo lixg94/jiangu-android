@@ -91,7 +91,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: |
-            ./gradlew --no-daemon --dependency-verification=strict :app:connectedQaAndroidTest
+            # WatchlistQaRecoveryFixtureTest holds order-dependent manual fixture
+            # controls for physical QA; exclude it from the full-suite run.
+            ./gradlew --no-daemon --dependency-verification=strict :app:connectedQaAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=cn.jiangu.app.data.watchlist.WatchlistQaRecoveryFixtureTest
             python3 .github/scripts/verify_process_death_restore.py
 
       - name: Upload CI-built Debug APK for real-device verification
