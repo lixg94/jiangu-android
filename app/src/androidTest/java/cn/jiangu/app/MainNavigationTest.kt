@@ -108,6 +108,12 @@ class MainNavigationTest {
 
             composeRule.activityRule.scenario.onActivity { it.refreshWatchlistEntries() }
             composeRule.onNodeWithTag("nav_自选").performClick()
+            // refreshWatchlistEntries loads on Dispatchers.IO; wait for the async
+            // result instead of asserting before it lands.
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("666001  测试证券甲")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
@@ -115,6 +121,10 @@ class MainNavigationTest {
 
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("666001  测试证券甲")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
