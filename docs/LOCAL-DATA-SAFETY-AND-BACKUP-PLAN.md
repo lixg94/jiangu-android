@@ -458,3 +458,18 @@ Implementation gate: this protocol is a design decision only. No official-file p
 - Android CI run `52941044951` and Supabase Database CI run `52941044955` both completed successfully. Android verify passed architecture validation, strict dependency verification, emulator navigation/process-restoration checks, Debug APK upload, and instrumentation result upload; QA signing was skipped as expected.
 - Instrumentation artifact `18320396494` XML independently reports **104 tests, 0 failures, 0 errors, 0 skipped**. Both `CorruptionRecoveryConfirmationDialogTest` cases passed.
 - **Acceptance boundary remains limited:** this validates the confirmation dialog behavior, not the actual Android SAF picker launch/URI read, complete picker → preview → confirmation → successful promotion journey, or the failure/retry journey through the real navigation host. Full SAF integration tests, comprehensive durable-boundary process-death/fault-injection tests, operation-time real-corruption WAL/SHM evidence, and Doubao physical-device verification remain open. Overall corruption recovery remains **partially implemented; full recovery not accepted**. PR #4 remains Draft/Open; no merge.
+
+
+## Recovery SAF document-flow instrumentation (2026-12-31)
+
+- Added `CorruptionRecoveryFileFlowTest` to exercise the production `JianguApp` recovery navigation path with a fake Android `ActivityResultRegistry` dispatching a selected document URI. The recovery callbacks are test doubles; these tests do not mutate a real application database.
+- The three new emulator instrumentation cases verify:
+  - A selected JSON document is read and passed unchanged to preview; the backup metadata confirmation appears; cancelling does not invoke recovery or completion.
+  - Explicit confirmation passes the exact selected JSON and preview object to the recovery callback; a successful digest is displayed and the completion callback refreshes quarantine state.
+  - A document larger than 10 MiB is rejected during the streaming read before the preview callback is invoked.
+- The first test commit exposed a test-source import package error for `ActivityResultContract`; corrected in `ec820395f73dcd6bc7e051f59c558b22460416ec` without changing production behavior.
+- Verified head: `ec820395f73dcd6bc7e051f59c558b22460416ec`.
+- Android CI run `52944938261` and Supabase Database CI run `52944938079` both completed successfully. Android verify steps all passed, including architecture boundaries, strict dependency verification, emulator navigation/process-restoration, Debug APK upload, and instrumentation result upload. QA signing was skipped as expected.
+- Downloaded instrumentation artifact `18322445681` and independently parsed its XML: **107 tests, 0 failures, 0 errors, 0 skipped**. All three `CorruptionRecoveryFileFlowTest` cases passed.
+- Current Debug APK artifact: `18320734464` from Android CI run `52944938261`.
+- **Acceptance boundary:** this verifies the application-level picker result/URI-read/preview/cancel/confirm callback flow using a fake result registry and a file-backed test URI. It is not a test of Android's real DocumentsUI picker, cloud document providers, persisted URI permissions, or a physical device. The recovery callback is a test double; actual database promotion through the UI remains covered by lower-level coordinator tests rather than this UI test. Failure/retry UI integration, exhaustive crash-boundary fault injection/process-death, operation-time real-corruption WAL/SHM evidence, and Doubao physical-device verification remain open. Overall corruption recovery remains **partially implemented; full recovery not accepted**. PR #4 remains Draft/Open; no merge.
