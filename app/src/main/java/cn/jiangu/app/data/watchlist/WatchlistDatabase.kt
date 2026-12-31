@@ -863,6 +863,10 @@ class WatchlistDatabase private constructor(
     }
 
     companion object {
+        /** Shared process-wide gate for normal helper lifetimes and recovery file transitions. */
+        internal fun <T> withExclusiveOperation(block: () -> T): T =
+            WatchlistDatabaseOperationLock.withLock(block)
+
         /** Reads the durable incident marker without opening SQLite. */
         fun readCorruptionIncidentStatus(context: Context): WatchlistCorruptionIncidentStatus? =
             WatchlistDatabaseCorruptionGuard(
