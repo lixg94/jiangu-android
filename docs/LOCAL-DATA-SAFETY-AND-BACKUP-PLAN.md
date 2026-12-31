@@ -416,3 +416,19 @@ Implementation gate: this protocol is a design decision only. No official-file p
 - Android CI run `52914264436` and Supabase Database CI run `52914264432` completed successfully. Android verify included architecture-boundary validation, navigation/process-restoration checks, instrumentation, and artifact upload; QA signing was skipped as expected.
 - Downloaded instrumentation artifact `18308499935`; its XML reports **99 tests, 0 failures, 0 errors, 0 skipped**. Both promoted-database verifier tests are present in the XML and passed.
 - **Acceptance boundary:** this accepts only independent verification of an already-promoted official database file. It does not perform promotion, sidecar removal, atomic replacement, recovery completion, or marker retirement as a coordinated operation. The promotion coordinator and fault-injection/restart suite remain outstanding; full corruption recovery remains partially implemented and is not accepted. Doubao physical-device validation is still required.
+
+
+### Atomic recovery promotion coordinator (2026-12-31; CI/instrumentation accepted)
+
+- Implemented `WatchlistRecoveryPromotionCoordinator.promotePreparedRecovery()` as the application-level orchestration for promoting a previously validated, durably bound recovery staging database.
+- The coordinator executes inside the shared, fair, reentrant database-operation lock used by ordinary database access and recovery. It revalidates the exact confirmed backup bytes, incident identity/status, bound rollback copy, and bound staging database before touching the official database path.
+- For a normal promotion it copies the immutable staging DB to a same-directory temporary file, flushes and SHA-256 verifies the temporary file against the durable staging binding, removes stale official DB sidecars, syncs the database directory, and uses strict `ATOMIC_MOVE + REPLACE_EXISTING`. There is no non-atomic fallback. It then independently verifies the official database against the exact validated backup snapshot.
+- Only after official-file verification does it transition the marker to `recovered`, persist/validate the durable completion record, and retire the marker. For restart/idempotency it can reload durable completion after marker retirement, and can resume from `recovery_failed` or `recovered` using durable staging/rollback bindings and content verification rather than in-memory phase flags.
+- On failure while recovery is in progress, it attempts to retain quarantine by transitioning to `recovery_failed`; the original live database and rollback copy are not silently rebuilt or discarded. The bound staging source remains the retry anchor.
+- Added instrumentation tests:
+  - `coordinatorAtomicallyPromotesVerifiedStageAndRetiresMarker`
+  - `coordinatorIsIdempotentAfterMarkerRetirement`
+  - `changedStageFailsClosedAndKeepsLiveDatabaseAndRollbackCopy`
+- Coordinator implementation and tests are included at HEAD `b8aa698479a4dd80b9f1c2cd589b7aa9b4536783`. Android CI run `52917742929` and Supabase Database CI run `52917742917` both completed successfully.
+- Downloaded Android instrumentation artifact `18310672883`; XML reports **102 tests, 0 failures, 0 errors, 0 skipped**. All three coordinator tests above are present and passed.
+- The earlier promotion design gate is superseded for the coordinator/atomic promotion path by this implementation and evidence. **Acceptance remains bounded:** this does not accept the full corruption-recovery feature end-to-end. The user-facing backup selection/preview/explicit confirmation flow still needs integration with this coordinator; comprehensive process-death/fault-injection coverage at every durable boundary and Doubao physical-device recovery validation remain required. PR #4 remains Draft/Open and is not merged.
