@@ -84,7 +84,7 @@ class AppContainer(context: Context) {
     internal fun <T> withWatchlistRecoveryExclusive(block: () -> T): T =
         WatchlistDatabase.withExclusiveOperation(block)
 
-    private inline fun <T> withDatabase(block: (WatchlistDatabase) -> T): T =
+    private inline fun <T> withDatabase(crossinline block: (WatchlistDatabase) -> T): T =
         WatchlistDatabase.withExclusiveOperation {
             val database = WatchlistDatabase(appContext)
             try {
