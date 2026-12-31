@@ -1,6 +1,7 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -131,11 +132,13 @@ class IncidentVerificationTest {
         }
 
         incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
+        incidentRule.onNodeWithText("选择备份并恢复数据库").assertDoesNotExist()
         incidentRule.onNodeWithText("验证事故副本").performClick()
         incidentRule.waitUntil(timeoutMillis = 5_000) { verificationCalls.get() == 1 }
         incidentRule.onNodeWithText(
             "事故副本已验证：3 个文件的长度与 SHA-256 校验通过。"
         ).assertIsDisplayed()
+        incidentRule.onNodeWithText("选择备份并恢复数据库").assertIsDisplayed()
     }
 
     @Test
@@ -155,10 +158,12 @@ class IncidentVerificationTest {
             )
         }
 
+        incidentRule.onNodeWithText("选择备份并恢复数据库").assertDoesNotExist()
         incidentRule.onNodeWithText("验证事故副本").performClick()
         incidentRule.onNodeWithText(
             "副本验证失败：incident_copy_checksum_mismatch。数据库继续保持隔离。"
         ).assertIsDisplayed()
+        incidentRule.onNodeWithText("选择备份并恢复数据库").assertDoesNotExist()
         incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
     }
 
