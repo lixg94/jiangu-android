@@ -235,8 +235,17 @@ def tap_navigation_until_state(label: str, predicate, description: str) -> ET.El
                     left_top, right_bottom = bounds.strip("[]").split("][")
                     left, top = map(int, left_top.split(","))
                     right, bottom = map(int, right_bottom.split(","))
-                    adb("shell", "input", "tap", str((left + right) // 2),
-                        str((top + bottom) // 2))
+                    center_x = str((left + right) // 2)
+                    center_y = str((top + bottom) // 2)
+                    # Alternate a plain tap with a short same-point swipe:
+                    # on a stalled emulator surface (black screenshot,
+                    # hierarchy present, taps ignored) the swipe's longer
+                    # touch stream is sometimes delivered when tap is not.
+                    if attempt % 2 == 0:
+                        adb("shell", "input", "swipe", center_x, center_y,
+                            center_x, center_y, "120")
+                    else:
+                        adb("shell", "input", "tap", center_x, center_y)
                     deadline = time.monotonic() + 8
                     while time.monotonic() < deadline:
                         try:
@@ -253,7 +262,21 @@ def tap_navigation_until_state(label: str, predicate, description: str) -> ET.El
                         time.sleep(1)
         except (RuntimeError, ET.ParseError, ValueError) as exc:
             last_error = exc
-        if attempt < attempts:
+        if attempt == attempts // 2:
+            # Halfway with no state change, bring the existing task back
+            # to the front; this recreates a stalled/black surface
+            # without clearing app data or the saved task state.
+            try:
+                adb("shell", "input", "keyevent", "KEYCODE_WAKEUP",
+                    check=False)
+                adb("shell", "am", "start", "-W", "-n",
+                    f"{PACKAGE}/.MainActivity", check=False)
+                print("Relaunched MainActivity after "
+                      f"{attempt} unverified navigation attempts.")
+            except RuntimeError as exc:
+                last_error = exc
+            time.sleep(2)
+        elif attempt < attempts:
             time.sleep(2)
 
     save_timeout_diagnostics(description, last_error)
