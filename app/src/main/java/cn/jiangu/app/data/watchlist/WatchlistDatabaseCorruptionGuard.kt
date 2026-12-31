@@ -188,12 +188,26 @@ internal class WatchlistDatabaseCorruptionGuard(
         check(current.optString("status") == "recovery_in_progress") {
             "rollback_binding_requires_recovery_in_progress"
         }
+        require(UUID.fromString(incidentId).toString() == incidentId) {
+            "rollback_binding_incident_id_invalid"
+        }
         val expectedDirectory = File(
             appContext.noBackupFilesDir,
             "database-recovery-rollbacks/$databaseName/$incidentId"
         ).canonicalFile
         val actualDirectory = directory.canonicalFile
         require(actualDirectory == expectedDirectory) { "rollback_binding_directory_invalid" }
+        val verifiedFiles = WatchlistRecoveryRollbackStore.verify(
+            appContext,
+            databaseName,
+            WatchlistRecoveryRollbackStore.RollbackCopy(
+                incidentId = incidentId,
+                directory = actualDirectory,
+                fileCount = fileCount,
+                manifestSha256 = manifestSha256
+            )
+        )
+        check(verifiedFiles == fileCount) { "rollback_binding_file_count_mismatch" }
         check(
             !current.has("rollbackDirectory") &&
                 !current.has("rollbackFileCount") &&
@@ -226,7 +240,9 @@ internal class WatchlistDatabaseCorruptionGuard(
         if (present == 0) return null
         check(present == keys.size) { "rollback_binding_incomplete" }
         val incidentId = current.getString("incidentId")
-        check(incidentId.isNotBlank()) { "incident_id_missing" }
+        check(UUID.fromString(incidentId).toString() == incidentId) {
+            "rollback_binding_incident_id_invalid"
+        }
         val boundDatabaseName = current.getString("rollbackDatabaseName")
         check(boundDatabaseName == databaseName) { "rollback_binding_database_mismatch" }
         val count = current.getInt("rollbackFileCount")
