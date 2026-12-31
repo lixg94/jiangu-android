@@ -36,6 +36,14 @@ data class WatchlistCorruptionIncidentStatus(
     val failureType: String?
 )
 
+internal data class WatchlistRollbackBinding(
+    val incidentId: String,
+    val databaseName: String,
+    val directory: String,
+    val fileCount: Int,
+    val manifestSha256: String
+)
+
 internal data class WatchlistRecoveryCompletion(
     val incidentId: String,
     val completedAt: String,
@@ -51,7 +59,8 @@ internal class WatchlistDatabaseCorruptionGuard(
     private val databaseName: String,
     private val incidentRoot: File = defaultIncidentRoot(context, databaseName)
 ) : DatabaseErrorHandler {
-    private val marker = markerFile(context, databaseName)
+    private val appContext = context.applicationContext
+    private val marker = markerFile(appContext, databaseName)
 
     @Volatile
     private var corruptionObserved = marker.exists()
@@ -157,6 +166,86 @@ internal class WatchlistDatabaseCorruptionGuard(
                 0
             )
         }
+    }
+
+    /**
+     * Durably binds one verified rollback copy to the active incident marker.
+     * The marker digest is the trust anchor used after process recreation.
+     */
+    internal fun bindRollbackCopy(
+        incidentId: String,
+        directory: File,
+        fileCount: Int,
+        manifestSha256: String
+    ): WatchlistRollbackBinding {
+        require(fileCount > 0) { "rollback_binding_file_count_invalid" }
+        require(manifestSha256.matches(Regex("[0-9a-f]{64}"))) {
+            "rollback_binding_manifest_digest_invalid"
+        }
+        val expectedDirectory = File(
+            appContext.noBackupFilesDir,
+            "database-recovery-rollbacks/$databaseName/$incidentId"
+        ).canonicalFile
+        val actualDirectory = directory.canonicalFile
+        require(actualDirectory == expectedDirectory) { "rollback_binding_directory_invalid" }
+        check(marker.isFile) { "incident_marker_missing" }
+        val current = JSONObject(marker.readText(Charsets.UTF_8))
+        check(current.optString("incidentId") == incidentId) { "incident_id_mismatch" }
+        check(current.optString("status") == "recovery_in_progress") {
+            "rollback_binding_requires_recovery_in_progress"
+        }
+        check(
+            !current.has("rollbackDirectory") &&
+                !current.has("rollbackFileCount") &&
+                !current.has("rollbackManifestSha256") &&
+                !current.has("rollbackDatabaseName")
+        ) { "rollback_binding_already_exists" }
+
+        current.put("rollbackDirectory", actualDirectory.absolutePath)
+        current.put("rollbackFileCount", fileCount)
+        current.put("rollbackManifestSha256", manifestSha256)
+        current.put("rollbackDatabaseName", databaseName)
+        current.put("updatedAt", Instant.now().toString())
+        persistMarker(current, incidentId)
+        return readRollbackBinding()
+            ?: error("rollback_binding_missing_after_persist")
+    }
+
+    /** Reads and validates the marker's durable rollback identity without opening SQLite. */
+    internal fun readRollbackBinding(): WatchlistRollbackBinding? {
+        check(marker.isFile) { "incident_marker_missing" }
+        val current = JSONObject(marker.readText(Charsets.UTF_8))
+        check(current.optString("status") == "recovery_in_progress") {
+            "rollback_binding_requires_recovery_in_progress"
+        }
+        val keys = listOf(
+            "rollbackDirectory", "rollbackFileCount",
+            "rollbackManifestSha256", "rollbackDatabaseName"
+        )
+        val present = keys.count { current.has(it) }
+        if (present == 0) return null
+        check(present == keys.size) { "rollback_binding_incomplete" }
+        val incidentId = current.getString("incidentId")
+        check(incidentId.isNotBlank()) { "incident_id_missing" }
+        val boundDatabaseName = current.getString("rollbackDatabaseName")
+        check(boundDatabaseName == databaseName) { "rollback_binding_database_mismatch" }
+        val count = current.getInt("rollbackFileCount")
+        check(count > 0) { "rollback_binding_file_count_invalid" }
+        val digest = current.getString("rollbackManifestSha256")
+        check(digest.matches(Regex("[0-9a-f]{64}"))) { "rollback_binding_manifest_digest_invalid" }
+        val directory = File(current.getString("rollbackDirectory")).canonicalFile
+        val expectedDirectory = File(
+            appContext.noBackupFilesDir,
+            "database-recovery-rollbacks/$databaseName/$incidentId"
+        ).canonicalFile
+        check(directory == expectedDirectory) { "rollback_binding_directory_invalid" }
+        return WatchlistRollbackBinding(
+            incidentId = incidentId,
+            databaseName = boundDatabaseName,
+            directory = directory.absolutePath,
+            fileCount = count,
+            manifestSha256 = digest
+        )
     }
 
     /**
