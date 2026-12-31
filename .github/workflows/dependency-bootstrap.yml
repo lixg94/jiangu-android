@@ -68,11 +68,11 @@ jobs:
             --write-verification-metadata sha256 \
             :core:domain:test \
             :core:designsystem:assembleDebug \
-            :app:testDebugUnitTest \
+            :app:testQaUnitTest \
             :app:lintDebug \
             :app:assembleDebug \
             :app:assembleRelease \
-            :app:assembleDebugAndroidTest
+            :app:assembleQaAndroidTest
 
       - name: Validate generated candidate metadata
         if: steps.generate.outcome == 'success'
