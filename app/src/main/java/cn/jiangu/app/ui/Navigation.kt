@@ -3,6 +3,7 @@ package cn.jiangu.app.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
@@ -17,6 +18,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -40,6 +45,7 @@ import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
 import cn.jiangu.app.WatchlistCorruptionStatus
 import cn.jiangu.app.WatchlistIncidentVerification
+import cn.jiangu.app.data.watchlist.WatchlistRecoveryBackupPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,11 +87,48 @@ fun JianguApp(
     corruptionStatus: WatchlistCorruptionStatus? = null,
     onVerifyCorruptionIncidentCopy: () -> WatchlistIncidentVerification = {
         error("Incident verification is not configured")
-    }
+    },
+    onPreviewCorruptionRecovery: (String) -> WatchlistRecoveryBackupPreview = {
+        error("Recovery preview is not configured")
+    },
+    onRecoverFromCorruptionBackup: (WatchlistRecoveryBackupPreview, String) -> String = { _, _ ->
+        error("Recovery is not configured")
+    },
+    onRecoveryFinished: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var verificationInProgress by remember { mutableStateOf(false) }
     var verificationMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var recoveryInProgress by remember { mutableStateOf(false) }
+    var recoveryMessage by remember { mutableStateOf<String?>(null) }
+    var pendingRecoveryJson by remember { mutableStateOf<String?>(null) }
+    var recoveryPreview by remember { mutableStateOf<WatchlistRecoveryBackupPreview?>(null) }
+    var showRecoveryConfirmation by remember { mutableStateOf(false) }
+    val recoveryFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                recoveryMessage = "正在读取并校验恢复备份…"
+                try {
+                    val json = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("无法读取备份文件")
+                        require(bytes.size <= 10 * 1024 * 1024) { "备份文件不能超过 10 MB" }
+                        bytes.toString(Charsets.UTF_8)
+                    }
+                    val preview = withContext(Dispatchers.IO) { onPreviewCorruptionRecovery(json) }
+                    pendingRecoveryJson = json
+                    recoveryPreview = preview
+                    recoveryMessage = "备份格式与数据校验通过。尚未修改本地数据库。"
+                    showRecoveryConfirmation = true
+                } catch (failure: Exception) {
+                    recoveryMessage = "恢复预检失败：${failure.message ?: failure.javaClass.simpleName}。数据库继续保持隔离。"
+                }
+            }
+        }
+    }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -147,6 +190,17 @@ fun JianguApp(
                         }
                         verificationMessage?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (corruptionStatus.status in setOf("preserved", "recovery_failed", "recovery_in_progress")) {
+                            Button(
+                                enabled = !recoveryInProgress,
+                                onClick = { recoveryFileLauncher.launch(arrayOf("application/json")) }
+                            ) {
+                                Text("选择备份并恢复数据库")
+                            }
+                            recoveryMessage?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -212,5 +266,63 @@ fun JianguApp(
                 )
             }
         }
+    if (showRecoveryConfirmation) {
+        val preview = recoveryPreview
+        AlertDialog(
+            onDismissRequest = {
+                if (!recoveryInProgress) {
+                    showRecoveryConfirmation = false
+                    pendingRecoveryJson = null
+                    recoveryPreview = null
+                }
+            },
+            title = { Text("确认从备份恢复本地数据库？") },
+            text = {
+                Text(
+                    "备份时间：${preview?.createdAt ?: "未知"}\n" +
+                        "将恢复自选记录：${preview?.entryCount ?: 0} 条。\n" +
+                        "文件 SHA-256：${preview?.contentSha256 ?: "不可用"}\n\n" +
+                        "确认后将先保存并校验当前数据库回滚副本，再创建独立恢复数据库，最后原子替换正式数据库。事故副本与回滚副本会保留。此操作不可自动撤销。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !recoveryInProgress && pendingRecoveryJson != null && preview != null,
+                    onClick = {
+                        val json = pendingRecoveryJson ?: return@TextButton
+                        val selectedPreview = recoveryPreview ?: return@TextButton
+                        scope.launch {
+                            recoveryInProgress = true
+                            recoveryMessage = "正在准备回滚副本并执行安全恢复…"
+                            try {
+                                val digest = withContext(Dispatchers.IO) {
+                                    onRecoverFromCorruptionBackup(selectedPreview, json)
+                                }
+                                recoveryMessage = "恢复完成，正式数据库 SHA-256：$digest"
+                                pendingRecoveryJson = null
+                                recoveryPreview = null
+                                showRecoveryConfirmation = false
+                                onRecoveryFinished()
+                            } catch (failure: Exception) {
+                                recoveryMessage = "恢复未完成：${failure.message ?: failure.javaClass.simpleName}。数据库仍保持隔离，可检查备份后重试。"
+                            } finally {
+                                recoveryInProgress = false
+                            }
+                        }
+                    }
+                ) { Text(if (recoveryInProgress) "恢复中…" else "确认恢复并替换") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !recoveryInProgress,
+                    onClick = {
+                        showRecoveryConfirmation = false
+                        pendingRecoveryJson = null
+                        recoveryPreview = null
+                    }
+                ) { Text("取消") }
+            }
+        )
+    }
     }
 }
