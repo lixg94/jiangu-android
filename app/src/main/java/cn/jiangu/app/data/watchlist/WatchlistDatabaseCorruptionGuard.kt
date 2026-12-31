@@ -44,6 +44,15 @@ internal data class WatchlistRollbackBinding(
     val manifestSha256: String
 )
 
+internal data class WatchlistStagingBinding(
+    val incidentId: String,
+    val databaseName: String,
+    val stagingFileName: String,
+    val entryCount: Int,
+    val databaseSha256: String,
+    val backupSha256: String
+)
+
 internal data class WatchlistRecoveryCompletion(
     val incidentId: String,
     val completedAt: String,
@@ -166,6 +175,72 @@ internal class WatchlistDatabaseCorruptionGuard(
                 0
             )
         }
+    }
+
+    /**
+     * Durably binds a closed, independently verified staging database to the active incident.
+     * The backup digest binds the stage to the exact bytes selected during preview/confirmation.
+     */
+    internal fun bindStagingDatabase(
+        incidentId: String,
+        stagingFileName: String,
+        entryCount: Int,
+        databaseSha256: String,
+        backupSha256: String
+    ): WatchlistStagingBinding {
+        require(stagingFileName.endsWith(".recovery-staging.db") &&
+            stagingFileName == File(stagingFileName).name) { "recovery_staging_filename_invalid" }
+        require(entryCount >= 0) { "recovery_staging_entry_count_invalid" }
+        require(databaseSha256.matches(Regex("[0-9a-f]{64}"))) { "recovery_staging_database_digest_invalid" }
+        require(backupSha256.matches(Regex("[0-9a-f]{64}"))) { "recovery_staging_backup_digest_invalid" }
+        check(marker.isFile) { "incident_marker_missing" }
+        val current = JSONObject(marker.readText(Charsets.UTF_8))
+        check(current.optString("incidentId") == incidentId) { "incident_id_mismatch" }
+        check(current.optString("status") == "recovery_in_progress") {
+            "recovery_staging_binding_requires_recovery_in_progress"
+        }
+        require(UUID.fromString(incidentId).toString() == incidentId) {
+            "recovery_staging_incident_id_invalid"
+        }
+        check(!current.has("stagingFileName") && !current.has("stagingEntryCount") &&
+            !current.has("stagingDatabaseSha256") && !current.has("stagingBackupSha256")) {
+            "recovery_staging_binding_already_exists"
+        }
+        current.put("stagingFileName", stagingFileName)
+        current.put("stagingEntryCount", entryCount)
+        current.put("stagingDatabaseSha256", databaseSha256)
+        current.put("stagingBackupSha256", backupSha256)
+        current.put("updatedAt", Instant.now().toString())
+        persistMarker(current, incidentId)
+        return readStagingBinding() ?: error("recovery_staging_binding_missing_after_persist")
+    }
+
+    /** Reads the durable staging identity; partial or unsafe marker fields fail closed. */
+    internal fun readStagingBinding(): WatchlistStagingBinding? {
+        check(marker.isFile) { "incident_marker_missing" }
+        val current = JSONObject(marker.readText(Charsets.UTF_8))
+        check(current.optString("status") == "recovery_in_progress") {
+            "recovery_staging_binding_requires_recovery_in_progress"
+        }
+        val keys = listOf("stagingFileName", "stagingEntryCount", "stagingDatabaseSha256", "stagingBackupSha256")
+        val present = keys.count { current.has(it) }
+        if (present == 0) return null
+        check(present == keys.size) { "recovery_staging_binding_incomplete" }
+        val incidentId = current.getString("incidentId")
+        check(UUID.fromString(incidentId).toString() == incidentId) { "recovery_staging_incident_id_invalid" }
+        val fileName = current.getString("stagingFileName")
+        check(fileName.endsWith(".recovery-staging.db") && fileName == File(fileName).name) {
+            "recovery_staging_filename_invalid"
+        }
+        val count = current.getInt("stagingEntryCount")
+        check(count >= 0) { "recovery_staging_entry_count_invalid" }
+        val databaseDigest = current.getString("stagingDatabaseSha256")
+        val backupDigest = current.getString("stagingBackupSha256")
+        check(databaseDigest.matches(Regex("[0-9a-f]{64}"))) { "recovery_staging_database_digest_invalid" }
+        check(backupDigest.matches(Regex("[0-9a-f]{64}"))) { "recovery_staging_backup_digest_invalid" }
+        return WatchlistStagingBinding(
+            incidentId, databaseName, fileName, count, databaseDigest, backupDigest
+        )
     }
 
     /**
