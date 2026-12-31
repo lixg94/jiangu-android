@@ -3,6 +3,8 @@ package cn.jiangu.app.data.watchlist
 import android.content.Context
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.system.Os
+import android.system.OsConstants
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -32,6 +34,16 @@ data class WatchlistCorruptionIncidentStatus(
     val status: String,
     val incidentDirectory: String?,
     val failureType: String?
+)
+
+internal data class WatchlistRecoveryCompletion(
+    val incidentId: String,
+    val completedAt: String,
+    val databaseName: String,
+    val databaseSha256: String,
+    val backupSha256: String,
+    val entryCount: Int,
+    val schemaVersion: Int
 )
 
 internal class WatchlistDatabaseCorruptionGuard(
@@ -179,6 +191,110 @@ internal class WatchlistDatabaseCorruptionGuard(
             ?: error("incident_marker_missing_after_transition")
     }
 
+    /**
+     * Retires quarantine only after the coordinator has independently verified the promoted
+     * database and moved the incident marker to "recovered". A durable completion record is
+     * committed before marker deletion. If deletion or directory sync fails, quarantine remains.
+     *
+     * The operation is idempotent after a process death between marker deletion and caller
+     * acknowledgement: an absent marker is accepted only when the exact completion record exists.
+     */
+    internal fun finalizeRecoveredIncident(
+        completion: WatchlistRecoveryCompletion
+    ): WatchlistRecoveryCompletion {
+        require(completion.incidentId.isNotBlank()) { "incident_id_missing" }
+        require(completion.databaseName == databaseName) { "recovery_database_name_mismatch" }
+        require(completion.databaseSha256.matches(Regex("[0-9a-f]{64}"))) {
+            "recovery_database_digest_invalid"
+        }
+        require(completion.backupSha256.matches(Regex("[0-9a-f]{64}"))) {
+            "recovery_backup_digest_invalid"
+        }
+        require(completion.entryCount >= 0 && completion.schemaVersion > 0) {
+            "recovery_completion_metadata_invalid"
+        }
+        Instant.parse(completion.completedAt)
+
+        val recordFile = completionRecordFile(completion.incidentId)
+        if (!marker.exists()) {
+            val existing = readCompletion(recordFile)
+            check(existing == completion) { "recovery_completion_record_missing_or_mismatched" }
+            corruptionObserved = false
+            return existing
+        }
+
+        val current = JSONObject(marker.readText(Charsets.UTF_8))
+        check(current.optString("incidentId") == completion.incidentId) {
+            "incident_id_mismatch"
+        }
+        check(current.optString("status") == "recovered") {
+            "incident_not_recovered"
+        }
+
+        val existing = if (recordFile.isFile) readCompletion(recordFile) else null
+        if (existing != null) {
+            check(existing == completion) { "recovery_completion_record_mismatch" }
+        } else {
+            val json = completion.toJson()
+            val temporary = File(recordFile.parentFile, "${recordFile.name}.tmp")
+            writeAndSync(temporary, json.toByteArray(Charsets.UTF_8))
+            Files.move(
+                temporary.toPath(),
+                recordFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE
+            )
+            syncDirectory(recordFile.parentFile!!)
+        }
+
+        check(marker.delete()) { "incident_marker_retirement_failed" }
+        syncDirectory(marker.parentFile!!)
+        corruptionObserved = false
+        return completion
+    }
+
+    private fun readCompletion(file: File): WatchlistRecoveryCompletion {
+        check(file.isFile) { "recovery_completion_record_missing" }
+        val json = JSONObject(file.readText(Charsets.UTF_8))
+        return WatchlistRecoveryCompletion(
+            incidentId = json.getString("incidentId"),
+            completedAt = json.getString("completedAt"),
+            databaseName = json.getString("databaseName"),
+            databaseSha256 = json.getString("databaseSha256"),
+            backupSha256 = json.getString("backupSha256"),
+            entryCount = json.getInt("entryCount"),
+            schemaVersion = json.getInt("schemaVersion")
+        )
+    }
+
+    private fun WatchlistRecoveryCompletion.toJson(): JSONObject = JSONObject()
+        .put("incidentId", incidentId)
+        .put("completedAt", completedAt)
+        .put("databaseName", databaseName)
+        .put("databaseSha256", databaseSha256)
+        .put("backupSha256", backupSha256)
+        .put("entryCount", entryCount)
+        .put("schemaVersion", schemaVersion)
+
+    private fun completionRecordFile(incidentId: String): File {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(incidentId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return File(marker.parentFile, "$databaseName.recovery-completion-$digest.json")
+    }
+
+    private fun syncDirectory(directory: File) {
+        val descriptor = Os.open(
+            directory.absolutePath,
+            OsConstants.O_RDONLY or OsConstants.O_DIRECTORY,
+            0
+        )
+        try {
+            Os.fsync(descriptor)
+        } finally {
+            Os.close(descriptor)
+        }
+    }
+
     fun assertAvailable() {
         check(!isQuarantined()) {
             "The local watchlist database is quarantined after a corruption event. " +
@@ -308,6 +424,7 @@ internal class WatchlistDatabaseCorruptionGuard(
             StandardCopyOption.ATOMIC_MOVE,
             StandardCopyOption.REPLACE_EXISTING
         )
+        syncDirectory(marker.parentFile!!)
     }
 
     private fun writeAndSync(file: File, bytes: ByteArray) {
