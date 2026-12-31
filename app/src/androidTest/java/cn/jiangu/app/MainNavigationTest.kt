@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cn.jiangu.app.ui.JianguApp
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,7 +132,7 @@ class IncidentVerificationTest {
         }
 
         incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
-        incidentRule.onNodeWithText("选择备份并恢复数据库").assertDoesNotExist()
+        assertEquals(0, incidentRule.onAllNodesWithText("选择备份并恢复数据库").fetchSemanticsNodes().size)
         incidentRule.onNodeWithText("验证事故副本").performClick()
         incidentRule.waitUntil(timeoutMillis = 5_000) { verificationCalls.get() == 1 }
         incidentRule.onNodeWithText(
