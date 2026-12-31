@@ -99,6 +99,7 @@ fun JianguApp(
     val scope = rememberCoroutineScope()
     var verificationInProgress by remember { mutableStateOf(false) }
     var verificationMessage by remember { mutableStateOf<String?>(null) }
+    var incidentCopyVerified by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var recoveryInProgress by remember { mutableStateOf(false) }
     var recoveryMessage by remember { mutableStateOf<String?>(null) }
@@ -172,12 +173,14 @@ fun JianguApp(
                                             val result = withContext(Dispatchers.IO) {
                                                 onVerifyCorruptionIncidentCopy()
                                             }
+                                            incidentCopyVerified = result.verified
                                             verificationMessage = if (result.verified) {
                                                 "事故副本已验证：${result.verifiedFiles} 个文件的长度与 SHA-256 校验通过。"
                                             } else {
                                                 "副本验证失败：${result.failureReason ?: "原因未知"}。数据库继续保持隔离。"
                                             }
                                         } catch (failure: Exception) {
+                                            incidentCopyVerified = false
                                             verificationMessage = "副本验证失败：${failure.message ?: failure.javaClass.simpleName}。数据库继续保持隔离。"
                                         } finally {
                                             verificationInProgress = false
@@ -191,7 +194,8 @@ fun JianguApp(
                         verificationMessage?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (corruptionStatus.status in setOf("preserved", "recovery_failed", "recovery_in_progress")) {
+                        if (corruptionStatus.status in setOf("recovery_failed", "recovery_in_progress") ||
+                            (corruptionStatus.status == "preserved" && incidentCopyVerified)) {
                             Button(
                                 enabled = !recoveryInProgress,
                                 onClick = { recoveryFileLauncher.launch(arrayOf("application/json")) }
