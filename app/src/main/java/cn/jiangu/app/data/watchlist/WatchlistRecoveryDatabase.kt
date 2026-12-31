@@ -181,6 +181,58 @@ internal object WatchlistRecoveryDatabase {
         }
     }
 
+    /**
+     * Reopens a published but not-yet-bound stage after process death. The orphan filename
+     * is not trusted: the closed database is independently checked against the exact validated
+     * backup snapshot before its digest can be persisted in the incident marker.
+     */
+    fun loadAndVerifyUnbound(
+        context: Context,
+        stagingDatabaseName: String,
+        backup: ValidatedWatchlistBackup
+    ): StagedDatabase {
+        require(stagingDatabaseName.endsWith(".recovery-staging.db") &&
+            stagingDatabaseName == File(stagingDatabaseName).name) {
+            "Recovery staging database name is invalid"
+        }
+        val file = context.applicationContext.getDatabasePath(stagingDatabaseName).canonicalFile
+        val databaseDirectory = context.applicationContext.getDatabasePath(stagingDatabaseName).parentFile?.canonicalFile
+            ?: error("Recovery staging database directory is missing")
+        require(file.parentFile == databaseDirectory && file.isFile && file.length() > 0L) {
+            "Recovery staging database is missing or outside the database directory"
+        }
+        val staged = StagedDatabase(file, backup.entries.size, sha256(file))
+        verifyClosedStagingDatabase(staged, backup)
+        return staged
+    }
+
+    /** Reloads a marker-bound stage after process recreation and re-verifies exact contents. */
+    fun loadAndVerifyBound(
+        context: Context,
+        guard: WatchlistDatabaseCorruptionGuard,
+        backup: ValidatedWatchlistBackup,
+        expectedBackupSha256: String
+    ): StagedDatabase {
+        require(expectedBackupSha256.matches(Regex("[0-9a-f]{64}"))) {
+            "Recovery backup digest is invalid"
+        }
+        val binding = guard.readStagingBinding() ?: error("Recovery staging binding is missing")
+        check(binding.databaseName == WatchlistDatabase.DATABASE_NAME) {
+            "Recovery staging database binding mismatch"
+        }
+        check(binding.entryCount == backup.entries.size &&
+            binding.backupSha256 == expectedBackupSha256) {
+            "Recovery staging binding does not match the confirmed backup"
+        }
+        val staged = StagedDatabase(
+            context.applicationContext.getDatabasePath(binding.stagingFileName).canonicalFile,
+            binding.entryCount,
+            binding.databaseSha256
+        )
+        verifyClosedStagingDatabase(staged, backup)
+        return staged
+    }
+
     private class StagingHelper(
         context: Context,
         name: String
