@@ -159,7 +159,7 @@ jobs:
           QA_KEYSTORE_PASSWORD: ${{ secrets.QA_KEYSTORE_PASSWORD }}
           QA_KEY_ALIAS: ${{ secrets.QA_KEY_ALIAS }}
           QA_KEY_PASSWORD: ${{ secrets.QA_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --dependency-verification=strict :app:assembleQa
+        run: ./gradlew --no-daemon --dependency-verification=strict :app:assembleQa :app:assembleQaAndroidTest
 
       - name: Delete temporary QA keystore
         if: always()
@@ -170,5 +170,13 @@ jobs:
         with:
           name: android-qa-apk-${{ github.sha }}
           path: app/build/outputs/apk/qa/app-qa.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload QA instrumentation APK for isolated recovery fixture controls
+        uses: actions/upload-artifact@ea165f8d65b75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-qa-instrumentation-apk-${{ github.sha }}
+          path: app/build/outputs/apk/androidTest/qa/app-qa-androidTest.apk
           if-no-files-found: error
           retention-days: 14
