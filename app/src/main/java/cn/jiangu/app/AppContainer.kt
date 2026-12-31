@@ -2,6 +2,7 @@ package cn.jiangu.app
 
 import android.content.Context
 import cn.jiangu.app.data.watchlist.WatchlistDatabase
+import cn.jiangu.app.data.watchlist.WatchlistDatabaseOperationLock
 
 data class WatchlistCorruptionStatus(
     val incidentId: String?,
@@ -77,8 +78,20 @@ class AppContainer(context: Context) {
         WatchlistBackupImportResult(result.importedEntries, result.skippedExistingSecurities)
     }
 
-    private inline fun <T> withDatabase(block: (WatchlistDatabase) -> T): T {
-        val database = WatchlistDatabase(appContext)
-        return try { block(database) } finally { database.close() }
-    }
+    /**
+     * Runs a recovery-only critical section under the same process-wide lock as every
+     * ordinary database helper lifetime. The callback must not leak SQLite handles.
+     */
+    internal fun <T> withWatchlistRecoveryExclusive(block: () -> T): T =
+        WatchlistDatabaseOperationLock.withLock(block)
+
+    private inline fun <T> withDatabase(block: (WatchlistDatabase) -> T): T =
+        WatchlistDatabaseOperationLock.withLock {
+            val database = WatchlistDatabase(appContext)
+            try {
+                block(database)
+            } finally {
+                database.close()
+            }
+        }
 }
