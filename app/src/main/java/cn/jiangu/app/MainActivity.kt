@@ -32,7 +32,12 @@ class MainActivity : ComponentActivity() {
                         onPreviewWatchlistBackupImport = appContainer::previewWatchlistBackupImport,
                         onImportWatchlistBackup = appContainer::importWatchlistBackup,
                         corruptionStatus = corruptionStatus,
-                        onVerifyCorruptionIncidentCopy = appContainer::verifyWatchlistCorruptionIncident
+                        onVerifyCorruptionIncidentCopy = appContainer::verifyWatchlistCorruptionIncident,
+                        onPreviewCorruptionRecovery = appContainer::previewWatchlistCorruptionRecovery,
+                        onRecoverFromCorruptionBackup = appContainer::recoverWatchlistFromBackup,
+                        onRecoveryFinished = {
+                            corruptionStatus = appContainer.readWatchlistCorruptionStatus()
+                        }
                     )
                 }
             }
