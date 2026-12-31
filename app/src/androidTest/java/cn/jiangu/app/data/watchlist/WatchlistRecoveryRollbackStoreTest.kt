@@ -141,4 +141,100 @@ class WatchlistRecoveryRollbackStoreTest {
             cleanup(name, incident)
         }
     }
+
+    @Test fun rollbackBindingSurvivesGuardRecreationAndVerifiesFromMarkerDigest() {
+        val name = databaseName()
+        val incident = incidentId()
+        val source = context.getDatabasePath(name)
+        try {
+            source.parentFile?.mkdirs()
+            source.writeBytes(byteArrayOf(51, 52, 53, 54))
+            writeMarker(name, incident)
+            val captured = WatchlistRecoveryRollbackStore.capture(context, name, incident)
+
+            val firstGuard = WatchlistDatabaseCorruptionGuard(context, name)
+            val binding = firstGuard.bindRollbackCopy(
+                incidentId = incident,
+                directory = captured.directory,
+                fileCount = captured.fileCount,
+                manifestSha256 = captured.manifestSha256
+            )
+            assertEquals(incident, binding.incidentId)
+            assertEquals(name, binding.databaseName)
+            assertEquals(captured.manifestSha256, binding.manifestSha256)
+
+            // A fresh guard/store instance models process recreation: digest comes from marker.
+            val reloaded = WatchlistRecoveryRollbackStore.loadAndVerifyBound(context, name)
+            assertEquals(captured.directory.canonicalFile, reloaded.directory.canonicalFile)
+            assertEquals(captured.manifestSha256, reloaded.manifestSha256)
+            assertEquals(1, reloaded.fileCount)
+        } finally {
+            cleanup(name, incident)
+        }
+    }
+
+    @Test fun markerBoundRollbackDigestRejectsTamperingAfterProcessRecreation() {
+        val name = databaseName()
+        val incident = incidentId()
+        val source = context.getDatabasePath(name)
+        try {
+            source.parentFile?.mkdirs()
+            source.writeBytes(byteArrayOf(61, 62, 63, 64))
+            writeMarker(name, incident)
+            val captured = WatchlistRecoveryRollbackStore.capture(context, name, incident)
+            WatchlistDatabaseCorruptionGuard(context, name).bindRollbackCopy(
+                incidentId = incident,
+                directory = captured.directory,
+                fileCount = captured.fileCount,
+                manifestSha256 = captured.manifestSha256
+            )
+
+            File(captured.directory, name).writeBytes(byteArrayOf(61, 62, 99, 64))
+            assertThrows(IllegalArgumentException::class.java) {
+                WatchlistRecoveryRollbackStore.loadAndVerifyBound(context, name)
+            }
+            assertTrue(source.readBytes().contentEquals(byteArrayOf(61, 62, 63, 64)))
+        } finally {
+            cleanup(name, incident)
+        }
+    }
+
+    @Test fun rollbackBindingRejectsWrongIncidentAndCannotBeOverwritten() {
+        val name = databaseName()
+        val incident = incidentId()
+        val source = context.getDatabasePath(name)
+        try {
+            source.parentFile?.mkdirs()
+            source.writeBytes(byteArrayOf(71, 72, 73))
+            writeMarker(name, incident)
+            val captured = WatchlistRecoveryRollbackStore.capture(context, name, incident)
+            val guard = WatchlistDatabaseCorruptionGuard(context, name)
+
+            assertThrows(IllegalStateException::class.java) {
+                guard.bindRollbackCopy(
+                    incidentId = UUID.randomUUID().toString(),
+                    directory = captured.directory,
+                    fileCount = captured.fileCount,
+                    manifestSha256 = captured.manifestSha256
+                )
+            }
+            guard.bindRollbackCopy(
+                incidentId = incident,
+                directory = captured.directory,
+                fileCount = captured.fileCount,
+                manifestSha256 = captured.manifestSha256
+            )
+            assertThrows(IllegalStateException::class.java) {
+                guard.bindRollbackCopy(
+                    incidentId = incident,
+                    directory = captured.directory,
+                    fileCount = captured.fileCount,
+                    manifestSha256 = captured.manifestSha256
+                )
+            }
+        } finally {
+            cleanup(name, incident)
+        }
+    }
+
 }
