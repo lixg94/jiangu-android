@@ -881,6 +881,86 @@ class WatchlistDatabase private constructor(
                 DATABASE_NAME
             ).verifyIncidentCopy()
 
+        /** Pure recovery preflight: parse and hash the selected bytes without opening SQLite. */
+        fun previewCorruptionRecovery(context: Context, json: String): Triple<String, Int, String> {
+            WatchlistRecoveryBackupPreviewer.create(json).let { preview ->
+                return Triple(preview.createdAt, preview.entryCount, preview.contentSha256)
+            }
+        }
+
+        /**
+         * Recovery orchestration stays inside the data boundary. The caller must invoke this only
+         * after presenting the preview and receiving explicit user confirmation.
+         */
+        fun recoverCorruptionFromBackup(
+            context: Context,
+            confirmedJson: String,
+            expectedBackupSha256: String
+        ): String = withExclusiveOperation {
+            val appContext = context.applicationContext
+            val preview = WatchlistRecoveryBackupPreviewer.create(confirmedJson)
+            check(preview.contentSha256 == expectedBackupSha256) {
+                "recovery_backup_changed_after_preview"
+            }
+            val backup = WatchlistRecoveryBackupPreviewer.validateUnchanged(preview, confirmedJson)
+            val guard = WatchlistDatabaseCorruptionGuard(appContext, DATABASE_NAME)
+            val incident = guard.readIncidentStatus()
+                ?: error("corruption_incident_marker_missing")
+            val incidentId = incident.incidentId
+                ?: error("corruption_incident_id_unreadable")
+            require(UUID.fromString(incidentId).toString() == incidentId) {
+                "corruption_incident_id_invalid"
+            }
+            when (incident.status) {
+                "preserved" -> guard.transitionRecoveryStatus(incidentId, "preserved", "recovery_in_progress")
+                "recovery_failed" -> guard.transitionRecoveryStatus(incidentId, "recovery_failed", "recovery_in_progress")
+                "recovery_in_progress" -> Unit
+                else -> error("corruption_recovery_not_allowed_from_${incident.status}")
+            }
+
+            val rollbackBinding = guard.readRollbackBinding()
+            if (rollbackBinding == null) {
+                val rollback = runCatching {
+                    WatchlistRecoveryRollbackStore.loadAndVerifyUnboundCapture(
+                        appContext, DATABASE_NAME, incidentId
+                    )
+                }.getOrElse {
+                    WatchlistRecoveryRollbackStore.capture(appContext, DATABASE_NAME, incidentId)
+                }
+                guard.bindRollbackCopy(
+                    incidentId, rollback.directory, rollback.fileCount, rollback.manifestSha256
+                )
+            } else {
+                WatchlistRecoveryRollbackStore.loadAndVerifyBound(appContext, DATABASE_NAME)
+            }
+
+            val stagingName = "${incidentId}.recovery-staging.db"
+            val stagingBinding = guard.readStagingBinding()
+            if (stagingBinding == null) {
+                val staged = if (appContext.getDatabasePath(stagingName).exists()) {
+                    WatchlistRecoveryDatabase.loadAndVerifyUnbound(appContext, stagingName, backup)
+                } else {
+                    WatchlistRecoveryDatabase.stage(appContext, stagingName, backup)
+                }
+                guard.bindStagingDatabase(
+                    incidentId, stagingName, staged.entryCount, staged.sha256, preview.contentSha256
+                )
+            } else {
+                check(stagingBinding.incidentId == incidentId &&
+                    stagingBinding.stagingFileName == stagingName &&
+                    stagingBinding.backupSha256 == preview.contentSha256) {
+                    "recovery_staging_binding_does_not_match_confirmed_backup"
+                }
+                WatchlistRecoveryDatabase.loadAndVerifyBound(
+                    appContext, guard, backup, preview.contentSha256
+                )
+            }
+
+            WatchlistRecoveryPromotionCoordinator.promotePreparedRecovery(
+                appContext, DATABASE_NAME, incidentId, preview, confirmedJson
+            ).databaseSha256
+        }
+
         const val DATABASE_NAME = "jiangu-local.db"
         const val DATABASE_VERSION = 4
         const val BACKUP_FORMAT = WatchlistBackupCodec.FORMAT
