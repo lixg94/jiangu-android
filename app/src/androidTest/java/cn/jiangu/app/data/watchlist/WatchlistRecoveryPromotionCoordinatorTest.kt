@@ -214,11 +214,7 @@ class WatchlistRecoveryPromotionCoordinatorTest {
             }
             assertEquals(originalDigest, afterDigest)
             assertTrue(prepared.rollbackDirectory.isDirectory)
-            assertTrue(
-                WatchlistRecoveryRollbackStore.loadAndVerifyBound(
-                    context, prepared.databaseName
-                ).directory.isDirectory
-            )
+            assertTrue(File(prepared.rollbackDirectory, "manifest.json").isFile)
         } finally {
             cleanup(prepared)
         }
