@@ -162,9 +162,13 @@ def wait_for_ui(predicate, description: str) -> ET.Element:
     while time.monotonic() < deadline:
         try:
             root = ui_tree()
+            # An ANR dialog can overlay a hierarchy that already contains
+            # the target text; only accept the state once it is dismissed
+            # and a fresh tree still matches.
+            if dismiss_system_anr(root):
+                continue
             if predicate(root):
                 return root
-            dismiss_system_anr(root)
         except (RuntimeError, ET.ParseError) as exc:
             last_error = exc
         time.sleep(1)
@@ -182,11 +186,23 @@ def tap_navigation_until_state(label: str, predicate, description: str) -> ET.El
     hierarchy before each bounded retry so transient layout/coordinate changes
     cannot turn a stale one-shot tap into a false test failure.
     """
-    attempts = 4
+    # The label can be absent while a system ANR dialog overlays the app
+    # or the first frame is still settling after launch; give those
+    # transient states time to clear instead of burning all attempts in
+    # a few seconds (repeated CI flakes: label not found, ANR dismissed
+    # only at the very end).
+    attempts = 8
     last_error = None
     for attempt in range(1, attempts + 1):
         try:
             root = ui_tree()
+            if dismiss_system_anr(root):
+                last_error = RuntimeError(
+                    f"Navigation label {label!r} blocked by system ANR dialog"
+                )
+                if attempt < attempts:
+                    time.sleep(2)
+                continue
             if predicate(root):
                 return root
             candidates = nodes_for_label(root, label)
@@ -238,7 +254,7 @@ def tap_navigation_until_state(label: str, predicate, description: str) -> ET.El
         except (RuntimeError, ET.ParseError, ValueError) as exc:
             last_error = exc
         if attempt < attempts:
-            time.sleep(1)
+            time.sleep(2)
 
     save_timeout_diagnostics(description, last_error)
     raise AssertionError(
