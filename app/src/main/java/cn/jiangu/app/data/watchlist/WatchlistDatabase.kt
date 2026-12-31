@@ -915,23 +915,26 @@ class WatchlistDatabase private constructor(
                 "preserved" -> guard.transitionRecoveryStatus(incidentId, "preserved", "recovery_in_progress")
                 "recovery_failed" -> guard.transitionRecoveryStatus(incidentId, "recovery_failed", "recovery_in_progress")
                 "recovery_in_progress" -> Unit
+                "recovered" -> Unit
                 else -> error("corruption_recovery_not_allowed_from_${incident.status}")
             }
 
-            val rollbackBinding = guard.readRollbackBinding()
-            if (rollbackBinding == null) {
-                val rollback = runCatching {
-                    WatchlistRecoveryRollbackStore.loadAndVerifyUnboundCapture(
-                        appContext, DATABASE_NAME, incidentId
+            if (incident.status != "recovered") {
+                val rollbackBinding = guard.readRollbackBinding()
+                if (rollbackBinding == null) {
+                    val rollback = runCatching {
+                        WatchlistRecoveryRollbackStore.loadAndVerifyUnboundCapture(
+                            appContext, DATABASE_NAME, incidentId
+                        )
+                    }.getOrElse {
+                        WatchlistRecoveryRollbackStore.capture(appContext, DATABASE_NAME, incidentId)
+                    }
+                    guard.bindRollbackCopy(
+                        incidentId, rollback.directory, rollback.fileCount, rollback.manifestSha256
                     )
-                }.getOrElse {
-                    WatchlistRecoveryRollbackStore.capture(appContext, DATABASE_NAME, incidentId)
+                } else {
+                    WatchlistRecoveryRollbackStore.loadAndVerifyBound(appContext, DATABASE_NAME)
                 }
-                guard.bindRollbackCopy(
-                    incidentId, rollback.directory, rollback.fileCount, rollback.manifestSha256
-                )
-            } else {
-                WatchlistRecoveryRollbackStore.loadAndVerifyBound(appContext, DATABASE_NAME)
             }
 
             val stagingName = "${incidentId}.recovery-staging.db"
