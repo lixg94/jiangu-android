@@ -182,18 +182,18 @@ internal class WatchlistDatabaseCorruptionGuard(
         require(manifestSha256.matches(Regex("[0-9a-f]{64}"))) {
             "rollback_binding_manifest_digest_invalid"
         }
-        val expectedDirectory = File(
-            appContext.noBackupFilesDir,
-            "database-recovery-rollbacks/$databaseName/$incidentId"
-        ).canonicalFile
-        val actualDirectory = directory.canonicalFile
-        require(actualDirectory == expectedDirectory) { "rollback_binding_directory_invalid" }
         check(marker.isFile) { "incident_marker_missing" }
         val current = JSONObject(marker.readText(Charsets.UTF_8))
         check(current.optString("incidentId") == incidentId) { "incident_id_mismatch" }
         check(current.optString("status") == "recovery_in_progress") {
             "rollback_binding_requires_recovery_in_progress"
         }
+        val expectedDirectory = File(
+            appContext.noBackupFilesDir,
+            "database-recovery-rollbacks/$databaseName/$incidentId"
+        ).canonicalFile
+        val actualDirectory = directory.canonicalFile
+        require(actualDirectory == expectedDirectory) { "rollback_binding_directory_invalid" }
         check(
             !current.has("rollbackDirectory") &&
                 !current.has("rollbackFileCount") &&
