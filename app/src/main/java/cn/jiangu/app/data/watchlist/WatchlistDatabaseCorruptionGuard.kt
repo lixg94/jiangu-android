@@ -206,6 +206,16 @@ internal class WatchlistDatabaseCorruptionGuard(
             !current.has("stagingDatabaseSha256") && !current.has("stagingBackupSha256")) {
             "recovery_staging_binding_already_exists"
         }
+        val stagingFile = appContext.getDatabasePath(stagingFileName).canonicalFile
+        val databaseDirectory = appContext.getDatabasePath(databaseName).parentFile?.canonicalFile
+            ?: error("recovery_staging_database_directory_missing")
+        require(stagingFile.parentFile == databaseDirectory && stagingFile.isFile && stagingFile.length() > 0L) {
+            "recovery_staging_file_missing_or_outside_database_directory"
+        }
+        require(listOf("-wal", "-shm", "-journal").none { File(stagingFile.path + it).exists() }) {
+            "recovery_staging_sidecar_present"
+        }
+        check(sha256(stagingFile) == databaseSha256) { "recovery_staging_database_digest_mismatch" }
         current.put("stagingFileName", stagingFileName)
         current.put("stagingEntryCount", entryCount)
         current.put("stagingDatabaseSha256", databaseSha256)
