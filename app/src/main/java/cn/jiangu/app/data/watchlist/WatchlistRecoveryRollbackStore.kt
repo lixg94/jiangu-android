@@ -32,9 +32,7 @@ internal object WatchlistRecoveryRollbackStore {
     private val allowedSuffixes = listOf("", "-wal", "-shm", "-journal")
 
     fun capture(context: Context, databaseName: String, incidentId: String): RollbackCopy {
-        require(databaseName.isNotBlank() && databaseName == File(databaseName).name) {
-            "rollback_database_name_invalid"
-        }
+        requireDatabaseName(databaseName)
         require(UUID.fromString(incidentId).toString() == incidentId) {
             "rollback_incident_id_invalid"
         }
@@ -191,6 +189,12 @@ internal object WatchlistRecoveryRollbackStore {
             "rollback_directory_unexpected_contents"
         }
         return seen.size
+    }
+
+    private fun requireDatabaseName(databaseName: String) {
+        require(databaseName.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) {
+            "rollback_database_name_invalid"
+        }
     }
 
     private fun copyAndSync(source: File, destination: File) {
