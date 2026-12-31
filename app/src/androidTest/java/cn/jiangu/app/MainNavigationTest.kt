@@ -1,6 +1,7 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,9 +9,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Column
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cn.jiangu.app.ui.JianguApp
+import cn.jiangu.app.ui.RecoverySuccessFeedback
 import org.junit.Rule
 import org.junit.Assert.assertEquals
 import java.util.concurrent.atomic.AtomicInteger
@@ -166,6 +172,28 @@ class IncidentVerificationTest {
         ).assertIsDisplayed()
         incidentRule.onNodeWithText("选择备份并恢复数据库").assertDoesNotExist()
         incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertIsDisplayed()
+    }
+
+    @Test
+    fun recoverySuccessDigestRemainsVisibleAfterQuarantineIsRetired() {
+        val digestMessage = "恢复完成，正式数据库 SHA-256：aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        incidentRule.setContent {
+            val snackbarHostState = remember { SnackbarHostState() }
+            Column {
+                RecoverySuccessFeedback(
+                    recoveryMessage = digestMessage,
+                    corruptionStatus = null,
+                    snackbarHostState = snackbarHostState
+                )
+                SnackbarHost(hostState = snackbarHostState)
+            }
+        }
+
+        incidentRule.waitUntil(timeoutMillis = 5_000) {
+            incidentRule.onAllNodesWithText(digestMessage).fetchSemanticsNodes().isNotEmpty()
+        }
+        incidentRule.onNodeWithText(digestMessage).assertIsDisplayed()
+        incidentRule.onNodeWithText("本地数据已隔离，暂不可读写").assertDoesNotExist()
     }
 
 }
