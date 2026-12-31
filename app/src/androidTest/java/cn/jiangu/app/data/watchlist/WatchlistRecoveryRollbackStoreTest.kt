@@ -43,6 +43,12 @@ class WatchlistRecoveryRollbackStoreTest {
             .deleteRecursively()
     }
 
+    @Test fun captureRejectsDatabasePathTraversal() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WatchlistRecoveryRollbackStore.capture(context, "../outside.db", UUID.randomUUID().toString())
+        }
+    }
+
     @Test fun captureCopiesMainDatabaseAndAllPresentSidecarsWithoutChangingSources() {
         val name = databaseName()
         val incident = incidentId()
