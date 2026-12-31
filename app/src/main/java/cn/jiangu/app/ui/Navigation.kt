@@ -286,60 +286,38 @@ fun JianguApp(
             }
         }
     if (showRecoveryConfirmation) {
-        val preview = recoveryPreview
-        AlertDialog(
-            onDismissRequest = {
+        CorruptionRecoveryConfirmationDialog(
+            preview = recoveryPreview,
+            recoveryInProgress = recoveryInProgress,
+            canConfirm = pendingRecoveryJson != null,
+            onDismiss = {
                 if (!recoveryInProgress) {
                     showRecoveryConfirmation = false
                     pendingRecoveryJson = null
                     recoveryPreview = null
                 }
             },
-            title = { Text("确认从备份恢复本地数据库？") },
-            text = {
-                Text(
-                    "备份时间：${preview?.createdAt ?: "未知"}\n" +
-                        "将恢复自选记录：${preview?.entryCount ?: 0} 条。\n" +
-                        "文件 SHA-256：${preview?.contentSha256 ?: "不可用"}\n\n" +
-                        "确认后将先保存并校验当前数据库回滚副本，再创建独立恢复数据库，最后原子替换正式数据库。事故副本与回滚副本会保留。此操作不可自动撤销。"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !recoveryInProgress && pendingRecoveryJson != null && preview != null,
-                    onClick = {
-                        val json = pendingRecoveryJson ?: return@TextButton
-                        val selectedPreview = recoveryPreview ?: return@TextButton
-                        scope.launch {
-                            recoveryInProgress = true
-                            recoveryMessage = "正在准备回滚副本并执行安全恢复…"
-                            try {
-                                val digest = withContext(Dispatchers.IO) {
-                                    onRecoverFromCorruptionBackup(selectedPreview, json)
-                                }
-                                recoveryMessage = "恢复完成，正式数据库 SHA-256：$digest"
-                                pendingRecoveryJson = null
-                                recoveryPreview = null
-                                showRecoveryConfirmation = false
-                                onRecoveryFinished()
-                            } catch (failure: Exception) {
-                                recoveryMessage = "恢复未完成：${failure.message ?: failure.javaClass.simpleName}。数据库仍保持隔离，可检查备份后重试。"
-                            } finally {
-                                recoveryInProgress = false
-                            }
+            onConfirm = {
+                val json = pendingRecoveryJson ?: return@CorruptionRecoveryConfirmationDialog
+                val selectedPreview = recoveryPreview ?: return@CorruptionRecoveryConfirmationDialog
+                scope.launch {
+                    recoveryInProgress = true
+                    recoveryMessage = "正在准备回滚副本并执行安全恢复…"
+                    try {
+                        val digest = withContext(Dispatchers.IO) {
+                            onRecoverFromCorruptionBackup(selectedPreview, json)
                         }
-                    }
-                ) { Text(if (recoveryInProgress) "恢复中…" else "确认恢复并替换") }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !recoveryInProgress,
-                    onClick = {
-                        showRecoveryConfirmation = false
+                        recoveryMessage = "恢复完成，正式数据库 SHA-256：$digest"
                         pendingRecoveryJson = null
                         recoveryPreview = null
+                        showRecoveryConfirmation = false
+                        onRecoveryFinished()
+                    } catch (failure: Exception) {
+                        recoveryMessage = "恢复未完成：${failure.message ?: failure.javaClass.simpleName}。数据库仍保持隔离，可检查备份后重试。"
+                    } finally {
+                        recoveryInProgress = false
                     }
-                ) { Text("取消") }
+                }
             }
         )
     }
