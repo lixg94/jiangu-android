@@ -118,6 +118,25 @@ internal object WatchlistRecoveryRollbackStore {
         }
     }
 
+    /**
+     * Rehydrates the rollback reference from the durable incident marker and verifies it.
+     * This is the process-restart path; callers do not supply or trust an in-memory digest.
+     */
+    fun loadAndVerifyBound(context: Context, databaseName: String): RollbackCopy {
+        requireDatabaseName(databaseName)
+        val guard = WatchlistDatabaseCorruptionGuard(context.applicationContext, databaseName)
+        val binding = guard.readRollbackBinding()
+            ?: error("rollback_binding_missing")
+        val rollback = RollbackCopy(
+            incidentId = binding.incidentId,
+            directory = File(binding.directory),
+            fileCount = binding.fileCount,
+            manifestSha256 = binding.manifestSha256
+        )
+        verify(context, databaseName, rollback)
+        return rollback
+    }
+
     /** Independently verifies the rollback manifest and every copied file without opening SQLite. */
     fun verify(context: Context, databaseName: String, rollback: RollbackCopy): Int {
         require(databaseName.isNotBlank() && databaseName == File(databaseName).name) {
