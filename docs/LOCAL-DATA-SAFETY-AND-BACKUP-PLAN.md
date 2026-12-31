@@ -606,3 +606,41 @@ Implementation gate: this protocol is a design decision only. No official-file p
 - This source change invalidates the previously generated QA instrumentation APK for the new test method. Wait for CI on this commit, then dispatch the protected QA workflow and approve `qa-signing` to generate a fresh pair. Doubao must not attempt to invoke `createNonEmptyWatchlistFixture` from the older artifact.
 - After fresh artifacts are verified, Doubao can execute the non-empty path deterministically: clean QA watchlist → invoke `createNonEmptyWatchlistFixture` → inspect DB/export preconditions → export through real SAF → create preserved incident fixture → verify incident copy → restore via real SAF and explicit confirmation → compare every exported field in the promoted DB/export → check digest/completion record/marker retirement/healthy relaunch/Snackbar visibility.
 - The reset fixture now also removes its own sibling sentinel after asserting it survived, avoiding test-created directory residue.
+
+
+## 2027-01-01 Doubao non-empty SAF recovery and precise-reset device acceptance
+
+### Device, build and evidence identity
+
+- Doubao executed the real-device suite on Xiaomi MI 9 / Android 10 (SDK 29), adb serial `d90497b8`.
+- Source head and both QA APKs correspond to `6b0eeba2bcb88ac88d9f8271461655539c39a15e`.
+- QA app artifact `18343658080`, package `cn.jiangu.app.qa`, APK SHA-256 `9dcb8d05b322af56451890ed2fc613c4ab933d8510a807346e39e399bb31cc2a`.
+- QA instrumentation artifact `18342948259`, package `cn.jiangu.app.qa.test`, target `cn.jiangu.app.qa`, APK SHA-256 `7ba6a5a44625c12198cf820fc9f916bb98ed305578aeafa44450f407dd3ece67`. The DEX entry point `createNonEmptyWatchlistFixture` was verified in this APK before device execution.
+- Evidence archive: [Doubao non-empty recovery device evidence](https://aka.doubaocdn.com/s/KzBM3eMXrV), 2,676,691 bytes, SHA-256 `ccf84373919f493dba8e4a7e26be10b97dc083d754ca3ae91e436094e8afe302`. It contains 44 evidence files (instrumentation output, exported JSON, SQLite copies, field comparison, state/completion snapshots, logcat and package state) and 29 screenshots/UI XML files.
+- Completion report: [Doubao completion report](https://aka.doubaocdn.com/s/2MLyBEAiPE), 17,496 bytes, SHA-256 `f4fa611db47cb67af1039707eb66c8cb22246b4b30029dfe0c576da9aec1e7a2`.
+- Doubao posted the detailed report in [PR #4 comment 8266877313](https://github.com/lixg94/jiangu-android/pull/4#issuecomment-8266877313).
+
+### Device results
+
+1. **Marker-bound precise reset: PASS.** The targeted fixture directory and marker were removed. An unrelated history sentinel, historical incident, historical rollback copies and completion records remained present with unchanged hashes. Active QA database digest remained unchanged; no SQLite `-wal`, `-shm` or `-journal` sidecars were present.
+2. **Non-empty QA fixture: PASS.** The QA-only instrumentation method inserted exactly two deterministic records using the normal database write/outbox path: SSE 600000 浦发银行 and SZSE 000001 平安银行. Both rows had their expected notes, board, ordering and timestamps.
+3. **Real SAF export: PASS.** Exported JSON was 861 bytes, SHA-256 `6e2234664c72a6f3f6bd807fc3d36529f8ca2306af41da3b66a1be2f1aafd535`, and contained two entries with all ten expected fields.
+4. **Real SAF picker and explicit recovery confirmation: PASS.** The actual Android DocumentsUI picker selected the 861-byte backup. The confirmation preview showed two records and the expected backup digest; the active database was unchanged before confirmation.
+5. **Promotion, digest and durable completion: PASS.** The promoted official database SHA-256 was `0348b34b4745f1643249260b2c79831e420ebae6499c3c08e217579ef8db0967`, matching the success Snackbar. Marker was retired; completion record bound the backup and database digests, recorded entryCount=2 and schemaVersion=4. Incident and rollback copies remained preserved.
+6. **Field-level and SQLite verification: PASS.** Both records matched across `id`, `securityId`, `symbol`, `securityName`, `exchange`, `board`, `note`, `sortOrder`, `createdAt` and `updatedAt`; `ALL_FIELDS_MATCH=True`. `PRAGMA integrity_check=ok`, `user_version=4`, active row count=2.
+7. **Cold launch and crash checks: PASS.** QA app cold-launched healthy without quarantine banner; marker remained absent and DB digest remained stable. Logcat reported zero fatal exceptions, AndroidRuntime errors, QA ANRs or fatal signals.
+8. **Production-data safety: PASS (reported by Doubao).** Only QA package and test package were installed/operated. Production package `cn.jiangu.app` was not uninstalled, cleared or force-stopped; its version and install timestamps were unchanged.
+
+### Independent source review: remaining user-facing gap
+
+- The device report explicitly notes that after the two rows were created and again after recovery, the 自选 screen still displayed “还没有添加自选证券”, although the SQLite database and exported JSON both contained two rows.
+- I inspected `app/src/main/java/cn/jiangu/app/ui/screens/MainScreens.kt` at this source head. `WatchlistScreen()` unconditionally renders the `EmptyState` component and does not read or observe the watchlist database. `AppContainer.kt` currently exposes backup export/import operations but no watchlist-list observation to this screen.
+- Therefore this is not merely an unverified transient refresh: the current 自选 screen is a placeholder and cannot display restored rows. Data-layer recovery and persistence are verified, but user-visible end-to-end restoration into the 自选 UI is not complete.
+- Follow-up implementation gate: connect the 自选 screen to the persisted watchlist query/state, render the two restored securities, and add automated UI coverage for non-empty and empty states. Then run CI and a focused QA device retest confirming both securities appear after restore and after cold launch.
+- Do not weaken the recovery/data-layer PASS results, but do not describe the whole user-facing recovery feature as fully accepted until the watchlist UI gap is closed.
+
+### Acceptance decision and governance
+
+- **Accept:** precise QA fixture reset isolation; non-empty SAF export; real SAF selection and explicit recovery; two-row database promotion; all-field equality; SQLite integrity/schema; completion digest and marker retirement; healthy cold launch; preservation of production package/data (based on Doubao's device evidence).
+- **Remain open:** user-visible 自选 list integration described above. Overall feature remains **partially accepted**, not fully accepted, until the 自选 UI reads and displays persisted records and passes focused UI/device verification.
+- This device test report does not modify the app source. PR #4 remains Draft/Open and unmerged; do not merge as part of this acceptance update.
