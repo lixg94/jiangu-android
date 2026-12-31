@@ -77,8 +77,12 @@ internal object WatchlistRecoveryDatabase {
     ) {
         val file = staged.file.canonicalFile
         require(file.isFile) { "Recovery staging database is missing" }
-        require(file.name.endsWith(".recovery-staging.db")) {
-            "Recovery verifier accepts only dedicated staging database files"
+        require(
+            file.name.endsWith(".recovery-staging.db") ||
+                file.name == WatchlistDatabase.DATABASE_NAME ||
+                file.name.matches(Regex("promoted-[A-Za-z0-9-]+\\.db"))
+        ) {
+            "Recovery verifier accepts only staging or explicitly named promoted database files"
         }
         val sidecars = listOf("-wal", "-shm", "-journal").map { File(file.path + it) }
         check(sidecars.none { it.exists() }) {
