@@ -127,6 +127,67 @@ class CorruptionRecoveryFileFlowTest {
     }
 
     @Test
+    fun failedRecoveryKeepsConfirmationOpenAndAllowsSuccessfulRetry() {
+        val json = """{"format":"jiangu-watchlist-backup","version":1,"entries":[]}"""
+        val file = createBackupFile(json)
+        val picker = FakeRecoveryDocumentPicker(Uri.fromFile(file))
+        val recoveryCalls = AtomicInteger()
+        val finishedCalls = AtomicInteger()
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker.owner) {
+                JianguApp(
+                    corruptionStatus = recoveryFailedStatus(),
+                    onPreviewCorruptionRecovery = {
+                        WatchlistCorruptionRecoveryPreview(
+                            createdAt = "2026-12-31T08:00:00Z",
+                            entryCount = 0,
+                            contentSha256 = "preview-sha"
+                        )
+                    },
+                    onRecoverFromCorruptionBackup = { _, _ ->
+                        if (recoveryCalls.incrementAndGet() == 1) {
+                            throw IllegalStateException("injected promotion failure")
+                        }
+                        "official-db-sha-after-retry"
+                    },
+                    onRecoveryFinished = { finishedCalls.incrementAndGet() }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("选择备份并恢复数据库").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("确认从备份恢复本地数据库？")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("确认恢复并替换").performClick()
+        composeRule.waitUntil(5_000) { recoveryCalls.get() == 1 }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("恢复未完成：injected promotion failure", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // A failed attempt must leave the selected backup and confirmation dialog available.
+        composeRule.onNodeWithText("确认从备份恢复本地数据库？").assertIsDisplayed()
+        composeRule.onNodeWithText("确认恢复并替换").assertIsDisplayed()
+        assertEquals(0, finishedCalls.get())
+
+        composeRule.onNodeWithText("确认恢复并替换").performClick()
+        composeRule.waitUntil(5_000) {
+            recoveryCalls.get() == 2 && finishedCalls.get() == 1
+        }
+
+        composeRule.onNodeWithText(
+            "恢复完成，正式数据库 SHA-256：official-db-sha-after-retry"
+        ).assertIsDisplayed()
+        assertEquals(2, recoveryCalls.get())
+        assertEquals(1, finishedCalls.get())
+        file.delete()
+    }
+
+    @Test
     fun oversizedSelectedBackupIsRejectedBeforePreview() {
         val file = createBackupFileOfSize(10 * 1024 * 1024 + 1)
         val picker = FakeRecoveryDocumentPicker(Uri.fromFile(file))
