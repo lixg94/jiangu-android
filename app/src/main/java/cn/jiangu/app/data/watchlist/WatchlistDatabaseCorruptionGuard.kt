@@ -237,7 +237,7 @@ internal class WatchlistDatabaseCorruptionGuard(
         } else {
             val json = completion.toJson()
             val temporary = File(recordFile.parentFile, "${recordFile.name}.tmp")
-            writeAndSync(temporary, json.toByteArray(Charsets.UTF_8))
+            writeAndSync(temporary, json.toString().toByteArray(Charsets.UTF_8))
             Files.move(
                 temporary.toPath(),
                 recordFile.toPath(),
@@ -285,7 +285,7 @@ internal class WatchlistDatabaseCorruptionGuard(
     private fun syncDirectory(directory: File) {
         val descriptor = Os.open(
             directory.absolutePath,
-            OsConstants.O_RDONLY or OsConstants.O_DIRECTORY,
+            OsConstants.O_RDONLY,
             0
         )
         try {
