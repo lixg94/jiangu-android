@@ -99,7 +99,8 @@ fun JianguApp(
     val scope = rememberCoroutineScope()
     var verificationInProgress by remember { mutableStateOf(false) }
     var verificationMessage by remember { mutableStateOf<String?>(null) }
-    var incidentCopyVerified by remember { mutableStateOf(false) }
+    var verifiedIncidentId by remember { mutableStateOf<String?>(null) }
+    val incidentCopyVerified = corruptionStatus?.incidentId != null && verifiedIncidentId == corruptionStatus.incidentId
     val context = LocalContext.current
     var recoveryInProgress by remember { mutableStateOf(false) }
     var recoveryMessage by remember { mutableStateOf<String?>(null) }
@@ -173,14 +174,14 @@ fun JianguApp(
                                             val result = withContext(Dispatchers.IO) {
                                                 onVerifyCorruptionIncidentCopy()
                                             }
-                                            incidentCopyVerified = result.verified
+                                            verifiedIncidentId = if (result.verified) corruptionStatus?.incidentId else null
                                             verificationMessage = if (result.verified) {
                                                 "事故副本已验证：${result.verifiedFiles} 个文件的长度与 SHA-256 校验通过。"
                                             } else {
                                                 "副本验证失败：${result.failureReason ?: "原因未知"}。数据库继续保持隔离。"
                                             }
                                         } catch (failure: Exception) {
-                                            incidentCopyVerified = false
+                                            verifiedIncidentId = null
                                             verificationMessage = "副本验证失败：${failure.message ?: failure.javaClass.simpleName}。数据库继续保持隔离。"
                                         } finally {
                                             verificationInProgress = false
