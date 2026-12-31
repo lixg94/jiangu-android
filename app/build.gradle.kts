@@ -22,7 +22,13 @@ android {
             // The CI workflow supplies these values from protected repository
             // Actions Secrets. Never commit the keystore or credentials.
             val keystorePath = providers.environmentVariable("QA_KEYSTORE_PATH").orNull
-            if (keystorePath != null) {
+            if (keystorePath == null) {
+                // No protected QA keystore (ordinary CI): fall back to the
+                // debug identity so the qa variant and its instrumentation
+                // APK can be built and installed on the emulator. The
+                // protected qa-signing job always supplies the stable key.
+                initWith(getByName("debug"))
+            } else {
                 storeFile = file(keystorePath)
                 storePassword = providers.environmentVariable("QA_KEYSTORE_PASSWORD").orNull
                 keyAlias = providers.environmentVariable("QA_KEY_ALIAS").orNull
@@ -42,6 +48,10 @@ android {
             matchingFallbacks += listOf("debug")
         }
     }
+
+    // Instrumentation tests target the co-installable qa variant
+    // (cn.jiangu.app.qa), not the production package.
+    testBuildType = "qa"
 
     buildFeatures { compose = true }
 
