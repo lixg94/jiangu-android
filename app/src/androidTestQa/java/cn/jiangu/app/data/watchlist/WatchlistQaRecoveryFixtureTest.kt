@@ -1,6 +1,10 @@
 package cn.jiangu.app.data.watchlist
 
 import android.content.Context
+import cn.jiangu.app.domain.model.Exchange
+import cn.jiangu.app.domain.model.Security
+import cn.jiangu.app.domain.model.SecurityId
+import cn.jiangu.app.domain.model.WatchlistEntry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -171,6 +175,61 @@ class WatchlistQaRecoveryFixtureTest {
             val file = File(liveDatabase.path + suffix)
             assertTrue("Live SQLite sidecar changed: $suffix",
                 if (digest == null) !file.exists() else file.isFile && sha256(file) == digest)
+        }
+        check(sibling.delete()) { "qa_fixture_sibling_sentinel_cleanup_failed" }
+    }
+
+    @Test
+    fun createNonEmptyWatchlistFixture() {
+        val app = requireQaContext(context)
+        val database = WatchlistDatabase(app)
+        try {
+            check(database.getActiveEntries().isEmpty()) {
+                "qa_non_empty_fixture_requires_empty_watchlist"
+            }
+            val createdAt = Instant.parse("2027-01-01T00:00:00Z")
+            val fixtures = listOf(
+                WatchlistEntry(
+                    id = UUID.fromString("10000000-0000-4000-8000-000000000001"),
+                    security = Security(
+                        id = SecurityId("SSE:600000"),
+                        symbol = "600000",
+                        name = "浦发银行",
+                        exchange = Exchange.SSE,
+                        board = "主板"
+                    ),
+                    note = "QA恢复校验-银行样例A",
+                    sortOrder = 10L,
+                    createdAt = createdAt,
+                    updatedAt = createdAt
+                ),
+                WatchlistEntry(
+                    id = UUID.fromString("10000000-0000-4000-8000-000000000002"),
+                    security = Security(
+                        id = SecurityId("SZSE:000001"),
+                        symbol = "000001",
+                        name = "平安银行",
+                        exchange = Exchange.SZSE,
+                        board = "主板"
+                    ),
+                    note = "QA恢复校验-银行样例B",
+                    sortOrder = 20L,
+                    createdAt = createdAt,
+                    updatedAt = createdAt
+                )
+            )
+            fixtures.forEach(database::insertEntryAndOutbox)
+            val active = database.getActiveEntries()
+            check(active == fixtures) { "qa_non_empty_fixture_database_verification_failed" }
+            val exported = JSONObject(database.exportBackupJson())
+            val entries = exported.getJSONArray("entries")
+            check(entries.length() == 2) { "qa_non_empty_fixture_export_count_mismatch" }
+            check(entries.getJSONObject(0).getString("symbol") == "600000")
+            check(entries.getJSONObject(1).getString("symbol") == "000001")
+            check(entries.getJSONObject(0).getString("note") == "QA恢复校验-银行样例A")
+            check(entries.getJSONObject(1).getString("note") == "QA恢复校验-银行样例B")
+        } finally {
+            database.close()
         }
     }
 
