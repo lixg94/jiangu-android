@@ -94,4 +94,7 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // Instrumentation tests run against the qa variant (testBuildType),
+    // so the Compose test activity manifest must be in qa too.
+    qaImplementation("androidx.compose.ui:ui-test-manifest")
 }
