@@ -912,7 +912,12 @@ class WatchlistDatabase private constructor(
                 "corruption_incident_id_invalid"
             }
             when (incident.status) {
-                "preserved" -> guard.transitionRecoveryStatus(incidentId, "preserved", "recovery_in_progress")
+                "preserved" -> {
+                    check(guard.verifyIncidentCopy().verified) {
+                        "recovery_requires_verified_incident_copy"
+                    }
+                    guard.transitionRecoveryStatus(incidentId, "preserved", "recovery_in_progress")
+                }
                 "recovery_failed" -> guard.transitionRecoveryStatus(incidentId, "recovery_failed", "recovery_in_progress")
                 "recovery_in_progress" -> Unit
                 "recovered" -> Unit
