@@ -16,10 +16,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +55,21 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 private const val MAX_CORRUPTION_RECOVERY_BACKUP_BYTES = 10 * 1024 * 1024
+
+
+@Composable
+internal fun RecoverySuccessFeedback(
+    recoveryMessage: String?,
+    corruptionStatus: WatchlistCorruptionStatus?,
+    snackbarHostState: SnackbarHostState
+) {
+    LaunchedEffect(recoveryMessage, corruptionStatus) {
+        val message = recoveryMessage
+        if (corruptionStatus == null && message?.startsWith("恢复完成，正式数据库 SHA-256：") == true) {
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+}
 
 @Serializable
 data object MarketRoute
@@ -99,6 +117,7 @@ fun JianguApp(
     onRecoveryFinished: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
+    val recoverySnackbarHostState = remember { SnackbarHostState() }
     var verificationInProgress by remember { mutableStateOf(false) }
     var verificationMessage by remember { mutableStateOf<String?>(null) }
     var verifiedIncidentId by remember { mutableStateOf<String?>(null) }
@@ -150,7 +169,10 @@ fun JianguApp(
     val currentDestination = backStackEntry?.destination
     val isSecurityDetail = currentDestination?.hasRoute<SecurityDetailRoute>() == true
 
+    RecoverySuccessFeedback(recoveryMessage, corruptionStatus, recoverySnackbarHostState)
+
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = recoverySnackbarHostState) },
         topBar = {
             if (corruptionStatus != null) {
                 Card(
