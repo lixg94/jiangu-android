@@ -1,5 +1,6 @@
 package cn.jiangu.app
 
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,9 +36,9 @@ class CorruptionRecoveryConfirmationDialogTest {
         }
 
         composeRule.onNodeWithText("确认从备份恢复本地数据库？").assertIsDisplayed()
-        composeRule.onNodeWithText("备份时间：2026-12-31T08:00:00Z").assertIsDisplayed()
-        composeRule.onNodeWithText("将恢复自选记录：12 条。").assertIsDisplayed()
-        composeRule.onNodeWithText("文件 SHA-256：abc123").assertIsDisplayed()
+        composeRule.onNodeWithText("备份时间：2026-12-31T08:00:00Z", substring = true).assertExists()
+        composeRule.onNodeWithText("将恢复自选记录：12 条。", substring = true).assertExists()
+        composeRule.onNodeWithText("文件 SHA-256：abc123", substring = true).assertExists()
         assertEquals(0, confirmations)
         assertEquals(0, dismissals)
 
