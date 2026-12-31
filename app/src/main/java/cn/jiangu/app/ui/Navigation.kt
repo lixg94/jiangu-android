@@ -45,7 +45,7 @@ import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
 import cn.jiangu.app.WatchlistCorruptionStatus
 import cn.jiangu.app.WatchlistIncidentVerification
-import cn.jiangu.app.data.watchlist.WatchlistRecoveryBackupPreview
+import cn.jiangu.app.WatchlistCorruptionRecoveryPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,7 +88,7 @@ fun JianguApp(
     onVerifyCorruptionIncidentCopy: () -> WatchlistIncidentVerification = {
         error("Incident verification is not configured")
     },
-    onPreviewCorruptionRecovery: (String) -> WatchlistRecoveryBackupPreview = {
+    onPreviewCorruptionRecovery: (String) -> WatchlistCorruptionRecoveryPreview = {
         error("Recovery preview is not configured")
     },
     onRecoverFromCorruptionBackup: (WatchlistRecoveryBackupPreview, String) -> String = { _, _ ->
