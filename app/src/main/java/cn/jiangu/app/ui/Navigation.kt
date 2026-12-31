@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
+private const val MAX_CORRUPTION_RECOVERY_BACKUP_BYTES = 10 * 1024 * 1024
+
 @Serializable
 data object MarketRoute
 
@@ -115,9 +117,21 @@ fun JianguApp(
                 recoveryMessage = "正在读取并校验恢复备份…"
                 try {
                     val json = withContext(Dispatchers.IO) {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("无法读取备份文件")
-                        require(bytes.size <= 10 * 1024 * 1024) { "备份文件不能超过 10 MB" }
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var totalBytes = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                totalBytes += count
+                                require(totalBytes <= MAX_CORRUPTION_RECOVERY_BACKUP_BYTES) {
+                                    "备份文件不能超过 10 MB"
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("无法读取备份文件")
                         bytes.toString(Charsets.UTF_8)
                     }
                     val preview = withContext(Dispatchers.IO) { onPreviewCorruptionRecovery(json) }
