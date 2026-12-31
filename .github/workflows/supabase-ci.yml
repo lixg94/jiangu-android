@@ -2,7 +2,7 @@ name: Supabase Database CI
 
 on:
   push:
-    branches: [main, integration/foundations-ci]
+    branches: [main]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-ci.yml"
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: supabase-ci-${{ github.workflow }}-${{ github.ref }}
+  group: supabase-ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
