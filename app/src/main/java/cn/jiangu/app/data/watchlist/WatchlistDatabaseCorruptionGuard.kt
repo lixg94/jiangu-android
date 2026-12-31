@@ -196,8 +196,8 @@ internal class WatchlistDatabaseCorruptionGuard(
         check(marker.isFile) { "incident_marker_missing" }
         val current = JSONObject(marker.readText(Charsets.UTF_8))
         check(current.optString("incidentId") == incidentId) { "incident_id_mismatch" }
-        check(current.optString("status") == "recovery_in_progress") {
-            "recovery_staging_binding_requires_recovery_in_progress"
+        check(current.optString("status") in setOf("recovery_in_progress", "recovered")) {
+            "recovery_staging_binding_requires_active_recovery"
         }
         require(UUID.fromString(incidentId).toString() == incidentId) {
             "recovery_staging_incident_id_invalid"
@@ -440,6 +440,13 @@ internal class WatchlistDatabaseCorruptionGuard(
         syncDirectory(marker.parentFile!!)
         corruptionObserved = false
         return completion
+    }
+
+    /** Returns the durable completion record so a process restart can resume retirement exactly. */
+    internal fun readRecoveryCompletion(incidentId: String): WatchlistRecoveryCompletion? {
+        require(incidentId.isNotBlank()) { "incident_id_missing" }
+        val file = completionRecordFile(incidentId)
+        return if (file.isFile) readCompletion(file) else null
     }
 
     private fun readCompletion(file: File): WatchlistRecoveryCompletion {
