@@ -237,4 +237,60 @@ class WatchlistRecoveryRollbackStoreTest {
         }
     }
 
+    @Test fun unboundPublishedRollbackIsAdoptedAfterProcessRecreationAndThenBound() {
+        val name = databaseName()
+        val incident = incidentId()
+        val source = context.getDatabasePath(name)
+        try {
+            source.parentFile?.mkdirs()
+            val original = byteArrayOf(81, 82, 83, 84, 85)
+            source.writeBytes(original)
+            writeMarker(name, incident)
+
+            // Simulates process death after atomic directory publication but before marker bind.
+            val capturedBeforeDeath = WatchlistRecoveryRollbackStore.capture(context, name, incident)
+            assertTrue(WatchlistDatabaseCorruptionGuard(context, name).readRollbackBinding() == null)
+
+            val adoptedAfterRestart = WatchlistRecoveryRollbackStore.loadAndVerifyUnboundCapture(
+                context, name, incident
+            )
+            assertEquals(capturedBeforeDeath.manifestSha256, adoptedAfterRestart.manifestSha256)
+            assertEquals(capturedBeforeDeath.fileCount, adoptedAfterRestart.fileCount)
+            assertTrue(source.readBytes().contentEquals(original))
+
+            val binding = WatchlistDatabaseCorruptionGuard(context, name).bindRollbackCopy(
+                incident, adoptedAfterRestart.directory, adoptedAfterRestart.fileCount,
+                adoptedAfterRestart.manifestSha256
+            )
+            assertEquals(incident, binding.incidentId)
+            assertEquals(
+                adoptedAfterRestart.manifestSha256,
+                WatchlistRecoveryRollbackStore.loadAndVerifyBound(context, name).manifestSha256
+            )
+        } finally {
+            cleanup(name, incident)
+        }
+    }
+
+    @Test fun unboundRollbackAdoptionRejectsLiveSourceChangedAfterCapture() {
+        val name = databaseName()
+        val incident = incidentId()
+        val source = context.getDatabasePath(name)
+        try {
+            source.parentFile?.mkdirs()
+            source.writeBytes(byteArrayOf(91, 92, 93))
+            writeMarker(name, incident)
+            WatchlistRecoveryRollbackStore.capture(context, name, incident)
+
+            // Without a marker digest, the orphan manifest alone is not a trust anchor.
+            source.writeBytes(byteArrayOf(91, 92, 99))
+            assertThrows(IllegalArgumentException::class.java) {
+                WatchlistRecoveryRollbackStore.loadAndVerifyUnboundCapture(context, name, incident)
+            }
+            assertTrue(WatchlistDatabaseCorruptionGuard(context, name).readRollbackBinding() == null)
+        } finally {
+            cleanup(name, incident)
+        }
+    }
+
 }
