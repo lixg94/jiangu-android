@@ -35,13 +35,22 @@ internal object WatchlistRecoveryPromotionCoordinator {
         val initialStatus = guard.readIncidentStatus()
             ?: error("recovery_incident_marker_missing")
         check(initialStatus.incidentId == incidentId) { "recovery_incident_id_mismatch" }
-        check(initialStatus.status == "recovery_in_progress") {
-            "recovery_promotion_requires_in_progress_marker"
+        check(initialStatus.status in setOf("recovery_in_progress", "recovery_failed", "recovered")) {
+            "recovery_promotion_requires_active_incident"
+        }
+        if (initialStatus.status == "recovery_failed") {
+            guard.transitionRecoveryStatus(
+                incidentId, "recovery_failed", "recovery_in_progress"
+            )
         }
 
         try {
-            val rollback = WatchlistRecoveryRollbackStore.loadAndVerifyBound(appContext, databaseName)
-            check(rollback.incidentId == incidentId) { "recovery_rollback_incident_mismatch" }
+            val currentStatus = guard.readIncidentStatus()
+                ?: error("recovery_incident_marker_missing")
+            if (currentStatus.status == "recovery_in_progress") {
+                val rollback = WatchlistRecoveryRollbackStore.loadAndVerifyBound(appContext, databaseName)
+                check(rollback.incidentId == incidentId) { "recovery_rollback_incident_mismatch" }
+            }
             val staged = WatchlistRecoveryDatabase.loadAndVerifyBound(
                 appContext, guard, backup, backupSha256
             )
@@ -121,7 +130,8 @@ internal object WatchlistRecoveryPromotionCoordinator {
                 check(status.status == "recovered") { "recovery_incident_status_changed" }
             }
 
-            val completion = WatchlistRecoveryCompletion(
+            val existingCompletion = guard.readRecoveryCompletion(incidentId)
+            val completion = existingCompletion ?: WatchlistRecoveryCompletion(
                 incidentId = incidentId,
                 completedAt = Instant.now().toString(),
                 databaseName = databaseName,
@@ -130,6 +140,13 @@ internal object WatchlistRecoveryPromotionCoordinator {
                 entryCount = verified.entryCount,
                 schemaVersion = WatchlistDatabase.DATABASE_VERSION
             )
+            check(completion.databaseName == databaseName &&
+                completion.databaseSha256 == verified.sha256 &&
+                completion.backupSha256 == backupSha256 &&
+                completion.entryCount == verified.entryCount &&
+                completion.schemaVersion == WatchlistDatabase.DATABASE_VERSION) {
+                "recovery_completion_record_does_not_match_verified_database"
+            }
             guard.finalizeRecoveredIncident(completion)
         } catch (failure: Exception) {
             val status = guard.readIncidentStatus()
