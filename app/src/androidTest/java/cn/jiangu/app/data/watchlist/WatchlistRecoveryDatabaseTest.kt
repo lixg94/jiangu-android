@@ -49,6 +49,31 @@ class WatchlistRecoveryDatabaseTest {
             .forEach { it.delete() }
     }
 
+    private fun incidentId() = UUID.randomUUID().toString()
+
+    private fun writeRecoveryMarker(databaseName: String, incidentId: String) {
+        val marker = WatchlistDatabaseCorruptionGuard.markerFile(context, databaseName)
+        marker.parentFile?.mkdirs()
+        marker.writeText(
+            JSONObject()
+                .put("incidentId", incidentId)
+                .put("createdAt", "2026-12-31T00:00:00Z")
+                .put("status", "recovery_in_progress")
+                .toString()
+        )
+    }
+
+    private fun backupDigest() = java.security.MessageDigest.getInstance("SHA-256")
+        .digest("confirmed-backup-bytes".toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
+    private fun cleanupRecoveryFiles(name: String, incident: String) {
+        WatchlistDatabaseCorruptionGuard.markerFile(context, name).delete()
+        removeFiles(name)
+        File(context.noBackupFilesDir, "database-recovery-rollbacks/" + name + "/" + incident)
+            .deleteRecursively()
+    }
+
     @Test fun stageCreatesVerifiedUnboundDatabaseWithoutSyncMetadata() {
         val name = stagingName()
         try {
@@ -123,6 +148,109 @@ class WatchlistRecoveryDatabaseTest {
             }
         } finally {
             removeFiles(name)
+        }
+    }
+
+    @Test fun unboundPublishedStagingDatabaseIsAdoptedAfterProcessRecreationAndBound() {
+        val name = "stage-" + UUID.randomUUID().toString() + ".db"
+        val incident = incidentId()
+        val stageName = stagingName()
+        val validated = backup()
+        try {
+            writeRecoveryMarker(name, incident)
+            val publishedBeforeDeath = WatchlistRecoveryDatabase.stage(context, stageName, validated)
+            val guardAfterRestart = WatchlistDatabaseCorruptionGuard(context, name)
+            assertTrue(guardAfterRestart.readStagingBinding() == null)
+
+            val adopted = WatchlistRecoveryDatabase.loadAndVerifyUnbound(context, stageName, validated)
+            assertEquals(publishedBeforeDeath.sha256, adopted.sha256)
+            assertEquals(publishedBeforeDeath.entryCount, adopted.entryCount)
+            guardAfterRestart.bindStagingDatabase(
+                incidentId = incident,
+                stagingFileName = stageName,
+                entryCount = adopted.entryCount,
+                databaseSha256 = adopted.sha256,
+                backupSha256 = backupDigest()
+            )
+            val reloaded = WatchlistRecoveryDatabase.loadAndVerifyBound(
+                context, guardAfterRestart, validated, backupDigest()
+            )
+            assertEquals(adopted.sha256, reloaded.sha256)
+            assertEquals(stageName, reloaded.file.name)
+        } finally {
+            cleanupRecoveryFiles(name, incident)
+            removeFiles(stageName)
+        }
+    }
+
+    @Test fun unboundStagingAdoptionRejectsDatabaseChangedAfterProcessDeath() {
+        val name = "stage-" + UUID.randomUUID().toString() + ".db"
+        val incident = incidentId()
+        val stageName = stagingName()
+        try {
+            writeRecoveryMarker(name, incident)
+            val staged = WatchlistRecoveryDatabase.stage(context, stageName, backup())
+            val changed = SQLiteDatabase.openDatabase(
+                staged.file.path, null, SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                changed.execSQL(
+                    "UPDATE watchlist_entries SET note = ? WHERE id = ?",
+                    arrayOf("changed-after-crash", "11111111-1111-4111-8111-111111111111")
+                )
+            } finally {
+                changed.close()
+            }
+            assertThrows(IllegalStateException::class.java) {
+                WatchlistRecoveryDatabase.loadAndVerifyUnbound(context, stageName, backup())
+            }
+            assertTrue(WatchlistDatabaseCorruptionGuard(context, name).readStagingBinding() == null)
+        } finally {
+            cleanupRecoveryFiles(name, incident)
+            removeFiles(stageName)
+        }
+    }
+
+    @Test fun stagingBindingSurvivesGuardRecreationAndRejectsDifferentBackupDigest() {
+        val name = "stage-" + UUID.randomUUID().toString() + ".db"
+        val incident = incidentId()
+        val stageName = stagingName()
+        val validated = backup()
+        try {
+            writeRecoveryMarker(name, incident)
+            val staged = WatchlistRecoveryDatabase.stage(context, stageName, validated)
+            val guard = WatchlistDatabaseCorruptionGuard(context, name)
+            val binding = guard.bindStagingDatabase(
+                incidentId = incident,
+                stagingFileName = stageName,
+                entryCount = staged.entryCount,
+                databaseSha256 = staged.sha256,
+                backupSha256 = backupDigest()
+            )
+            assertEquals(incident, binding.incidentId)
+            assertEquals(staged.sha256, binding.databaseSha256)
+            assertThrows(IllegalStateException::class.java) {
+                WatchlistRecoveryDatabase.loadAndVerifyBound(
+                    context, WatchlistDatabaseCorruptionGuard(context, name), validated,
+                    "0".repeat(64)
+                )
+            }
+            val reloaded = WatchlistRecoveryDatabase.loadAndVerifyBound(
+                context, WatchlistDatabaseCorruptionGuard(context, name), validated, backupDigest()
+            )
+            assertEquals(staged.sha256, reloaded.sha256)
+            assertThrows(IllegalStateException::class.java) {
+                guard.bindStagingDatabase(
+                    incidentId = incident,
+                    stagingFileName = stageName,
+                    entryCount = staged.entryCount,
+                    databaseSha256 = staged.sha256,
+                    backupSha256 = backupDigest()
+                )
+            }
+        } finally {
+            cleanupRecoveryFiles(name, incident)
+            removeFiles(stageName)
         }
     }
 
