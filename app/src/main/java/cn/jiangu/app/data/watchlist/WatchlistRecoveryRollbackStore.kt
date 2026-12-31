@@ -119,6 +119,58 @@ internal object WatchlistRecoveryRollbackStore {
     }
 
     /**
+     * Adopts a fully published rollback directory left by process death before marker binding.
+     *
+     * With no marker digest yet, the manifest is not trusted on its own: every listed file must
+     * match the still-preserved live database/sidecar set byte-for-byte. The caller must keep all
+     * ordinary SQLite helpers closed throughout this comparison and bind the returned digest
+     * immediately afterward.
+     */
+    fun loadAndVerifyUnboundCapture(
+        context: Context,
+        databaseName: String,
+        incidentId: String
+    ): RollbackCopy {
+        requireDatabaseName(databaseName)
+        require(UUID.fromString(incidentId).toString() == incidentId) {
+            "rollback_incident_id_invalid"
+        }
+        val appContext = context.applicationContext
+        val guard = WatchlistDatabaseCorruptionGuard(appContext, databaseName)
+        val status = guard.readIncidentStatus()
+        check(status != null && status.incidentId == incidentId && status.status == "recovery_in_progress") {
+            "rollback_requires_matching_recovery_in_progress_incident"
+        }
+        check(guard.readRollbackBinding() == null) { "rollback_binding_already_exists" }
+        val root = File(appContext.noBackupFilesDir, "database-recovery-rollbacks/$databaseName").canonicalFile
+        val directory = File(root, incidentId).canonicalFile
+        require(directory.parentFile == root && directory.name == incidentId && directory.isDirectory) {
+            "rollback_unbound_capture_missing_or_outside_private_root"
+        }
+        val manifestFile = File(directory, "manifest.json")
+        require(manifestFile.canonicalFile.parentFile == directory && manifestFile.isFile) {
+            "rollback_manifest_missing"
+        }
+        val files = JSONObject(manifestFile.readText(Charsets.UTF_8)).getJSONArray("files")
+        val rollback = RollbackCopy(incidentId, directory, files.length(), sha256(manifestFile))
+        verify(appContext, databaseName, rollback)
+        val liveDatabase = appContext.getDatabasePath(databaseName).canonicalFile
+        val liveDirectory = liveDatabase.parentFile ?: error("rollback_database_directory_missing")
+        val liveFiles = allowedSuffixes.map { suffix -> File(liveDatabase.path + suffix) }.filter { it.isFile }
+        val liveNames = liveFiles.map { it.name }.toSet()
+        val copiedNames = (0 until files.length()).map { index -> files.getJSONObject(index).getString("name") }.toSet()
+        require(liveNames == copiedNames && databaseName in liveNames) { "rollback_unbound_live_file_set_changed" }
+        liveFiles.forEach { live ->
+            require(live.canonicalFile.parentFile == liveDirectory) { "rollback_source_outside_database_directory" }
+            val copied = File(directory, live.name)
+            require(live.length() == copied.length() && sha256(live) == sha256(copied)) {
+                "rollback_unbound_copy_does_not_match_live_source:" + live.name
+            }
+        }
+        return rollback
+    }
+
+    /**
      * Rehydrates the rollback reference from the durable incident marker and verifies it.
      * This is the process-restart path; callers do not supply or trust an in-memory digest.
      */
