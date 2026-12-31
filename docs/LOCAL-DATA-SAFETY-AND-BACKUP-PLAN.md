@@ -661,3 +661,14 @@ Implementation gate: this protocol is a design decision only. No official-file p
 ### 验收状态
 - 本次代码提交后等待 Android CI、Supabase CI；CI结果和后续 QA 真机 focused retest 将追加记录。
 - 整体恢复功能仍须以 QA 真机恢复后列表可见、冷启动仍可见为最终用户可见验收条件。
+
+
+## 2027-01-01 自选列表持久化修复 CI 验证（ChatGPT 复核）
+
+- 对应提交：`ad93117bd896f1b6b4415afde901afd9d3201fe6`。
+- Android CI：`53050947940`，`verify` job success；`qa-signing` job skipped（本次为 pull_request 触发，不是 workflow_dispatch）。
+- Supabase Database CI：`53050948005`，success。
+- Temporary Dependency Metadata Bootstrap：`53050943777`，success。
+- Android CI 产物：debug APK artifact `18365237835`；instrumentation results artifact `18364294978`。这些不是 co-installable QA 签名包，不能替代 QA 真机验收包。
+- 下一步必须在 `integration/foundations-ci` 分支手动运行现有 `Android CI` workflow，以触发受保护的 `qa-signing` job；其条件还要求仓库变量 `QA_SIGNING_ENABLED=true` 和 `qa-signing` Environment 授权通过。成功后应取得本提交对应的 `android-qa-apk-ad93117...` 与 `android-qa-instrumentation-apk-ad93117...`，再做自选恢复后显示及冷启动保持显示的定向真机复测。
+- 当前工具连接没有提供 GitHub Actions `workflow_dispatch` 写入/触发操作，因此 ChatGPT 未伪称已启动 QA 构建；需要仓库维护者在 Actions 页面手动触发。PR #4 保持 Draft/Open，不合并。
