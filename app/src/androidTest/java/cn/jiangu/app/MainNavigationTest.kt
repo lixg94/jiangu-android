@@ -70,11 +70,21 @@ class MainNavigationTest {
     @Test
     fun selectedTabSurvivesActivityRecreation() {
         composeRule.onNodeWithTag("nav_自选").performClick()
+        // Watchlist loads asynchronously from SQLite; the empty state only
+        // appears once loading finishes.
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("还没有添加自选证券")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
 
         composeRule.activityRule.scenario.recreate()
 
         composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("还没有添加自选证券")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_自选").assertIsSelected()
     }
