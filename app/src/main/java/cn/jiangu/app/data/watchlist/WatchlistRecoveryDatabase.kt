@@ -186,6 +186,44 @@ internal object WatchlistRecoveryDatabase {
     }
 
     /**
+     * Independently verifies the database at its official promoted path without opening the
+     * normal SQLiteOpenHelper or changing the incident marker. Caller must hold the shared
+     * database operation lock and ensure all ordinary helpers are closed.
+     */
+    fun verifyPromotedDatabase(
+        context: Context,
+        databaseName: String,
+        expectedSha256: String,
+        backup: ValidatedWatchlistBackup
+    ): StagedDatabase {
+        require(databaseName.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) &&
+            databaseName != "." && databaseName != ".." &&
+            !databaseName.endsWith(".recovery-staging.db")) {
+            "Promoted database name is invalid"
+        }
+        require(expectedSha256.matches(Regex("[0-9a-f]{64}"))) {
+            "Promoted database digest is invalid"
+        }
+        val appContext = context.applicationContext
+        val file = appContext.getDatabasePath(databaseName).canonicalFile
+        val databaseDirectory = appContext.getDatabasePath(databaseName).parentFile?.canonicalFile
+            ?: error("Database directory is missing")
+        check(file.parentFile == databaseDirectory && file.isFile && file.length() > 0L) {
+            "Promoted database is missing or outside the database directory"
+        }
+        val sidecars = listOf("-wal", "-shm", "-journal").map { File(file.path + it) }
+        check(sidecars.none { it.exists() }) {
+            "Promoted database has unexpected SQLite sidecar files"
+        }
+        check(sha256(file) == expectedSha256) {
+            "Promoted database digest does not match the bound staging database"
+        }
+        val promoted = StagedDatabase(file, backup.entries.size, expectedSha256)
+        verifyClosedStagingDatabase(promoted, backup)
+        return promoted
+    }
+
+    /**
      * Reopens a published but not-yet-bound stage after process death. The orphan filename
      * is not trusted: the closed database is independently checked against the exact validated
      * backup snapshot before its digest can be persisted in the incident marker.
