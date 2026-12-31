@@ -268,4 +268,52 @@ class WatchlistRecoveryDatabaseTest {
             removeFiles(name)
         }
     }
+    @Test fun promotedDatabaseVerifierChecksOfficialPathAgainstExactBackup() {
+        val stageName = stagingName()
+        val promotedName = "promoted-${UUID.randomUUID()}.db"
+        try {
+            val validated = backup()
+            val staged = WatchlistRecoveryDatabase.stage(context, stageName, validated)
+            val promotedFile = context.getDatabasePath(promotedName)
+            staged.file.copyTo(promotedFile)
+            val verified = WatchlistRecoveryDatabase.verifyPromotedDatabase(
+                context, promotedName, staged.sha256, validated
+            )
+            assertEquals(promotedFile.canonicalFile, verified.file.canonicalFile)
+            assertEquals(staged.sha256, verified.sha256)
+            assertEquals(validated.entries.size, verified.entryCount)
+            assertFalse(File("${promotedFile.path}-wal").exists())
+            assertFalse(File("${promotedFile.path}-shm").exists())
+            assertFalse(File("${promotedFile.path}-journal").exists())
+        } finally {
+            removeFiles(stageName)
+            removeFiles(promotedName)
+        }
+    }
+
+    @Test fun promotedDatabaseVerifierRejectsDigestMismatchAndSidecars() {
+        val stageName = stagingName()
+        val promotedName = "promoted-${UUID.randomUUID()}.db"
+        try {
+            val validated = backup()
+            val staged = WatchlistRecoveryDatabase.stage(context, stageName, validated)
+            val promotedFile = context.getDatabasePath(promotedName)
+            staged.file.copyTo(promotedFile)
+            assertThrows(IllegalStateException::class.java) {
+                WatchlistRecoveryDatabase.verifyPromotedDatabase(
+                    context, promotedName, "0".repeat(64), validated
+                )
+            }
+            File("${promotedFile.path}-wal").writeText("unexpected sidecar")
+            assertThrows(IllegalStateException::class.java) {
+                WatchlistRecoveryDatabase.verifyPromotedDatabase(
+                    context, promotedName, staged.sha256, validated
+                )
+            }
+        } finally {
+            removeFiles(stageName)
+            removeFiles(promotedName)
+        }
+    }
+
 }
