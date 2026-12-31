@@ -502,3 +502,31 @@ Implementation gate: this protocol is a design decision only. No official-file p
 - **Not tested on the physical device:** quarantine banner and incident-state variants; incident-copy verification success/failure; restore-entry visibility transition; the isolated recovery picker → recovery confirmation → actual database promotion path; recovery success/failure/retry; oversized/corrupt recovery-backup rejection. The QA installation had no incident marker or incident-copy fixture. Doubao correctly did not fabricate a corrupt/quarantined state or inject a marker to force these tests. The healthy-state import preview uses the same Android document picker family but is not equivalent to the corruption-recovery workflow.
 - Doubao's full device report and screenshots/log/evidence package are in PR #4 comment [8252138815](https://github.com/lixg94/jiangu-android/pull/4#issuecomment-8252138815). Evidence ZIP SHA-256: `9b2004ecd92eea0e434b3ae32a663d2e49dc57530a36684e60357c91105cbae9`.
 - **Acceptance decision:** accept the stable QA signing/co-installation path and the healthy-state physical-device SAF export/import-preview/cancel/replace-confirmation-return checks. Do not treat this as acceptance of corruption recovery end-to-end. Overall corruption recovery remains **partially implemented; full recovery not accepted** pending a safe, explicit recovery-state test fixture and the remaining process-death/fault-injection and operation-time WAL/SHM evidence. PR #4 remains Draft/Open; do not merge.
+
+
+## Recovery physical-device fixture decision (2026-12-31)
+
+### Verified implementation contract
+
+- The production corruption path is WatchlistDatabaseCorruptionGuard.onCorruption(): it persists a marker in the app's private noBackupFilesDir before copying the database and any existing -wal, -shm, and -journal files.
+- The marker filename is <databaseName>.corruption-incident.json; the incident-copy root is noBackupFilesDir/database-incidents/<databaseName>/<incidentId>/.
+- The incident manifest contains incidentId, createdAt, and a files array. Each copied file entry contains name, length, and lowercase SHA-256 sha256. The marker must end in status preserved and contain the exact incidentDirectory path for the verification gate to pass.
+- The verifier rejects an incident directory outside the exact private root, mismatched incident ID/timestamp, missing manifest/main DB, unexpected or duplicate file names, path traversal, length mismatch, or SHA-256 mismatch. A test fixture must generate the same structure and must not weaken these checks.
+- The QA build uses application ID cn.jiangu.app.qa; the production application ID remains cn.jiangu.app. The QA package is the only permitted target for physical-device recovery fixtures.
+
+### Approved fixture approach
+
+1. Add an explicit QA-only fixture generator, compiled/available only in the QA variant or an instrumentation-test-only path. It must refuse to run unless the runtime application ID is exactly cn.jiangu.app.qa; production must not expose a fixture entry point.
+2. Generate a real, valid SQLite watchlist database inside the QA app's own database directory. Close all helpers before copying it. Do not corrupt the production app or depend on a naturally occurring SQLite corruption callback.
+3. Create a fixture incident UUID, copy the closed QA database into the exact incident directory, calculate the actual byte length and SHA-256, write the manifest using the production schema, and atomically persist a matching preserved marker. Do not hand-write guessed hashes or reuse a stale fixture.
+4. Provide explicit fixture modes for: valid preserved incident; missing/tampered incident copy (to prove fail-closed verification); and reset of QA-only fixture files. Reset must verify the QA application ID and must never clear app data or database files for cn.jiangu.app.
+5. Keep fixture creation separate from recovery execution. Doubao must then test the real production UI path on the QA package: quarantine banner → verify incident copy → restore entry gate → SAF backup selection → exact-byte preview → explicit confirmation → real promotion → success/marker retirement. Repeat with a tampered incident and a bad/oversized backup to confirm safe rejection and continued quarantine.
+6. Capture package ID, signing certificate fingerprint, APK SHA-256, device/API, screenshots, logcat, and before/after QA database/marker status. Do not report emulator tests as physical-device tests.
+
+### Remaining acceptance gates
+
+- No fixture has yet been implemented or installed on a device. This section is a design decision, not evidence that recovery UI has passed.
+- Add instrumentation coverage for fixture generation and reset isolation, including a negative test proving the fixture refuses the production application ID.
+- Add process-death/fault-injection coverage around marker persistence, rollback capture/binding, stage binding, atomic move, completion persistence, and marker retirement. Verify that restart resumes safely or fails closed at each durable boundary.
+- Add explicit operation-time evidence for WAL/SHM preservation and recovery behavior; do not assume a healthy-state device test proves these cases.
+- Overall corruption recovery remains partially implemented; full recovery not accepted. PR #4 remains Draft/Open; do not merge.
