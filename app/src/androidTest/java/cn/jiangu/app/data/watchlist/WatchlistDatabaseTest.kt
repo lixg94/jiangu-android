@@ -162,6 +162,71 @@ class WatchlistDatabaseTest {
         assertEquals("preserved", guard.readIncidentStatus()?.status)
     }
 
+    @Test fun recoveredMarkerIsRetiredOnlyAfterDurableCompletionRecordAndIsIdempotent() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture()
+        val guard = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+        val incidentId = guard.readIncidentStatus()!!.incidentId!!
+
+        guard.transitionRecoveryStatus(
+            incidentId, "preserved", "recovery_in_progress"
+        )
+        guard.transitionRecoveryStatus(
+            incidentId, "recovery_in_progress", "recovered"
+        )
+        val completion = WatchlistRecoveryCompletion(
+            incidentId = incidentId,
+            completedAt = "2026-12-31T01:00:00Z",
+            databaseName = WatchlistDatabase.DATABASE_NAME,
+            databaseSha256 = "a".repeat(64),
+            backupSha256 = "b".repeat(64),
+            entryCount = 3,
+            schemaVersion = WatchlistDatabase.DATABASE_VERSION
+        )
+
+        assertEquals(completion, guard.finalizeRecoveredIncident(completion))
+        assertFalse(WatchlistDatabaseCorruptionGuard.markerFile(
+            context, WatchlistDatabase.DATABASE_NAME
+        ).exists())
+        assertFalse(guard.isQuarantined())
+        val records = context.noBackupFilesDir.listFiles().orEmpty().filter {
+            it.name.startsWith("${WatchlistDatabase.DATABASE_NAME}.recovery-completion-")
+        }
+        assertEquals(1, records.size)
+        val persisted = JSONObject(records.single().readText())
+        assertEquals(incidentId, persisted.getString("incidentId"))
+        assertEquals("a".repeat(64), persisted.getString("databaseSha256"))
+
+        // Simulates the caller retrying after process death immediately after marker deletion.
+        assertEquals(completion, guard.finalizeRecoveredIncident(completion))
+    }
+
+    @Test fun recoveredMarkerCannotBeRetiredWithoutRecoveredState() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        createIncidentFixture()
+        val guard = WatchlistDatabaseCorruptionGuard(context, WatchlistDatabase.DATABASE_NAME)
+        val incidentId = guard.readIncidentStatus()!!.incidentId!!
+        val completion = WatchlistRecoveryCompletion(
+            incidentId = incidentId,
+            completedAt = "2026-12-31T01:00:00Z",
+            databaseName = WatchlistDatabase.DATABASE_NAME,
+            databaseSha256 = "a".repeat(64),
+            backupSha256 = "b".repeat(64),
+            entryCount = 0,
+            schemaVersion = WatchlistDatabase.DATABASE_VERSION
+        )
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            guard.finalizeRecoveredIncident(completion)
+        }
+        assertEquals("incident_not_recovered", failure.message)
+        assertEquals("preserved", guard.readIncidentStatus()?.status)
+        assertTrue(WatchlistDatabaseCorruptionGuard.markerFile(
+            context, WatchlistDatabase.DATABASE_NAME
+        ).isFile)
+        assertTrue(guard.isQuarantined())
+    }
+
     @Test fun corruptionIncidentStatusReadsMarkerWithoutOpeningDatabase() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val marker = WatchlistDatabaseCorruptionGuard.markerFile(context, WatchlistDatabase.DATABASE_NAME)
