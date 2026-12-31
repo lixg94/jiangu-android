@@ -19,6 +19,15 @@ data class WatchlistIncidentVerification(
     val verifiedFiles: Int
 )
 
+data class WatchlistListItem(
+    val id: String,
+    val symbol: String,
+    val name: String,
+    val exchange: String,
+    val board: String?,
+    val note: String
+)
+
 enum class WatchlistBackupImportMode { REPLACE, MERGE }
 
 data class WatchlistBackupImportPreview(
@@ -67,6 +76,22 @@ class AppContainer(context: Context) {
     /** Called only after the UI's explicit replacement confirmation. */
     fun recoverWatchlistFromBackup(preview: WatchlistCorruptionRecoveryPreview, confirmedJson: String): String =
         WatchlistDatabase.recoverCorruptionFromBackup(appContext, confirmedJson, preview.contentSha256)
+
+    /** Returns a detached snapshot of active records; no SQLite cursor or handle escapes. */
+    fun readWatchlistEntries(): List<WatchlistListItem> = withDatabase { database ->
+        database.getActiveEntries().map { entry ->
+            WatchlistListItem(
+                id = entry.id.toString(), symbol = entry.security.symbol, name = entry.security.name,
+                exchange = when (entry.security.exchange.name) {
+                    "SSE" -> "上交所"
+                    "SZSE" -> "深交所"
+                    "BSE" -> "北交所"
+                    else -> entry.security.exchange.name
+                },
+                board = entry.security.board, note = entry.note
+            )
+        }
+    }
 
     fun exportWatchlistBackup(): String = withDatabase { it.exportBackupJson() }
 

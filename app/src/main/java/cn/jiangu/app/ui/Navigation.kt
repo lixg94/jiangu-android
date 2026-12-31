@@ -44,6 +44,7 @@ import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import cn.jiangu.app.ui.screens.*
 import cn.jiangu.app.WatchlistBackupImportMode
+import cn.jiangu.app.WatchlistListItem
 import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
 import cn.jiangu.app.WatchlistCorruptionStatus
@@ -104,6 +105,11 @@ fun JianguApp(
     onImportWatchlistBackup: (String, WatchlistBackupImportMode) -> WatchlistBackupImportResult = { _, _ ->
         error("Backup import is not configured")
     },
+    watchlistEntries: List<WatchlistListItem> = emptyList(),
+    watchlistLoading: Boolean = false,
+    watchlistLoadError: String? = null,
+    onRefreshWatchlist: () -> Unit = {},
+    onWatchlistChanged: () -> Unit = {},
     corruptionStatus: WatchlistCorruptionStatus? = null,
     onVerifyCorruptionIncidentCopy: () -> WatchlistIncidentVerification = {
         error("Incident verification is not configured")
@@ -293,11 +299,12 @@ fun JianguApp(
             composable<MarketRoute> { MarketScreen() }
             composable<ScreeningRoute> { ScreeningScreen() }
             composable<StrategyRoute> { StrategyScreen() }
-            composable<WatchlistRoute> { WatchlistScreen() }
+            composable<WatchlistRoute> { WatchlistScreen(watchlistEntries, watchlistLoading, watchlistLoadError, onRefreshWatchlist) }
             composable<SettingsRoute> { SettingsScreen(
                 onExportWatchlistBackup = onExportWatchlistBackup,
                 onPreviewWatchlistBackupImport = onPreviewWatchlistBackupImport,
-                onImportWatchlistBackup = onImportWatchlistBackup
+                onImportWatchlistBackup = onImportWatchlistBackup,
+                onWatchlistChanged = onWatchlistChanged
             ) }
             composable<SecurityDetailRoute> { entry ->
                 val route = entry.toRoute<SecurityDetailRoute>()

@@ -644,3 +644,20 @@ Implementation gate: this protocol is a design decision only. No official-file p
 - **Accept:** precise QA fixture reset isolation; non-empty SAF export; real SAF selection and explicit recovery; two-row database promotion; all-field equality; SQLite integrity/schema; completion digest and marker retirement; healthy cold launch; preservation of production package/data (based on Doubao's device evidence).
 - **Remain open:** user-visible 自选 list integration described above. Overall feature remains **partially accepted**, not fully accepted, until the 自选 UI reads and displays persisted records and passes focused UI/device verification.
 - This device test report does not modify the app source. PR #4 remains Draft/Open and unmerged; do not merge as part of this acceptance update.
+
+
+## 2027-01-01 自选列表 SQLite 读取与页面接入（ChatGPT 实施）
+
+### 修复范围
+- `AppContainer.readWatchlistEntries()` 通过现有 `WatchlistDatabase.getActiveEntries()` 读取活动记录，只将不可变 DTO 返回 UI，不泄漏 SQLite handle/cursor。
+- `MainActivity` 在创建、恢复到前台、备份导入成功及事故恢复成功后刷新列表；先检查事故 marker，marker 存在时不打开隔离数据库。
+- 「自选」页面区分加载中、加载失败、空列表和非空列表；非空状态显示证券代码、名称、交易所、板块（如有）和研究备注（如有）。
+- 不修改数据库 schema、写入事务、outbox、备份格式、恢复/晋升/marker 清理流程。
+
+### 自动化覆盖
+- `MainNavigationTest.persistedDatabaseEntriesAppearAndRemainVisibleAfterActivityRecreation` 使用真实 `WatchlistDatabase` 写入两条记录，经 Activity 刷新后断言页面显示证券代码、名称和备注；再重建 Activity，断言重新从持久化数据库加载并继续显示；测试结束删除fixture和对应outbox记录。
+- 该测试不使用内存假列表或静态组件替代真实数据读取。
+
+### 验收状态
+- 本次代码提交后等待 Android CI、Supabase CI；CI结果和后续 QA 真机 focused retest 将追加记录。
+- 整体恢复功能仍须以 QA 真机恢复后列表可见、冷启动仍可见为最终用户可见验收条件。

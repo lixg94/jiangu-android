@@ -15,6 +15,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cn.jiangu.app.ui.JianguApp
+import cn.jiangu.app.data.watchlist.WatchlistDatabase
+import cn.jiangu.app.domain.model.Exchange
+import cn.jiangu.app.domain.model.Security
+import cn.jiangu.app.domain.model.SecurityId
+import cn.jiangu.app.domain.model.WatchlistEntry
+import java.time.Instant
+import java.util.UUID
 import cn.jiangu.app.ui.RecoverySuccessFeedback
 import org.junit.Rule
 import org.junit.Assert.assertEquals
@@ -70,6 +77,59 @@ class MainNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_自选").assertIsSelected()
+    }
+
+    @Test
+    fun persistedDatabaseEntriesAppearAndRemainVisibleAfterActivityRecreation() {
+        val entryIds = listOf(
+            "10000000-0000-4000-8000-000000000101",
+            "10000000-0000-4000-8000-000000000102"
+        )
+        val database = WatchlistDatabase(composeRule.activity)
+        try {
+            val raw = database.writableDatabase
+            raw.delete("sync_outbox", "entry_id IN (?, ?)", entryIds.toTypedArray())
+            raw.delete("watchlist_entries", "id IN (?, ?)", entryIds.toTypedArray())
+            val created = Instant.parse("2027-01-01T00:00:00Z")
+            val fixtures = listOf(
+                WatchlistEntry(
+                    id = UUID.fromString(entryIds[0]),
+                    security = Security(SecurityId("SSE:666001"), "666001", "测试证券甲", Exchange.SSE, "主板"),
+                    note = "持久化备注甲", sortOrder = 1, createdAt = created, updatedAt = created
+                ),
+                WatchlistEntry(
+                    id = UUID.fromString(entryIds[1]),
+                    security = Security(SecurityId("SZSE:666002"), "666002", "测试证券乙", Exchange.SZSE, "主板"),
+                    note = "持久化备注乙", sortOrder = 2, createdAt = created, updatedAt = created
+                )
+            )
+            fixtures.forEach(database::insertEntryAndOutbox)
+            database.close()
+
+            composeRule.activityRule.scenario.onActivity { it.refreshWatchlistEntries() }
+            composeRule.onNodeWithTag("nav_自选").performClick()
+            composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
+            composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
+
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
+            composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
+        } finally {
+            runCatching { database.close() }
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val cleanup = WatchlistDatabase(activity)
+                val raw = cleanup.writableDatabase
+                raw.delete("sync_outbox", "entry_id IN (?, ?)", entryIds.toTypedArray())
+                raw.delete("watchlist_entries", "id IN (?, ?)", entryIds.toTypedArray())
+                cleanup.close()
+                activity.refreshWatchlistEntries()
+            }
+        }
     }
 
     @Test

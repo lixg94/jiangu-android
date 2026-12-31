@@ -13,9 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cn.jiangu.app.WatchlistBackupImportMode
+import cn.jiangu.app.WatchlistListItem
 import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
 import cn.jiangu.core.designsystem.component.DataQualityBadge
@@ -103,11 +105,47 @@ fun StrategyScreen(modifier: Modifier = Modifier) = PageFrame("策略", "研究�
 }
 
 @Composable
-fun WatchlistScreen(modifier: Modifier = Modifier) = PageFrame("自选", "持续跟踪你的研究对象", modifier) {
-    EmptyState(
-        title = "还没有添加自选证券",
-        description = "证券详情、分组、标签、研究笔记和跟踪状态会在此统一管理。"
-    )
+fun WatchlistScreen(
+    entries: List<WatchlistListItem>,
+    isLoading: Boolean,
+    loadError: String?,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) = PageFrame("自选", "持续跟踪你的研究对象", modifier) {
+    when {
+        isLoading -> Text("正在加载自选…", style = MaterialTheme.typography.bodyMedium)
+        loadError != null -> {
+            Text(loadError, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onRefresh) { Text("重新加载") }
+        }
+        entries.isEmpty() -> EmptyState(
+            title = "还没有添加自选证券",
+            description = "证券详情、分组、标签、研究笔记和跟踪状态会在此统一管理。"
+        )
+        else -> {
+            SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
+            entries.forEach { entry ->
+                Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_entry_${entry.symbol}")) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            buildString {
+                                append(entry.exchange)
+                                entry.board?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (entry.note.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text("备注：${entry.note}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
 }
 
 @Composable
@@ -115,6 +153,7 @@ fun SettingsScreen(
     onExportWatchlistBackup: () -> String,
     onPreviewWatchlistBackupImport: (String) -> WatchlistBackupImportPreview,
     onImportWatchlistBackup: (String, WatchlistBackupImportMode) -> WatchlistBackupImportResult,
+    onWatchlistChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -189,6 +228,7 @@ fun SettingsScreen(
                     pendingBackupJson = null
                     importPreview = null
                     showReplaceConfirmation = false
+                    onWatchlistChanged()
                 } catch (error: Exception) {
                     backupStatus = "备份导入失败，原有数据未确认改变：${error.message ?: "未知错误"}"
                 }
