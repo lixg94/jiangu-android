@@ -33,7 +33,20 @@ internal object WatchlistRecoveryPromotionCoordinator {
         val guard = WatchlistDatabaseCorruptionGuard(appContext, databaseName)
 
         val initialStatus = guard.readIncidentStatus()
-            ?: error("recovery_incident_marker_missing")
+        if (initialStatus == null) {
+            val completed = guard.readRecoveryCompletion(incidentId)
+                ?: error("recovery_incident_marker_and_completion_missing")
+            check(completed.databaseName == databaseName &&
+                completed.backupSha256 == backupSha256 &&
+                completed.entryCount == preview.entryCount &&
+                completed.schemaVersion == WatchlistDatabase.DATABASE_VERSION) {
+                "recovery_completion_record_does_not_match_confirmed_backup"
+            }
+            WatchlistRecoveryDatabase.verifyPromotedDatabase(
+                appContext, databaseName, completed.databaseSha256, backup
+            )
+            return@withExclusiveOperation completed
+        }
         check(initialStatus.incidentId == incidentId) { "recovery_incident_id_mismatch" }
         check(initialStatus.status in setOf("recovery_in_progress", "recovery_failed", "recovered")) {
             "recovery_promotion_requires_active_incident"
