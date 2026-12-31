@@ -229,8 +229,8 @@ internal class WatchlistDatabaseCorruptionGuard(
     internal fun readStagingBinding(): WatchlistStagingBinding? {
         check(marker.isFile) { "incident_marker_missing" }
         val current = JSONObject(marker.readText(Charsets.UTF_8))
-        check(current.optString("status") == "recovery_in_progress") {
-            "recovery_staging_binding_requires_recovery_in_progress"
+        check(current.optString("status") in setOf("recovery_in_progress", "recovered")) {
+            "recovery_staging_binding_requires_active_recovery"
         }
         val keys = listOf("stagingFileName", "stagingEntryCount", "stagingDatabaseSha256", "stagingBackupSha256")
         val present = keys.count { current.has(it) }
