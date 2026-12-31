@@ -124,11 +124,10 @@ class WatchlistQaRecoveryFixtureTest {
     fun resetQaFixtureOnly() {
         val app = requireQaContext(context)
         val name = WatchlistDatabase.DATABASE_NAME
+        // Reset only the synthetic incident marker and preserved copy. Never delete, truncate,
+        // or replace the QA app's live SQLite database or any live SQLite sidecar.
         WatchlistDatabaseCorruptionGuard.markerFile(app, name).delete()
         WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(app, name).deleteRecursively()
-        val database = app.getDatabasePath(name)
-        listOf(database, File(database.path + "-wal"), File(database.path + "-shm"), File(database.path + "-journal"))
-            .forEach { file -> check(!file.exists() || file.delete()) { "qa_fixture_database_reset_failed" } }
         assertFalse(WatchlistDatabaseCorruptionGuard.markerFile(app, name).exists())
     }
 
