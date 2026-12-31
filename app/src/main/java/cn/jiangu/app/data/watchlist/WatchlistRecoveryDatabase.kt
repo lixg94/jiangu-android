@@ -217,9 +217,6 @@ internal object WatchlistRecoveryDatabase {
             "Recovery backup digest is invalid"
         }
         val binding = guard.readStagingBinding() ?: error("Recovery staging binding is missing")
-        check(binding.databaseName == WatchlistDatabase.DATABASE_NAME) {
-            "Recovery staging database binding mismatch"
-        }
         check(binding.entryCount == backup.entries.size &&
             binding.backupSha256 == expectedBackupSha256) {
             "Recovery staging binding does not match the confirmed backup"
