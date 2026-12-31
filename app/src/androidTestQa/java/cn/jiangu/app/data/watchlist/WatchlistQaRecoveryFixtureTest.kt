@@ -124,11 +124,54 @@ class WatchlistQaRecoveryFixtureTest {
     fun resetQaFixtureOnly() {
         val app = requireQaContext(context)
         val name = WatchlistDatabase.DATABASE_NAME
-        // Reset only the synthetic incident marker and preserved copy. Never delete, truncate,
-        // or replace the QA app's live SQLite database or any live SQLite sidecar.
-        WatchlistDatabaseCorruptionGuard.markerFile(app, name).delete()
-        WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(app, name).deleteRecursively()
-        assertFalse(WatchlistDatabaseCorruptionGuard.markerFile(app, name).exists())
+        val marker = WatchlistDatabaseCorruptionGuard.markerFile(app, name)
+        check(marker.isFile) { "qa_fixture_marker_missing_refusing_cleanup" }
+        val status = WatchlistDatabase.readCorruptionIncidentStatus(app)
+            ?: error("qa_fixture_marker_unreadable_refusing_cleanup")
+        val incidentId = status.incidentId
+            ?: error("qa_fixture_incident_id_missing_refusing_cleanup")
+        check(UUID.fromString(incidentId).toString() == incidentId) {
+            "qa_fixture_incident_id_invalid_refusing_cleanup"
+        }
+        val root = WatchlistDatabaseCorruptionGuard.defaultIncidentRoot(app, name).canonicalFile
+        val boundDirectory = File(
+            status.incidentDirectory ?: error("qa_fixture_incident_directory_missing_refusing_cleanup")
+        ).canonicalFile
+        val expectedDirectory = File(root, incidentId).canonicalFile
+        check(boundDirectory == expectedDirectory && boundDirectory.parentFile == root) {
+            "qa_fixture_incident_directory_mismatch_refusing_cleanup"
+        }
+        check(boundDirectory.isDirectory) { "qa_fixture_bound_incident_missing_refusing_cleanup" }
+        val manifestFile = File(boundDirectory, "manifest.json")
+        check(manifestFile.isFile && manifestFile.canonicalFile.parentFile == boundDirectory) {
+            "qa_fixture_manifest_missing_refusing_cleanup"
+        }
+        val manifest = JSONObject(manifestFile.readText(Charsets.UTF_8))
+        check(manifest.getString("incidentId") == incidentId) {
+            "qa_fixture_manifest_identity_mismatch_refusing_cleanup"
+        }
+
+        // A sibling incident is a sentinel proving cleanup never recurses over the root.
+        val sibling = File(root, UUID.randomUUID().toString())
+        check(sibling.mkdirs()) { "qa_fixture_sibling_sentinel_create_failed" }
+        val liveDatabase = app.getDatabasePath(name)
+        val liveDatabaseDigest = if (liveDatabase.isFile) sha256(liveDatabase) else null
+        val sidecars = listOf("-wal", "-shm", "-journal").associateWith { suffix ->
+            File(liveDatabase.path + suffix).takeIf { it.isFile }?.let(::sha256)
+        }
+
+        check(boundDirectory.deleteRecursively()) { "qa_fixture_bound_incident_delete_failed" }
+        check(marker.delete()) { "qa_fixture_marker_delete_failed" }
+        assertFalse(marker.exists())
+        assertTrue("Unrelated incident directory must survive fixture reset", sibling.isDirectory)
+        assertTrue("Live database must remain unchanged",
+            if (liveDatabaseDigest == null) !liveDatabase.exists()
+            else liveDatabase.isFile && sha256(liveDatabase) == liveDatabaseDigest)
+        sidecars.forEach { (suffix, digest) ->
+            val file = File(liveDatabase.path + suffix)
+            assertTrue("Live SQLite sidecar changed: $suffix",
+                if (digest == null) !file.exists() else file.isFile && sha256(file) == digest)
+        }
     }
 
     @Test
