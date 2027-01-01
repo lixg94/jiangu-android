@@ -535,18 +535,65 @@ fun SettingsScreen(
 @Composable
 fun SecurityDetailScreen(
     securityId: String,
+    watchlistEntry: WatchlistListItem?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
-) = PageFrame("证券详情", "跨模块研究上下文", modifier) {
-    TextButton(onClick = onBack) { Text("返回") }
-    SectionHeader("证券标识")
-    Text(securityId, style = MaterialTheme.typography.titleLarge)
-    Spacer(Modifier.height(12.dp))
-    DataQualityBadge(DataQualityState.MISSING, "行情未接入")
-    Spacer(Modifier.height(12.dp))
-    Text(
-        "证券详情页将汇总行情、基本资料、策略验证、自选状态与研究笔记。当前仅建立导航和页面边界。",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+) = PageFrame(
+    watchlistEntry?.name ?: "证券详情",
+    "证券资料与个人研究",
+    modifier
+) {
+    TextButton(onClick = onBack, modifier = Modifier.testTag("security_detail_back")) {
+        Text("返回")
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            SectionHeader("证券基本资料")
+            Text(
+                watchlistEntry?.name ?: "当前证券不在自选列表中",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("证券代码：${watchlistEntry?.symbol ?: securityId.substringAfter(':', securityId)}")
+            Text("证券标识：$securityId", modifier = Modifier.testTag("security_detail_id"))
+            watchlistEntry?.let { entry ->
+                Spacer(Modifier.height(4.dp))
+                Text("交易所：${entry.exchange}")
+                Text("板块：${entry.board?.takeIf(String::isNotBlank) ?: "未填写"}")
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            SectionHeader("行情状态")
+            DataQualityBadge(DataQualityState.MISSING, "行情未接入")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "当前没有接入可信行情数据源，价格、涨跌幅和成交信息暂不展示。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            SectionHeader("个人研究备注")
+            val note = watchlistEntry?.note.orEmpty()
+            if (note.isBlank()) {
+                Text(
+                    if (watchlistEntry == null) "该证券不在当前自选列表，暂无本地研究备注。"
+                    else "还没有研究备注。可在自选列表中选择“编辑备注”添加研究内容。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("security_detail_note"))
+            }
+        }
+    }
 }
