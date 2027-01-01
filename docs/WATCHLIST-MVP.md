@@ -174,3 +174,15 @@ Requirements:
 - instrumentation 使用真实 SQLite 自选数据，验证点击 `666001` 后显示 `SSE:666001`，并可返回原自选列表。
 - 首轮 Android CI 因 DTO 缺少 `securityId` 编译失败（run `53078526686`）；修复提交 `53424c87422d96cd73380cb93095af36abbc421c` 后，Android CI `53080088379` verify success，Supabase Database CI `53080088343` success。QA signing 按 PR 事件策略跳过。
 - 当前状态：**导航最小闭环及自动化 CI 通过；尚未完成 QA 签名包真机复测、视觉验收、详情信息/研究内容实现。** PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 自选 → 证券详情导航真机验收
+
+- QA 构建：Android CI workflow_dispatch run `53083236371`（run #679），head `ba6f2977933048a321b06e98c44960f89cc14e0b`；verify 与 qa-signing 均成功。QA 主包 artifact `18378313951`，安装包名 `cn.jiangu.app.qa`；instrumentation artifact `18378788217`，测试包名 `cn.jiangu.app.qa.test`。
+- Doubao 在 Xiaomi MI 9（cepheus）/ Android 10 / API 29 上核对安装后两个 APK SHA-256 与构建报告一致；仅操作 QA 包。
+- 真机点击 `SSE:666001`、`SZSE:000858`、`SSE:600000` 均进入对应证券详情，标识准确；详情明确显示“行情未接入”，无价格/涨跌幅等虚构行情字段。
+- 对 `SSE:666001` 重复进入/返回 5 轮正常；强制结束并冷启动后，自选记录仍在，详情进入/返回再次通过。SQLite `integrity_check=ok`；报告所述 FATAL EXCEPTION 与 crash buffer 均为 0。
+- 本轮为构造指定测试项 `SSE:666001`，Doubao 使用 QA App 的正常添加 UI 新增测试记录 `666001 / NavTest666001`，未修改代码或数据库文件；QA 数据最终为 4 条记录。正式包 `cn.jiangu.app` 与正式数据未触碰。
+- **ChatGPT 独立验收结论：自选 → 证券详情导航最小闭环真机定向回归 PASS。** 依据 Doubao PR 评论 `8272615134` 的设备、制品哈希、数据库、日志和截图索引报告；完工报告 https://aka.doubaocdn.com/s/GYZNXMaxd8，证据 ZIP https://aka.doubaocdn.com/s/4S8WvCiUlW（ZIP SHA-256 `38eb2a1a3e3119caadaeaab183db67dea7f3c6d9eec9db946de3cd4de1edd145`）。此处审阅的是 PR 报告及证据清单，未声称逐文件独立检查 ZIP 原始内容。
+- 验收边界：只覆盖详情导航、标识映射、行情未接入状态、返回与冷启动；不代表详情页资料/研究功能、视觉与无障碍验收、行情接入或 PR 整体验收通过。
+- PR #4 保持 Draft/Open，不合并；本次不授权合并。
