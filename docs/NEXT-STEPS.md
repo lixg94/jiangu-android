@@ -160,3 +160,14 @@
 - [ ] 等待最新head `cdf04309f97076dbfe2c47ef8c0f8979c11bbce2` 的Android CI和Supabase Database CI通过；如失败由ChatGPT直接定位修复。
 - [ ] CI通过后生成QA双APK、独立核验哈希，再安排Doubao真机回归；在真机回归通过前不关闭阶段门禁。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段：CI 通过，等待 QA
+- [x] 详情页备注编辑入口、2000字限制、保存中/失败反馈已实现，复用既有 SQLite transaction + durable outbox 写入路径。
+- [x] 真实 SQLite instrumentation 覆盖详情编辑 → 自选页同步 → Activity 重建后持久化。
+- [x] 修复 Compose 测试清空文本 API（`performTextClearance`）及异步保存测试竞态。
+- [x] 当前 head `a7d4030ed53019c72475d6e253787b1460ab974e` 的 Android CI run `53099694050` verify success、Supabase Database CI run `53099694082` database success。
+- [ ] Muse 对准确 head 执行受保护 QA 双 APK workflow_dispatch；核验两个 APK 的 artifact、SHA-256、包名和有效期。
+- [ ] ChatGPT 独立核验制品后，Doubao 在 Xiaomi MI 9 / Android 10 / API 29 完成详情页备注新增/修改/取消/空备注/字数边界/保存失败反馈、返回列表同步、冷启动持久化及正式包隔离回归。
+- [ ] ChatGPT 独立审阅真机报告并记录验收结论；在此之前不关闭阶段门禁。
+- PR #4 保持 Draft/Open，不合并。
