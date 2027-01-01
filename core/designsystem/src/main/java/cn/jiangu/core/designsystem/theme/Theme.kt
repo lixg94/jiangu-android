@@ -27,6 +27,7 @@ private val JianguColors = lightColorScheme(
     surfaceContainerHighest = SurfaceVariant100,
     onSurfaceVariant = Muted600,
     outline = Outline200,
+    outlineVariant = Outline200,
     error = Negative700,
     onError = androidx.compose.ui.graphics.Color.White
 )
