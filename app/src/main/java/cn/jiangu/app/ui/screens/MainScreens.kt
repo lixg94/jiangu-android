@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -232,6 +234,18 @@ fun WatchlistScreen(
                 SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
                 entries.forEach { entry ->
                     val noteExpanded = entry.id in expandedNoteIds
+                    val noteToggleFocusRequester = remember(entry.id) { FocusRequester() }
+                    var noteExpansionInitialized by remember(entry.id) { mutableStateOf(false) }
+                    LaunchedEffect(noteExpanded) {
+                        if (noteExpansionInitialized) {
+                            accessibilityView.announceForAccessibility(
+                                if (noteExpanded) "研究备注已展开" else "研究备注已收起"
+                            )
+                            noteToggleFocusRequester.requestFocus()
+                        } else {
+                            noteExpansionInitialized = true
+                        }
+                    }
                     Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_card_${entry.symbol}")) {
                         Column(Modifier.padding(16.dp)) {
                             Column(
@@ -277,7 +291,9 @@ fun WatchlistScreen(
                                         onClick = {
                                             expandedNoteIds = if (noteExpanded) expandedNoteIds - entry.id else expandedNoteIds + entry.id
                                         },
-                                        modifier = Modifier.testTag("watchlist_note_expand_${entry.symbol}")
+                                        modifier = Modifier
+                                            .focusRequester(noteToggleFocusRequester)
+                                            .testTag("watchlist_note_expand_${entry.symbol}")
                                     ) { Text(if (noteExpanded) "收起备注" else "展开备注") }
                                 }
                             }
