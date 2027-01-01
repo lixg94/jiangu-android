@@ -142,3 +142,12 @@
 - [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 使用以上确切 APK，回归详情资料、研究备注/空状态、行情未接入提示、返回/重复进入和强杀冷启动；只操作 QA 包。
 - [ ] ChatGPT 独立审阅真机报告后关闭详情页第一阶段验收门。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 — 证券详情页第一阶段真机验收收口
+- [x] QA双APK对应 app代码head `789ac4beb2aec3db8174b1bccc24db1a5a2aa122`；QA run `53092435828` verify/qa-signing success，两个APK哈希经ChatGPT独立下载解包核验，Doubao安装后回读一致。
+- [x] Doubao Xiaomi MI 9 / Android 10 / API 29 回归报告逐项PASS：证券本地资料、沪深交易所标识、板块空状态、备注展示/编辑后持久化、无备注空状态、行情未接入且无虚构行情、4轮导航、强杀冷启动恢复、SQLite完整性及正式包隔离。
+- [x] ChatGPT独立审阅报告文本和证据索引，确认证券详情页第一阶段定向真机回归 PASS。报告/证据见PR评论 `8274116687`；完工报告 https://aka.doubaocdn.com/s/aaqomePbLG；证据ZIP https://aka.doubaocdn.com/s/1D8LrqM9Uc（SHA-256 `8af946f15a0a35b989d33f29fb3f9e7e59eb13d3af7e61cdf7d05dc861423c8d`）。证据ZIP未能通过当前读取通道展开，未声称逐文件独立复核。
+- [ ] 下一阶段：评估并实现详情页研究备注编辑入口，复用现有SQLite事务/outbox操作；补充自动化测试、CI、QA双APK及真机回归。
+- [ ] 主要页面视觉截图验收、无障碍检查仍未完成；真实行情和权威证券资料服务未接入。
+- PR #4 保持 Draft/Open，不合并。
