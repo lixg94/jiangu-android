@@ -272,3 +272,13 @@
 - [ ] Muse PR 评论 `8282242754` 提供的 QA 双 APK 对应旧 head `f112826...`，不适用于当前 head；已在 PR 评论 `8282826072` 请求准确 head `859b913...` 的受保护 QA 双 APK。
 - [ ] 收到准确 head QA 包后，ChatGPT 独立下载、解包、复算主包/测试包 SHA-256，再交 Doubao 做第三轮真机 TalkBack 和视觉回归。
 - PR #4 保持 Draft/Open，不合并；整体视觉/无障碍验收仍未通过。
+
+
+## 2027-01-01 — 第三轮真机复测审阅与补充门禁
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对准确 head `d9e96875d1873620f96840552301679ceb6f6e7e` 完成第三轮视觉/无障碍报告；报告见 PR 评论 `8284230928`，报告链接 https://aka.doubaocdn.com/s/3UDVNqrO7x。
+- [x] ChatGPT 已独立核对该 head 的 Android CI #736、Supabase #335、QA workflow #737 的 verify/qa-signing 状态；独立下载解包 QA 双 APK 并复算 SHA-256，与 Muse 报告一致；CI instrumentation 113 tests 全通过。
+- [x] 报告级审阅：V-01、V-03～V-08 报告 PASS；QA 数据逻辑 dump 前后差异 0、integrity_check=ok，正式包未触碰；空状态、非自选详情、深色模式保持 NOT TESTED。
+- [ ] **V-02 补充门禁：** Doubao 本轮主要使用 TalkBack 方向键导航，并明确未能注入/完成 TalkBack 左右滑动手势。方向键几何导航不能替代 TalkBack 触摸手势线性导航。需用真机 TalkBack 左右滑动，验证折叠备注可达、展开全文可读、展开/收起独立焦点、证券详情动作不重复朗读；提交步骤与 TTS/录屏证据。补测通过后 ChatGPT 再关闭 V-02 门禁。
+- [ ] 后续可改进交易所输入框描边对比度：本轮颜色去紫灰通过，但报告测得 `#CBD5DC` 对底色 `#E8EEF2` 为 1.27:1；需评估是否应达到 3:1 非文本控件边界目标。
+- [ ] 证据 ZIP 当前读取通道不能展开，ChatGPT 已审阅完整报告文本但未逐文件独立复核 ZIP 内原始截图/XML/TTS/DB 快照；保留此证据边界。
+- PR #4 保持 Draft/Open，不合并。
