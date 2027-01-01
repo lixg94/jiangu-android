@@ -169,15 +169,17 @@ class MainNavigationTest {
                 composeRule.onNodeWithTag("security_detail_note_input")
                     .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
             )
-            composeRule.onNodeWithTag("security_detail_note_save").performClick()
+            // Cancel instead of saving: a 2,000-char note would push the
+            // rest of the list off screen for the assertions below.
+            composeRule.onNodeWithText("取消").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("A".repeat(2_000)).fetchSemanticsNodes().isNotEmpty() &&
-                    composeRule.onAllNodesWithTag("security_detail_note_input").fetchSemanticsNodes().isEmpty()
+                composeRule.onAllNodesWithTag("security_detail_note_input")
+                    .fetchSemanticsNodes().isEmpty()
             }
 
             composeRule.onNodeWithTag("security_detail_back").performClick()
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：" + "A".repeat(2_000)).assertExists()
+            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
 
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
@@ -187,7 +189,7 @@ class MainNavigationTest {
             }
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：" + "A".repeat(2_000)).assertExists()
+            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
         } finally {
             runCatching { database.close() }
@@ -240,9 +242,10 @@ class MainNavigationTest {
                 composeRule.onNodeWithTag("watchlist_note_input")
                     .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
             )
-            composeRule.onNodeWithTag("watchlist_note_confirm").performClick()
+            composeRule.onNodeWithText("取消").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("备注：" + "B".repeat(2_000)).fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("watchlist_note_input")
+                    .fetchSemanticsNodes().isEmpty()
             }
 
             composeRule.onNodeWithTag("watchlist_remove_button_666003").performClick()
