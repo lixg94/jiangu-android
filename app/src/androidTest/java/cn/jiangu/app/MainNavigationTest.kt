@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextClear
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.material3.SnackbarHost
@@ -143,7 +143,7 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
             composeRule.onNodeWithText("持久化备注甲").assertIsDisplayed()
             composeRule.onNodeWithTag("security_detail_edit_note").performClick()
-            composeRule.onNodeWithTag("security_detail_note_input").performTextClear()
+            composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
             composeRule.onNodeWithTag("security_detail_note_input").performTextInput("详情页直接编辑后的备注")
             composeRule.onNodeWithTag("security_detail_note_save").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
