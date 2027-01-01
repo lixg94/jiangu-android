@@ -197,3 +197,13 @@ Requirements:
 - instrumentation 扩展真实 SQLite fixture 导航测试，验证进入详情后名称、交易所、板块及持久化研究备注正确显示，并通过详情返回控件回到自选。
 - 当前提交：详情UI `0412a222aa13fb35487491fcef5bc654ca5ed935`；路由数据绑定 `1bce4bc63feb61a9eb30bd4c7887ba020352d91d`；instrumentation断言 `5b1030272b7349b7443799e53e0a20c4cc6406a5`。
 - 状态：等待最新 Android CI 与 Supabase Database CI；本轮尚未进行新版本 QA 真机回归。PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 证券详情页第一阶段 CI 复核
+
+- 最新代码 head：`c62e32500467cb8e761aa8f19ea35638afb6be69`。
+- Android CI run `53088247429`：`verify` 成功；PR 事件下 `qa-signing` 按设计跳过。
+- Supabase Database CI run `53088247430`：`database` 成功。
+- 前一版 Android CI run `53087181056` 因 instrumentation 断言与详情页带前缀标识文案不一致而失败；修复提交 `c62e32500467cb8e761aa8f19ea35638afb6be69` 只调整测试断言，改为核对 `security_detail_id` 标签和完整前缀文本「证券标识：SSE:666001」，未改生产代码。
+- 当前本地证券资料/研究备注第一阶段已通过自动化 CI；仍需为准确 head `c62e32500467cb8e761aa8f19ea35638afb6be69` 生成受保护 QA 双 APK，并完成真机回归后方可关闭该阶段设备验收门。
+- PR #4 继续 Draft/Open，不合并；正式包与正式数据不得用于 QA。
