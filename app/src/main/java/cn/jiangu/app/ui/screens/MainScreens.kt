@@ -430,7 +430,7 @@ fun WatchlistScreen(
                 TextButton(
                     onClick = {
                         if (noteDraft.length > 2_000) {
-                            actionError = "研究备注不能超过 2000 个字符"
+                            noteDialogError = "研究备注不能超过 2000 个字符"
                         } else {
                             noteDialogError = null
                             runAction(
