@@ -2,6 +2,13 @@ package cn.jiangu.app
 
 import android.content.Context
 import cn.jiangu.app.data.watchlist.WatchlistDatabase
+import cn.jiangu.app.domain.model.Exchange
+import cn.jiangu.app.domain.model.Security
+import cn.jiangu.app.domain.model.SecurityId
+import cn.jiangu.app.domain.model.SyncOperationType
+import cn.jiangu.app.domain.model.WatchlistEntry
+import java.time.Instant
+import java.util.UUID
 
 data class WatchlistCorruptionStatus(
     val incidentId: String?,
@@ -90,6 +97,54 @@ class AppContainer(context: Context) {
                 },
                 board = entry.security.board, note = entry.note
             )
+        }
+    }
+
+    fun addWatchlistEntry(symbol: String, name: String, exchange: Exchange) = withDatabase { database ->
+        val normalizedSymbol = symbol.trim()
+        val normalizedName = name.trim()
+        val security = Security(
+            id = SecurityId("${exchange.name}:$normalizedSymbol"),
+            symbol = normalizedSymbol,
+            name = normalizedName,
+            exchange = exchange
+        )
+        require(database.findActive(security.id) == null) { "该证券已在自选列表中" }
+        val now = Instant.now()
+        val nextOrder = (database.getActiveEntries().maxOfOrNull { it.sortOrder } ?: -1L) + 1L
+        database.insertEntryAndOutbox(
+            WatchlistEntry(
+                id = UUID.randomUUID(),
+                security = security,
+                sortOrder = nextOrder,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+    }
+
+    fun updateWatchlistNote(entryId: String, note: String) = withDatabase { database ->
+        val id = UUID.fromString(entryId)
+        require(note.length <= 2_000) { "研究备注不能超过 2000 个字符" }
+        database.mutateEntryAndOutbox(id, SyncOperationType.UPSERT) { current ->
+            require(current.deletedAt == null) { "已删除的自选记录不能编辑" }
+            current.copy(note = note, updatedAt = Instant.now())
+        }
+    }
+
+    fun removeWatchlistEntry(entryId: String) = withDatabase { database ->
+        val id = UUID.fromString(entryId)
+        database.mutateEntryAndOutbox(id, SyncOperationType.DELETE) { current ->
+            if (current.deletedAt != null) null
+            else Instant.now().let { now -> current.copy(updatedAt = now, deletedAt = now) }
+        }
+    }
+
+    fun restoreWatchlistEntry(entryId: String) = withDatabase { database ->
+        val id = UUID.fromString(entryId)
+        database.mutateEntryAndOutbox(id, SyncOperationType.UPSERT) { current ->
+            require(current.deletedAt != null) { "自选记录未删除" }
+            current.copy(updatedAt = Instant.now(), deletedAt = null)
         }
     }
 
