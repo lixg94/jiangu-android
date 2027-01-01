@@ -228,3 +228,13 @@ Requirements:
 - 验收范围仅限本地证券资料/研究备注展示与同步、空状态、行情缺失提示、返回/重复进入/冷启动恢复和QA/正式包隔离。视觉与无障碍、真实证券主数据/资料来源、行情接入、详情页研究编辑入口、云同步以及PR整体验收仍未通过或未覆盖。
 - 下一阶段可推进详情页研究备注编辑入口，但必须复用现有自选SQLite事务/outbox写入路径，不得引入第二套持久化路径。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 证券详情页第二阶段：详情内编辑研究备注（实现待CI验证）
+
+- 详情页新增“编辑研究备注”入口，支持对已在自选列表中的证券直接新增/修改个人备注；不在自选列表的证券不显示编辑入口。
+- 编辑弹窗复用既有 2000 字限制、保存中状态和失败提示。保存通过 Navigation 注入的 `onUpdateWatchlistNote` 回调，最终调用 `AppContainer.updateWatchlistNote`，即既有 SQLite transaction + durable outbox UPSERT 路径；没有新增数据库写入路径或依赖。
+- 保存成功后调用现有 `onWatchlistChanged` 刷新自选快照，详情页与自选页显示同一持久化内容。
+- instrumentation 测试扩展真实 SQLite 导航 fixture：在详情页编辑备注，返回自选列表确认更新，再重建 Activity 确认数据仍持久化。
+- 代码提交：`89110e23da6df41a212e46c51bbbc6173a49ff91`（详情页编辑UI）、`face8c5a89cd8c73bb1b212832b59ee5a34cbba4`（接入既有写入/刷新回调）、`0a789be33c90cffc56bbc1c5b2d15874e705971f`（真实SQLite instrumentation覆盖）。
+- 当前状态：等待最新 Android CI 验证；未生成本阶段 QA APK，未进行本阶段真机回归，不能标记阶段通过。PR #4 仍 Draft/Open，不合并。
