@@ -272,6 +272,79 @@ class MainNavigationTest {
     }
 
     @Test
+    fun longWatchlistNoteIsCollapsedAndAccessibleSeparatelyFromDetailsAction() {
+        val securityId = "SSE:666004"
+        val entryId = UUID.fromString("10000000-0000-4000-8000-000000000104")
+        val database = WatchlistDatabase(composeRule.activity)
+        try {
+            val raw = database.writableDatabase
+            raw.delete("sync_outbox", "entry_id = ?", arrayOf(entryId.toString()))
+            raw.delete("watchlist_entries", "id = ?", arrayOf(entryId.toString()))
+            val created = Instant.parse("2027-01-01T00:00:00Z")
+            database.insertEntryAndOutbox(
+                WatchlistEntry(
+                    id = entryId,
+                    security = Security(SecurityId(securityId), "666004", "长备注测试证券", Exchange.SSE, "主板"),
+                    note = "L".repeat(2_000),
+                    sortOrder = 1,
+                    createdAt = created,
+                    updatedAt = created
+                )
+            )
+            database.close()
+
+            composeRule.activityRule.scenario.onActivity { it.refreshWatchlistEntries() }
+            composeRule.onNodeWithTag("nav_自选").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("watchlist_note_666004").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            val collapsedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
+                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+            assertEquals(true, collapsedDescription.startsWith("研究备注（已折叠）："))
+            assertEquals(true, collapsedDescription.length < 120)
+            composeRule.onNodeWithTag("watchlist_note_expand_666004").assertIsDisplayed().performClick()
+
+            val expandedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
+                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+            assertEquals(true, expandedDescription.startsWith("研究备注："))
+            assertEquals(2_006, expandedDescription.length)
+
+            // The details action remains a separate, independently clickable
+            // semantics node; the note and its expand control are not merged
+            // into the card's navigation action.
+            composeRule.onNodeWithTag("watchlist_entry_666004").performClick()
+            composeRule.onNodeWithText("证券基本资料").assertIsDisplayed()
+            composeRule.onNodeWithText("长备注测试证券").assertIsDisplayed()
+        } finally {
+            runCatching { database.close() }
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val cleanup = WatchlistDatabase(activity)
+                val raw = cleanup.writableDatabase
+                raw.delete("sync_outbox", "entry_id = ?", arrayOf(entryId.toString()))
+                raw.delete("watchlist_entries", "id = ?", arrayOf(entryId.toString()))
+                cleanup.close()
+                activity.refreshWatchlistEntries()
+            }
+        }
+    }
+
+    @Test
+    fun addDialogValidationErrorDoesNotRemainOnWatchlistPageAfterCancel() {
+        composeRule.onNodeWithTag("nav_自选").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("watchlist_add_button").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("watchlist_add_button").performClick()
+        composeRule.onNodeWithTag("watchlist_add_symbol").performTextInput("12345")
+        composeRule.onNodeWithTag("watchlist_add_confirm").performClick()
+        composeRule.onNodeWithText("证券代码必须为 6 位数字").assertIsDisplayed()
+        composeRule.onNodeWithText("取消").performClick()
+        composeRule.onNodeWithTag("watchlist_add_error").assertDoesNotExist()
+        composeRule.onNodeWithTag("watchlist_action_error").assertDoesNotExist()
+    }
+
+    @Test
     fun quarantineMarkerIsRefreshedWhenActivityReturnsToForeground() {
         val scenario = composeRule.activityRule.scenario
         val markerName = "jiangu-local.db.corruption-incident.json"
