@@ -135,3 +135,11 @@ Requirements:
 - RLS isolation, local persistence, sync retries, conflict behavior, lint, builds, and emulator UI tests pass in CI.
 - Screenshots cover empty, populated, validation-error, note-edit, pending-sync, and conflict states.
 - The feature is not complete based only on compilation or navigation tests.
+
+## 2027-01-01 local CRUD implementation
+- Added a local add flow requiring a six-digit code, name, and explicit exchange selection (Shanghai, Shenzhen, or Beijing).
+- Added research-note editing (maximum 2,000 characters).
+- Added confirmed removal via a durable DELETE tombstone and an immediate undo action that restores the same record identity.
+- All operations call the existing SQLite transaction + outbox mutation path. The UI does not access SQLite directly and cloud upload remains disabled.
+- Added an instrumentation scenario covering add → edit note → remove → undo against the real local database.
+- Pending: strict CI, device verification, duplicate/invalid input UX coverage, screenshots and accessibility review.
