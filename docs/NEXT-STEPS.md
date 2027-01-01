@@ -50,8 +50,8 @@
 - [ ] Decide whether/when a personal market-data source is useful; no provider integration is required for the offline watchlist MVP.
 
 ## P3 — product verticals
-- [ ] Implement the Watchlist MVP in WATCHLIST-MVP.md: add/remove securities, notes, local durable storage, cloud sync, export/import and recovery.
-- [ ] Capture screenshot-based visual QA for empty, populated, validation-error, note-edit, pending-sync and conflict states; add accessibility semantics/tests.
+- [x] Implement the local-first Watchlist MVP core in WATCHLIST-MVP.md: add/remove securities, notes, SQLite durability, tombstones and undo. Local CRUD passed focused QA-device regression; cloud sync, export/import expansion and recovery remain separate gates.
+- [ ] Capture screenshot-based visual QA for empty, populated, validation-error and note-edit states; add accessibility semantics/tests. Pending-sync/conflict visuals remain blocked on authenticated sync UI.
 - [ ] Add securities detail and research-note integration using the watchlist domain model.
 - [ ] Add screening rule builder with explanation.
 - [ ] Add strategy DSL and deterministic backtest engine.
@@ -85,3 +85,11 @@
 - AppContainer now exposes narrow operations backed by the existing transactional SQLite/outbox implementation; no direct SQL is performed by UI.
 - Added instrumentation coverage for add → edit → remove → undo using the real database.
 - Pending: CI result and focused QA-device test. Cloud sync remains disabled until Auth/session and account-isolation gates are complete.
+
+
+## 2027-01-01 — 本地自选 CRUD 真机验收收口
+- [x] QA 双 APK 对应 head `1e3d5ca0dd49ae5de1b734b6741c27b7494b879b`；Android CI `53063849442`、Supabase Database CI `53063849464`、受保护 QA workflow `53065075978` 均成功。
+- [x] Doubao Xiaomi MI 9 / Android 10 真机定向验证添加、备注编辑与跨页面保留、删除、同 UUID 撤销、强杀冷启动持久化及重复/非法输入错误提示；报告结论 PASS（PR 评论 `8270048943`）。
+- [x] 正式包隔离边界经报告核对，未触碰 `cn.jiangu.app` 及生产数据。
+- [ ] 后续补充真机中文输入与 2,000 字备注边界检查；继续完成页面截图视觉验收与无障碍检查。
+- [ ] 再进入证券详情页/研究工作流；云同步仍后置，未接入真实 Auth/网络传输，不启用后台同步。
