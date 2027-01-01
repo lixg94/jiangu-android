@@ -28,6 +28,7 @@ data class WatchlistIncidentVerification(
 
 data class WatchlistListItem(
     val id: String,
+    val securityId: String,
     val symbol: String,
     val name: String,
     val exchange: String,
@@ -88,7 +89,8 @@ class AppContainer(context: Context) {
     fun readWatchlistEntries(): List<WatchlistListItem> = withDatabase { database ->
         database.getActiveEntries().map { entry ->
             WatchlistListItem(
-                id = entry.id.toString(), symbol = entry.security.symbol, name = entry.security.name,
+                id = entry.id.toString(), securityId = entry.security.id.value,
+                symbol = entry.security.symbol, name = entry.security.name,
                 exchange = when (entry.security.exchange.name) {
                     "SSE" -> "上交所"
                     "SZSE" -> "深交所"
