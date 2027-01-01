@@ -133,7 +133,14 @@ class MainNavigationTest {
 
             composeRule.onNodeWithTag("watchlist_entry_666001").performClick()
             composeRule.onNodeWithText("SSE:666001").assertIsDisplayed()
-            composeRule.onNodeWithText("返回").performClick()
+            composeRule.onNodeWithText("证券基本资料").assertIsDisplayed()
+            composeRule.onNodeWithText("测试证券甲").assertIsDisplayed()
+            composeRule.onNodeWithText("交易所：上交所").assertIsDisplayed()
+            composeRule.onNodeWithText("板块：主板").assertIsDisplayed()
+            composeRule.onNodeWithText("个人研究备注").assertIsDisplayed()
+            composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
+            composeRule.onNodeWithText("持久化备注甲").assertIsDisplayed()
+            composeRule.onNodeWithTag("security_detail_back").performClick()
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
 
             composeRule.activityRule.scenario.recreate()
