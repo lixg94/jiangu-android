@@ -226,3 +226,16 @@
 - [ ] ChatGPT 独立审阅截图与设备报告；先形成具体视觉/无障碍问题清单，再决定是否改 UI。真机验收前不宣称视觉或无障碍通过。
 - [ ] 行情真实数据服务、云同步仍为独立未完成项。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 — 首轮视觉/无障碍真机审计与修复
+
+- [x] Muse 对准确 head `e6f00d6329e7aa4a682e687d6c97ffa1c0402700` 出 QA 双 APK；Android CI #712 / `53121797887`、Supabase #314 / `53121797941`、QA #713 / `53123188581` 均成功。ChatGPT 独立下载解包复算主包/测试包 SHA-256，均与 Muse 报告一致。
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 完成首轮视觉/无障碍审计，报告 PR 评论 `8279581073`。无阻断，4 项明显、4 项轻微；TalkBack/自选空状态/非自选详情/深色模式等有未覆盖项。正式包与生产数据未触碰，QA DB 逻辑 dump 前后无差异且 integrity_check=ok。
+- [x] 完整报告与审计边界写入 `docs/UI-ACCESSIBILITY-AUDIT.md`。证据 ZIP 报告 SHA-256 已记录；当前通道未能展开 ZIP 原始内容，不宣称逐文件复核。
+- [x] ChatGPT 已直接修复：自选备注折叠摘要/展开，卡片详情点击与备注语义分离；添加/备注/删除错误状态隔离并在弹窗关闭时清理；输入框错误状态/辅助文本和 live region；选中导航文字对比度；Material3 surface container roles 对齐蓝灰设计 Token。
+- [x] 新增 instrumentation：长备注默认折叠且作为独立语义节点、展开后仍可单独读取、证券详情点击仍可用；添加证券校验错误取消后不残留在页面。
+- [ ] 等待当前最新代码 head 的 Android CI 和 Supabase Database CI；若失败，ChatGPT 直接诊断修复。
+- [ ] CI 通过后生成准确 head 的受保护 QA 双 APK，ChatGPT 独立核验哈希，再安排 Doubao 复测 V-01～V-06 及完整 TalkBack/错误播报；补测空状态需用 instrumentation fixture，不得清空既有 QA 数据。
+- [ ] V-07 禁用按钮文字与 V-08 弹窗背景遮罩/大字体底部余量，结合复测结果再决定是否调整；不为追求形式一致而牺牲可读性。
+- PR #4 保持 Draft/Open，不合并。
