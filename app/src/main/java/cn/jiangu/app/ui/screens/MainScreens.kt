@@ -539,7 +539,7 @@ fun SecurityDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) = PageFrame(
-    watchlistEntry?.name ?: "证券详情",
+    "证券详情",
     "证券资料与个人研究",
     modifier
 ) {
