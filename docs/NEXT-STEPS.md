@@ -294,3 +294,15 @@
 - [ ] 自选空状态、非自选详情、深色模式仍未覆盖/未实现，不得标记为已完成。
 - [ ] V-06 描边对比度 1.27:1 的后续评估仍保留。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — 视觉/无障碍第三轮门禁收口
+
+- [x] V-02 TalkBack 真实触摸探索补测通过（Doubao 报告 PR 评论 `8285798990`；ChatGPT 审阅评论 `8292914335`）。
+- [x] 最新文档 head `dd5c970e589935e74ba660a868ef1b7e6b3d3bb3` 的 Android CI #739 / run `53212198571` success。
+- [x] 同 head Supabase Database CI #337 / run `53212198573` success。
+- [x] Android instrumentation XML 独立解析：113 tests，0 failures，0 errors，0 skipped（artifact `18429724006`）。
+- [x] 本轮第三轮视觉/无障碍验收门禁收口；不代表所有页面、深色模式、空状态和非自选详情均完成无障碍验收。
+- [ ] 后续单独排期 D1（展开/收起状态播报）与 D2（展开后焦点保持/恢复）。
+- [ ] V-06 选择器描边 1.27:1 对比度继续评估。
+- PR #4 继续 Draft/Open，不合并。
