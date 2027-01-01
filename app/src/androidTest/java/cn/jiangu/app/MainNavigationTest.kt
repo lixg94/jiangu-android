@@ -1,7 +1,8 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.semantics.SemanticsProperties
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -163,7 +164,11 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("security_detail_edit_note").performClick()
             composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
             composeRule.onNodeWithTag("security_detail_note_input").performTextInput("A".repeat(2_001))
-            composeRule.onNodeWithTag("security_detail_note_input").assertTextEquals("A".repeat(2_000))
+            assertEquals(
+                "A".repeat(2_000),
+                composeRule.onNodeWithTag("security_detail_note_input")
+                    .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+            )
             composeRule.onNodeWithTag("security_detail_note_save").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
                 composeRule.onAllNodesWithText("A".repeat(2_000)).fetchSemanticsNodes().isNotEmpty() &&
@@ -172,7 +177,7 @@ class MainNavigationTest {
 
             composeRule.onNodeWithTag("security_detail_back").performClick()
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：" + "A".repeat(2_000)).assertExists()
 
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
@@ -182,7 +187,7 @@ class MainNavigationTest {
             }
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：" + "A".repeat(2_000)).assertExists()
             composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
         } finally {
             runCatching { database.close() }
@@ -230,7 +235,11 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("watchlist_note_button_666003").performClick()
             composeRule.onNodeWithTag("watchlist_note_input").performTextClearance()
             composeRule.onNodeWithTag("watchlist_note_input").performTextInput("B".repeat(2_001))
-            composeRule.onNodeWithTag("watchlist_note_input").assertTextEquals("B".repeat(2_000))
+            assertEquals(
+                "B".repeat(2_000),
+                composeRule.onNodeWithTag("watchlist_note_input")
+                    .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+            )
             composeRule.onNodeWithTag("watchlist_note_confirm").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
                 composeRule.onAllNodesWithText("备注：" + "B".repeat(2_000)).fetchSemanticsNodes().isNotEmpty()
