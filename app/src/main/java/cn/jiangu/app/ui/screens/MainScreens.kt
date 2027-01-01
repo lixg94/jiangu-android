@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -293,6 +294,9 @@ fun WatchlistScreen(
                                         },
                                         modifier = Modifier
                                             .focusRequester(noteToggleFocusRequester)
+                                            .semantics {
+                                                stateDescription = if (noteExpanded) "备注已展开" else "备注已收起"
+                                            }
                                             .testTag("watchlist_note_expand_${entry.symbol}")
                                     ) { Text(if (noteExpanded) "收起备注" else "展开备注") }
                                 }
