@@ -186,3 +186,14 @@ Requirements:
 - **ChatGPT 独立验收结论：自选 → 证券详情导航最小闭环真机定向回归 PASS。** 依据 Doubao PR 评论 `8272615134` 的设备、制品哈希、数据库、日志和截图索引报告；完工报告 https://aka.doubaocdn.com/s/GYZNXMaxd8，证据 ZIP https://aka.doubaocdn.com/s/4S8WvCiUlW（ZIP SHA-256 `38eb2a1a3e3119caadaeaab183db67dea7f3c6d9eec9db946de3cd4de1edd145`）。此处审阅的是 PR 报告及证据清单，未声称逐文件独立检查 ZIP 原始内容。
 - 验收边界：只覆盖详情导航、标识映射、行情未接入状态、返回与冷启动；不代表详情页资料/研究功能、视觉与无障碍验收、行情接入或 PR 整体验收通过。
 - PR #4 保持 Draft/Open，不合并；本次不授权合并。
+
+
+## 2027-01-01 证券详情页第一阶段：本地资料与研究备注
+
+- 详情路由现在将当前 SQLite 自选快照中匹配的 `WatchlistListItem` 传入详情页，不额外查询网络或推断证券资料。
+- 详情页展示本地已保存的证券名称、六位代码、交易所限定标识、交易所和可用板块；缺失板块明确显示“未填写”。
+- 详情页展示该证券现有个人研究备注；备注为空时提示从自选列表编辑。备注的唯一写入入口仍为既有 SQLite 事务/outbox 路径，当前详情页只读展示，避免产生第二套写入路径。
+- 行情区域明确标注“行情未接入”，并说明不展示价格、涨跌幅和成交信息；未接入行情/证券主数据服务。
+- instrumentation 扩展真实 SQLite fixture 导航测试，验证进入详情后名称、交易所、板块及持久化研究备注正确显示，并通过详情返回控件回到自选。
+- 当前提交：详情UI `0412a222aa13fb35487491fcef5bc654ca5ed935`；路由数据绑定 `1bce4bc63feb61a9eb30bd4c7887ba020352d91d`；instrumentation断言 `5b1030272b7349b7443799e53e0a20c4cc6406a5`。
+- 状态：等待最新 Android CI 与 Supabase Database CI；本轮尚未进行新版本 QA 真机回归。PR #4 继续 Draft/Open，不合并。
