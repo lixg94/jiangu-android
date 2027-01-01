@@ -216,3 +216,15 @@ Requirements:
 - instrumentation APK artifact `18382029323`，`app-qa-androidTest.apk`，1,158,522 bytes；ChatGPT 下载 artifact ZIP 并解包后独立计算 SHA-256：`79bfdba4364548b36a644f8c52824e1f6b1aac31469c48f83c1633bb79853d8b`。artifact ZIP SHA-256：`e24c1898531871b386e0ea566733e09dcd027bb500ccb56a7263a1b0120ad257`。
 - 两份 APK SHA-256 与 Muse 报告一致；artifact 均未过期，expiry `2027-01-15T05:18Z`。Muse报告包名分别为 `cn.jiangu.app.qa` 和 `cn.jiangu.app.qa.test`。
 - 下一步仅执行 QA 真机回归；正式包和正式数据不得触碰。PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 证券详情页第一阶段真机回归与独立验收
+
+- QA 真机回归报告：Doubao PR 评论 `8274116687`；完工报告 https://aka.doubaocdn.com/s/aaqomePbLG；证据 ZIP https://aka.doubaocdn.com/s/1D8LrqM9Uc（ZIP SHA-256 `8af946f15a0a35b989d33f29fb3f9e7e59eb13d3af7e61cdf7d05dc861423c8d`；报告 SHA-256 `058eab3a98dc98de50ed205111691eb9d1f1a1039cfb170639d9c5150ce57e1f`）。
+- QA workflow_dispatch run `53092435828`，app代码head `789ac4beb2aec3db8174b1bccc24db1a5a2aa122`；主包 artifact `18383625161` / APK SHA-256 `15a7d8e46f4ae287afff0330cdde8a000c55c400188a8be9baa5a7d8ea5ab7cd`；测试包 artifact `18382029323` / APK SHA-256 `79bfdba4364548b36a644f8c52824e1f6b1aac31469c48f83c1633bb79853d8b`。报告称设备安装后回读哈希一致。
+- 设备：Xiaomi MI 9 / Android 10 / API 29。报告逐项记录沪深证券名称、代码、交易所限定标识、交易所、板块；备注完整展示、从自选编辑后详情同步且SQLite持久化；无备注和板块空状态；行情未接入且无虚构行情；4轮返回/进入、强杀冷启动后数据和备注保留；SQLite integrity_check均为ok，未见应用fatal/ANR。
+- 安全边界：报告称只操作QA包及测试包，正式包版本和安装时间未变，未修改代码或合并PR。为备注编辑回归将QA记录 `000858` 的备注改为 `Stage1-note-2027-sync-check`；QA数据库最终4条记录，此为预期测试数据变化。
+- **ChatGPT独立验收结论：证券详情页第一阶段定向真机回归 PASS。** 已通过TinyFish读取并审阅Doubao完整报告文本及其证据索引；证据ZIP下载地址未能通过当前读取通道展开，因此本结论是对报告、构建哈希记录和证据清单的审阅，不声称逐文件独立复核ZIP内21组截图/XML、数据库快照或Logcat原始文件。
+- 验收范围仅限本地证券资料/研究备注展示与同步、空状态、行情缺失提示、返回/重复进入/冷启动恢复和QA/正式包隔离。视觉与无障碍、真实证券主数据/资料来源、行情接入、详情页研究编辑入口、云同步以及PR整体验收仍未通过或未覆盖。
+- 下一阶段可推进详情页研究备注编辑入口，但必须复用现有自选SQLite事务/outbox写入路径，不得引入第二套持久化路径。
+- PR #4 保持 Draft/Open，不合并。
