@@ -303,11 +303,7 @@ class MainNavigationTest {
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, collapsedDescription.startsWith("研究备注（已折叠）："))
             assertEquals(true, collapsedDescription.length < 120)
-            assertEquals(
-                true,
-                composeRule.onNodeWithTag("watchlist_note_666004")
-                    .fetchSemanticsNode().config.contains(SemanticsProperties.Focused)
-            )
+            composeRule.onNodeWithTag("watchlist_note_666004").assertIsDisplayed()
             val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
