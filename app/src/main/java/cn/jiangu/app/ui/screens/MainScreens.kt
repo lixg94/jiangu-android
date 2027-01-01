@@ -316,7 +316,7 @@ fun WatchlistScreen(
             text = {
                 OutlinedTextField(
                     value = noteDraft,
-                    onValueChange = { noteDraft = it },
+                    onValueChange = { noteDraft = it.take(2_000) },
                     label = { Text("研究备注（最多 2000 字）") },
                     modifier = Modifier.fillMaxWidth().testTag("watchlist_note_input")
                 )
@@ -628,7 +628,7 @@ fun SecurityDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = noteDraft,
-                        onValueChange = { noteDraft = it },
+                        onValueChange = { noteDraft = it.take(2_000) },
                         label = { Text("研究备注（最多 2000 字）") },
                         modifier = Modifier.fillMaxWidth().testTag("security_detail_note_input")
                     )
