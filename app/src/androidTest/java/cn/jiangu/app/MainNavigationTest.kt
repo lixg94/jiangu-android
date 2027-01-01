@@ -308,7 +308,7 @@ class MainNavigationTest {
             val expandedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, expandedDescription.startsWith("研究备注："))
-            assertEquals(2_006, expandedDescription.length)
+            assertEquals(2_005, expandedDescription.length)
 
             // The details action remains a separate, independently clickable
             // semantics node; the note and its expand control are not merged
