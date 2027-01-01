@@ -280,6 +280,7 @@ fun WatchlistScreen(
                         }
                     }
                     Text("暂不自动查询行情或证券资料；请核对代码、名称和交易所。", style = MaterialTheme.typography.bodySmall)
+                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_add_error")) }
                 }
             },
             confirmButton = {
@@ -317,6 +318,7 @@ fun WatchlistScreen(
                     label = { Text("研究备注（最多 2000 字）") },
                     modifier = Modifier.fillMaxWidth().testTag("watchlist_note_input")
                 )
+                actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_note_error")) }
             },
             confirmButton = {
                 TextButton(
@@ -341,7 +343,12 @@ fun WatchlistScreen(
         AlertDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text("删除自选证券？") },
-            text = { Text("将从当前列表移除 ${target.symbol} ${target.name}。可以在删除提示中撤销。") },
+            text = {
+                Column {
+                    Text("将从当前列表移除 ${target.symbol} ${target.name}。可以在删除提示中撤销。")
+                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_remove_error")) }
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
