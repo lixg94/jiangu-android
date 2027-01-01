@@ -165,3 +165,12 @@ Requirements:
 - **未覆盖/保留项：** 真机未验证 2,000 字备注边界；由于 adb 中文文本注入限制，本轮新增名称/备注使用 ASCII，中文现有记录仍正常显示；完整 SAF 导入/导出与 reset 套件不在本轮范围（已有独立历史验收）。后续补充人工中文输入与长备注边界检查，并进行截图/无障碍视觉验收。
 - 对应 Android CI run `53063849442` 与 Supabase Database CI run `53063849464` 均在同一 head 成功；QA workflow run `53065075978` 亦成功。
 - PR #4 继续 Draft/Open，不合并；本次不授权合并。
+
+
+## 2027-01-01 自选进入证券详情导航闭环
+
+- 自选列表卡片现可点击，并以交易所限定的稳定标识（例如 `SSE:666001`）导航到 `SecurityDetailRoute`；详情页显示证券标识及“行情未接入”数据质量状态，不伪造价格或行情。
+- `WatchlistListItem` 增加 `securityId`，由 `entry.security.id.value` 映射，避免从展示代码推导交易所身份。
+- instrumentation 使用真实 SQLite 自选数据，验证点击 `666001` 后显示 `SSE:666001`，并可返回原自选列表。
+- 首轮 Android CI 因 DTO 缺少 `securityId` 编译失败（run `53078526686`）；修复提交 `53424c87422d96cd73380cb93095af36abbc421c` 后，Android CI `53080088379` verify success，Supabase Database CI `53080088343` success。QA signing 按 PR 事件策略跳过。
+- 当前状态：**导航最小闭环及自动化 CI 通过；尚未完成 QA 签名包真机复测、视觉验收、详情信息/研究内容实现。** PR #4 继续 Draft/Open，不合并。
