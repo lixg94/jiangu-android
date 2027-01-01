@@ -306,3 +306,14 @@
 - [ ] 后续单独排期 D1（展开/收起状态播报）与 D2（展开后焦点保持/恢复）。
 - [ ] V-06 选择器描边 1.27:1 对比度继续评估。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — 后续无障碍改进：D1/D2
+
+- [x] 已实现长备注展开/收起的 stateDescription，并在状态变化时主动播报“研究备注已展开”/“研究备注已收起”。
+- [x] 已在展开/收起状态变化后请求焦点回到展开/收起按钮，目标是避免长备注展开后 TalkBack 焦点跳回页面首项。
+- [x] instrumentation 增加展开/收起状态语义断言。
+- [ ] 等待最新 head Android CI / Supabase CI 成功，并检查 instrumentation 结果。
+- [ ] 以准确 head 生成 qa-signing QA 主 APK 与测试 APK，独立核验 SHA-256。
+- [ ] Doubao 在 Xiaomi MI 9 上以 TalkBack 真实左右滑动复测：状态变化播报是否清晰且不重复；展开后焦点是否仍停留在备注展开/收起控件附近；连续左右滑动不应重置到页面首项。
+- [ ] 若 TalkBack 复测通过，更新本文件及 docs/UI-ACCESSIBILITY-AUDIT.md，保留证据限制与设备边界。
