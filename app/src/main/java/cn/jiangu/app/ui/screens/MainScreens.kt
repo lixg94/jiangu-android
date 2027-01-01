@@ -16,6 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.jiangu.app.WatchlistBackupImportMode
 import cn.jiangu.app.WatchlistListItem
@@ -129,17 +136,25 @@ fun WatchlistScreen(
     var noteDraft by remember { mutableStateOf("") }
     var removeTarget by remember { mutableStateOf<WatchlistListItem?>(null) }
     var recentlyRemoved by remember { mutableStateOf<WatchlistListItem?>(null) }
-    var actionError by remember { mutableStateOf<String?>(null) }
+    var expandedNoteIds by remember { mutableStateOf(emptySet<String>()) }
+    var pageActionError by remember { mutableStateOf<String?>(null) }
+    var addDialogError by remember { mutableStateOf<String?>(null) }
+    var noteDialogError by remember { mutableStateOf<String?>(null) }
+    var removeDialogError by remember { mutableStateOf<String?>(null) }
 
-    fun runAction(action: () -> Unit, afterSuccess: () -> Unit = {}) {
+    fun runAction(
+        action: () -> Unit,
+        afterSuccess: () -> Unit = {},
+        onFailure: (String) -> Unit = { pageActionError = it }
+    ) {
         scope.launch {
-            actionError = null
+            pageActionError = null
             try {
                 withContext(Dispatchers.IO) { action() }
                 afterSuccess()
                 onRefresh()
             } catch (failure: Exception) {
-                actionError = failure.message ?: "操作失败，请重试"
+                onFailure(failure.message ?: "操作失败，请重试")
             }
         }
     }
@@ -151,14 +166,19 @@ fun WatchlistScreen(
                     newSymbol = ""
                     newName = ""
                     newExchange = Exchange.SSE
-                    actionError = null
+                    pageActionError = null
+                    addDialogError = null
                     showAddDialog = true
                 },
                 modifier = Modifier.testTag("watchlist_add_button")
             ) { Text("添加证券") }
         }
-        actionError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_action_error"))
+        pageActionError?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("watchlist_action_error").semantics { liveRegion = LiveRegionMode.Polite }
+            )
         }
         recentlyRemoved?.let { removed ->
             Card(Modifier.fillMaxWidth().testTag("watchlist_undo_card")) {
@@ -193,27 +213,61 @@ fun WatchlistScreen(
             else -> {
                 SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
                 entries.forEach { entry ->
-                    Card(modifier = Modifier.fillMaxWidth().clickable { onOpenSecurity(entry.securityId) }.testTag("watchlist_entry_${entry.symbol}")) {
+                    val noteExpanded = entry.id in expandedNoteIds
+                    Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_card_${entry.symbol}")) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                buildString {
-                                    append(entry.exchange)
-                                    entry.board?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenSecurity(entry.securityId) }
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "${entry.symbol} ${entry.name}，${entry.exchange}，打开证券详情"
+                                    }
+                                    .testTag("watchlist_entry_${entry.symbol}")
+                            ) {
+                                Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    buildString {
+                                        append(entry.exchange)
+                                        entry.board?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             if (entry.note.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
-                                Text("备注：${entry.note}", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "备注：${entry.note}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = if (noteExpanded) Int.MAX_VALUE else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .semantics {
+                                            contentDescription = if (noteExpanded) {
+                                                "研究备注：${entry.note}"
+                                            } else {
+                                                "研究备注（已折叠）：${entry.note.take(80)}"
+                                            }
+                                        }
+                                        .testTag("watchlist_note_${entry.symbol}")
+                                )
+                                if (entry.note.length > 80) {
+                                    TextButton(
+                                        onClick = {
+                                            expandedNoteIds = if (noteExpanded) expandedNoteIds - entry.id else expandedNoteIds + entry.id
+                                        },
+                                        modifier = Modifier.testTag("watchlist_note_expand_${entry.symbol}")
+                                    ) { Text(if (noteExpanded) "收起备注" else "展开备注") }
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(
                                     onClick = {
                                         noteTarget = entry
                                         noteDraft = entry.note
-                                        actionError = null
+                                        noteDialogError = null
                                     },
                                     modifier = Modifier.testTag("watchlist_note_button_${entry.symbol}")
                                 ) { Text("编辑备注") }
@@ -232,22 +286,44 @@ fun WatchlistScreen(
 
     if (showAddDialog) {
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
+            onDismissRequest = {
+                showAddDialog = false
+                addDialogError = null
+                exchangeMenuExpanded = false
+            },
             title = { Text("添加自选证券") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val symbolError = addDialogError?.takeIf { it == "证券代码必须为 6 位数字" }
                     OutlinedTextField(
                         value = newSymbol,
-                        onValueChange = { newSymbol = it },
+                        onValueChange = {
+                            newSymbol = it
+                            if (symbolError != null) addDialogError = null
+                        },
                         label = { Text("六位证券代码") },
                         singleLine = true,
+                        isError = symbolError != null,
+                        supportingText = {
+                            symbolError?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        },
                         modifier = Modifier.fillMaxWidth().testTag("watchlist_add_symbol")
                     )
+                    val nameError = addDialogError?.takeIf {
+                        it == "证券名称不能为空" || it == "证券名称不能超过 80 个字符"
+                    }
                     OutlinedTextField(
                         value = newName,
-                        onValueChange = { newName = it },
+                        onValueChange = {
+                            newName = it
+                            if (nameError != null) addDialogError = null
+                        },
                         label = { Text("证券名称") },
                         singleLine = true,
+                        isError = nameError != null,
+                        supportingText = {
+                            nameError?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        },
                         modifier = Modifier.fillMaxWidth().testTag("watchlist_add_name")
                     )
                     Box {
@@ -282,7 +358,15 @@ fun WatchlistScreen(
                         }
                     }
                     Text("暂不自动查询行情或证券资料；请核对代码、名称和交易所。", style = MaterialTheme.typography.bodySmall)
-                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_add_error")) }
+                    addDialogError?.takeUnless {
+                        it == "证券代码必须为 6 位数字" || it == "证券名称不能为空" || it == "证券名称不能超过 80 个字符"
+                    }?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("watchlist_add_error").semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -291,27 +375,41 @@ fun WatchlistScreen(
                         val symbol = newSymbol.trim()
                         val name = newName.trim()
                         when {
-                            !Regex("^[0-9]{6}$").matches(symbol) -> actionError = "证券代码必须为 6 位数字"
-                            name.isBlank() -> actionError = "证券名称不能为空"
-                            name.length > 80 -> actionError = "证券名称不能超过 80 个字符"
-                            else -> runAction(
-                                action = { onAddEntry(symbol, name, newExchange) },
-                                afterSuccess = { showAddDialog = false }
-                            )
+                            !Regex("^[0-9]{6}$").matches(symbol) -> addDialogError = "证券代码必须为 6 位数字"
+                            name.isBlank() -> addDialogError = "证券名称不能为空"
+                            name.length > 80 -> addDialogError = "证券名称不能超过 80 个字符"
+                            else -> {
+                                addDialogError = null
+                                runAction(
+                                    action = { onAddEntry(symbol, name, newExchange) },
+                                    afterSuccess = {
+                                        showAddDialog = false
+                                        addDialogError = null
+                                    },
+                                    onFailure = { addDialogError = it }
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.testTag("watchlist_add_confirm")
                 ) { Text("添加") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("取消") }
+                TextButton(onClick = {
+                    showAddDialog = false
+                    addDialogError = null
+                    exchangeMenuExpanded = false
+                }) { Text("取消") }
             }
         )
     }
 
     noteTarget?.let { target ->
         AlertDialog(
-            onDismissRequest = { noteTarget = null },
+            onDismissRequest = {
+                noteTarget = null
+                noteDialogError = null
+            },
             title = { Text("编辑研究备注") },
             text = {
                 OutlinedTextField(
@@ -320,7 +418,13 @@ fun WatchlistScreen(
                     label = { Text("研究备注（最多 2000 字）") },
                     modifier = Modifier.fillMaxWidth().testTag("watchlist_note_input")
                 )
-                actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_note_error")) }
+                noteDialogError?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("watchlist_note_error").semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
@@ -328,27 +432,46 @@ fun WatchlistScreen(
                         if (noteDraft.length > 2_000) {
                             actionError = "研究备注不能超过 2000 个字符"
                         } else {
+                            noteDialogError = null
                             runAction(
                                 action = { onUpdateNote(target.id, noteDraft) },
-                                afterSuccess = { noteTarget = null }
+                                afterSuccess = {
+                                    noteTarget = null
+                                    noteDialogError = null
+                                },
+                                onFailure = { noteDialogError = it }
                             )
                         }
                     },
                     modifier = Modifier.testTag("watchlist_note_confirm")
                 ) { Text("保存") }
             },
-            dismissButton = { TextButton(onClick = { noteTarget = null }) { Text("取消") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    noteTarget = null
+                    noteDialogError = null
+                }) { Text("取消") }
+            }
         )
     }
 
     removeTarget?.let { target ->
         AlertDialog(
-            onDismissRequest = { removeTarget = null },
+            onDismissRequest = {
+                removeTarget = null
+                removeDialogError = null
+            },
             title = { Text("删除自选证券？") },
             text = {
                 Column {
                     Text("将从当前列表移除 ${target.symbol} ${target.name}。可以在删除提示中撤销。")
-                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_remove_error")) }
+                    removeDialogError?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("watchlist_remove_error").semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -359,13 +482,20 @@ fun WatchlistScreen(
                             afterSuccess = {
                                 recentlyRemoved = target
                                 removeTarget = null
-                            }
+                                removeDialogError = null
+                            },
+                            onFailure = { removeDialogError = it }
                         )
                     },
                     modifier = Modifier.testTag("watchlist_remove_confirm")
                 ) { Text("删除") }
             },
-            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("取消") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    removeTarget = null
+                    removeDialogError = null
+                }) { Text("取消") }
+            }
         )
     }
 }
@@ -630,10 +760,18 @@ fun SecurityDetailScreen(
                         value = noteDraft,
                         onValueChange = { noteDraft = it.take(2_000) },
                         label = { Text("研究备注（最多 2000 字）") },
+                        isError = noteError != null,
+                        supportingText = {
+                            noteError?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        },
                         modifier = Modifier.fillMaxWidth().testTag("security_detail_note_input")
                     )
                     noteError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("security_detail_note_error"))
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("security_detail_note_error").semantics { liveRegion = LiveRegionMode.Polite }
+                        )
                     }
                 }
             },
