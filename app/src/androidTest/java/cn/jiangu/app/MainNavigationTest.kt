@@ -146,8 +146,13 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
             composeRule.onNodeWithTag("security_detail_note_input").performTextInput("详情页直接编辑后的备注")
             composeRule.onNodeWithTag("security_detail_note_save").performClick()
+            // Save runs on Dispatchers.IO; the input field itself contains the
+            // new text, so also wait for the editor dialog to close.
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("详情页直接编辑后的备注").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("security_detail_note_input")
+                    .fetchSemanticsNodes().isEmpty() &&
+                    composeRule.onAllNodesWithText("详情页直接编辑后的备注")
+                        .fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
             composeRule.onNodeWithText("详情页直接编辑后的备注").assertIsDisplayed()
