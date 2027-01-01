@@ -1,6 +1,7 @@
 package cn.jiangu.app.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -115,6 +116,7 @@ fun WatchlistScreen(
     onUpdateNote: (String, String) -> Unit,
     onRemoveEntry: (String) -> Unit,
     onRestoreEntry: (String) -> Unit,
+    onOpenSecurity: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -191,7 +193,7 @@ fun WatchlistScreen(
             else -> {
                 SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
                 entries.forEach { entry ->
-                    Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_entry_${entry.symbol}")) {
+                    Card(modifier = Modifier.fillMaxWidth().clickable { onOpenSecurity(entry.securityId) }.testTag("watchlist_entry_${entry.symbol}")) {
                         Column(Modifier.padding(16.dp)) {
                             Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
                             Text(
