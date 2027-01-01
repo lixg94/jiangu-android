@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.material3.SnackbarHost
@@ -146,6 +147,59 @@ class MainNavigationTest {
                 val raw = cleanup.writableDatabase
                 raw.delete("sync_outbox", "entry_id IN (?, ?)", entryIds.toTypedArray())
                 raw.delete("watchlist_entries", "id IN (?, ?)", entryIds.toTypedArray())
+                cleanup.close()
+                activity.refreshWatchlistEntries()
+            }
+        }
+    }
+
+    @Test
+    fun watchlistCanAddEditRemoveAndUndoUsingDurableDatabase() {
+        val securityId = "SSE:666003"
+        val database = WatchlistDatabase(composeRule.activity)
+        try {
+            val raw = database.writableDatabase
+            raw.delete("sync_outbox", "entry_id IN (SELECT id FROM watchlist_entries WHERE security_id = ?)", arrayOf(securityId))
+            raw.delete("watchlist_entries", "security_id = ?", arrayOf(securityId))
+            database.close()
+
+            composeRule.activityRule.scenario.onActivity { it.refreshWatchlistEntries() }
+            composeRule.onNodeWithTag("nav_自选").performClick()
+            composeRule.onNodeWithTag("watchlist_add_button").performClick()
+            composeRule.onNodeWithTag("watchlist_add_symbol").performTextInput("666003")
+            composeRule.onNodeWithTag("watchlist_add_name").performTextInput("交互测试证券")
+            composeRule.onNodeWithTag("watchlist_add_confirm").performClick()
+
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("666003  交互测试证券").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("666003  交互测试证券").assertIsDisplayed()
+
+            composeRule.onNodeWithTag("watchlist_note_button_666003").performClick()
+            composeRule.onNodeWithTag("watchlist_note_input").performTextInput("可持久化研究备注")
+            composeRule.onNodeWithTag("watchlist_note_confirm").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("备注：可持久化研究备注").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("备注：可持久化研究备注").assertIsDisplayed()
+
+            composeRule.onNodeWithTag("watchlist_remove_button_666003").performClick()
+            composeRule.onNodeWithTag("watchlist_remove_confirm").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("watchlist_undo_button").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("watchlist_undo_button").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("666003  交互测试证券").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("备注：可持久化研究备注").assertIsDisplayed()
+        } finally {
+            runCatching { database.close() }
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val cleanup = WatchlistDatabase(activity)
+                val raw = cleanup.writableDatabase
+                raw.delete("sync_outbox", "entry_id IN (SELECT id FROM watchlist_entries WHERE security_id = ?)", arrayOf(securityId))
+                raw.delete("watchlist_entries", "security_id = ?", arrayOf(securityId))
                 cleanup.close()
                 activity.refreshWatchlistEntries()
             }
