@@ -328,7 +328,9 @@ fun JianguApp(
                 SecurityDetailScreen(
                     securityId = route.securityId,
                     watchlistEntry = watchlistEntries.firstOrNull { it.securityId == route.securityId },
-                    onBack = navController::navigateUp
+                    onBack = navController::navigateUp,
+                    onUpdateNote = onUpdateWatchlistNote,
+                    onNoteUpdated = onWatchlistChanged
                 )
             }
         }
