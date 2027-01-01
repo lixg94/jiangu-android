@@ -48,5 +48,5 @@ Feature extraction follows stable domain and design-system boundaries; do not cr
 
 ## Persistence and sync gate
 
-Before persistence ships: schema versioning, migration tests, integrity checks, export/restore, corruption recovery, and atomic outbox writes must ship together.
+Local SQLite persistence is implemented for the watchlist and research notes, with schema versioning, instrumentation coverage, integrity checks, backup export/import, corruption isolation/recovery, and transactional durable outbox writes. The current implementation is local-only; the presence of an outbox does not mean cloud synchronization is active.
 Before cloud sync ships: RLS isolation tests, offline/retry/idempotency tests, two-device convergence tests, conflict recovery, and secret scanning must pass.
