@@ -2,12 +2,14 @@ package cn.jiangu.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,7 +99,15 @@ fun ScreeningScreen(modifier: Modifier = Modifier) = PageFrame("选股", "把筛
     listOf("基本面条件", "技术面条件", "量价条件", "自定义因子").forEach {
         ListItem(headlineContent = { Text(it) }, supportingContent = { Text("规则编辑器建设中") })
     }
-    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("运行筛选") }
+    Button(
+        onClick = {},
+        enabled = false,
+        colors = ButtonDefaults.buttonColors(
+            disabledContainerColor = androidx.compose.ui.graphics.Color(0xFFDDE2E5),
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("运行筛选") }
 }
 
 @Composable
@@ -127,6 +138,7 @@ fun WatchlistScreen(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val accessibilityView = LocalView.current
     var showAddDialog by remember { mutableStateOf(false) }
     var newSymbol by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
@@ -141,6 +153,10 @@ fun WatchlistScreen(
     var addDialogError by remember { mutableStateOf<String?>(null) }
     var noteDialogError by remember { mutableStateOf<String?>(null) }
     var removeDialogError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(addDialogError) {
+        addDialogError?.let(accessibilityView::announceForAccessibility)
+    }
 
     fun runAction(
         action: () -> Unit,
@@ -220,7 +236,7 @@ fun WatchlistScreen(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable { onOpenSecurity(entry.securityId) }
-                                    .semantics {
+                                    .clearAndSetSemantics {
                                         role = Role.Button
                                         contentDescription = "${entry.symbol} ${entry.name}，${entry.exchange}，打开证券详情"
                                     }
@@ -251,6 +267,7 @@ fun WatchlistScreen(
                                                 "研究备注（已折叠）：${entry.note.take(80)}"
                                             }
                                         }
+                                        .focusable()
                                         .testTag("watchlist_note_${entry.symbol}")
                                 )
                                 if (entry.note.length > 80) {
@@ -294,7 +311,9 @@ fun WatchlistScreen(
             title = { Text("添加自选证券") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val symbolError = addDialogError?.takeIf { it == "证券代码必须为 6 位数字" }
+                    val symbolError = addDialogError?.takeIf {
+                        it == "证券代码必须为 6 位数字" || it == "该证券已在自选列表中"
+                    }
                     OutlinedTextField(
                         value = newSymbol,
                         onValueChange = {
@@ -359,7 +378,8 @@ fun WatchlistScreen(
                     }
                     Text("暂不自动查询行情或证券资料；请核对代码、名称和交易所。", style = MaterialTheme.typography.bodySmall)
                     addDialogError?.takeUnless {
-                        it == "证券代码必须为 6 位数字" || it == "证券名称不能为空" || it == "证券名称不能超过 80 个字符"
+                        it == "证券代码必须为 6 位数字" || it == "证券名称不能为空" ||
+                            it == "证券名称不能超过 80 个字符" || it == "该证券已在自选列表中"
                     }?.let {
                         Text(
                             it,
