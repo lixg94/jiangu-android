@@ -238,3 +238,15 @@ Requirements:
 - instrumentation 测试扩展真实 SQLite 导航 fixture：在详情页编辑备注，返回自选列表确认更新，再重建 Activity 确认数据仍持久化。
 - 代码提交：`89110e23da6df41a212e46c51bbbc6173a49ff91`（详情页编辑UI）、`face8c5a89cd8c73bb1b212832b59ee5a34cbba4`（接入既有写入/刷新回调）、`0a789be33c90cffc56bbc1c5b2d15874e705971f`（真实SQLite instrumentation覆盖）。
 - 当前状态：等待最新 Android CI 验证；未生成本阶段 QA APK，未进行本阶段真机回归，不能标记阶段通过。PR #4 仍 Draft/Open，不合并。
+
+
+## 2027-01-01 证券详情页第二阶段 CI 通过，等待 QA 真机回归
+
+- 当前代码 head：`a7d4030ed53019c72475d6e253787b1460ab974e`。
+- 详情页研究备注编辑入口复用既有 `onUpdateWatchlistNote` → `AppContainer.updateWatchlistNote` SQLite transaction + durable outbox UPSERT；未引入第二套写入路径。
+- 真实 SQLite instrumentation 覆盖详情页编辑、返回自选列表核对、Activity 重建后持久化。
+- 两轮测试修复均只调整测试代码：`performTextClear` 改为有效 API `performTextClearance`；异步保存断言等待弹窗关闭且详情备注刷新后再继续。
+- Android CI run `53099694050`（#696）verify success；qa-signing 在 PR 事件下按设计 skipped。Supabase Database CI run `53099694082`（#301）database success。两项均对应当前 head。
+- 已请求 Muse 对准确 head 执行受保护 QA 双 APK workflow_dispatch（PR 评论 `8275006114`）；要求 verify/qa-signing success、artifact 与 APK SHA-256 回报。QA 包到位后由 ChatGPT 独立核验，再由 Doubao 在 Xiaomi MI 9 / Android 10 / API 29 回归。
+- 当前阶段状态：**实现与 CI 通过；QA 出包及真机回归待完成，尚未最终验收。**
+- PR #4 保持 Draft/Open，不合并；正式包及正式数据不得用于 QA。
