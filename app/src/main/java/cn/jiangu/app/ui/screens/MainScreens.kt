@@ -20,6 +20,7 @@ import cn.jiangu.app.WatchlistBackupImportMode
 import cn.jiangu.app.WatchlistListItem
 import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
+import cn.jiangu.app.domain.model.Exchange
 import cn.jiangu.core.designsystem.component.DataQualityBadge
 import cn.jiangu.core.designsystem.component.DataQualityState
 import cn.jiangu.core.designsystem.component.EmptyState
@@ -110,41 +111,253 @@ fun WatchlistScreen(
     isLoading: Boolean,
     loadError: String?,
     onRefresh: () -> Unit,
+    onAddEntry: (String, String, Exchange) -> Unit,
+    onUpdateNote: (String, String) -> Unit,
+    onRemoveEntry: (String) -> Unit,
+    onRestoreEntry: (String) -> Unit,
     modifier: Modifier = Modifier
-) = PageFrame("自选", "持续跟踪你的研究对象", modifier) {
-    when {
-        isLoading -> Text("正在加载自选…", style = MaterialTheme.typography.bodyMedium)
-        loadError != null -> {
-            Text(loadError, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onRefresh) { Text("重新加载") }
-        }
-        entries.isEmpty() -> EmptyState(
-            title = "还没有添加自选证券",
-            description = "证券详情、分组、标签、研究笔记和跟踪状态会在此统一管理。"
-        )
-        else -> {
-            SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
-            entries.forEach { entry ->
-                Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_entry_${entry.symbol}")) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            buildString {
-                                append(entry.exchange)
-                                entry.board?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (entry.note.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text("备注：${entry.note}", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
+) {
+    val scope = rememberCoroutineScope()
+    var showAddDialog by remember { mutableStateOf(false) }
+    var newSymbol by remember { mutableStateOf("") }
+    var newName by remember { mutableStateOf("") }
+    var newExchange by remember { mutableStateOf(Exchange.SSE) }
+    var exchangeMenuExpanded by remember { mutableStateOf(false) }
+    var noteTarget by remember { mutableStateOf<WatchlistListItem?>(null) }
+    var noteDraft by remember { mutableStateOf("") }
+    var removeTarget by remember { mutableStateOf<WatchlistListItem?>(null) }
+    var recentlyRemoved by remember { mutableStateOf<WatchlistListItem?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    fun runAction(action: () -> Unit, afterSuccess: () -> Unit = {}) {
+        scope.launch {
+            actionError = null
+            try {
+                withContext(Dispatchers.IO) { action() }
+                afterSuccess()
+                onRefresh()
+            } catch (failure: Exception) {
+                actionError = failure.message ?: "操作失败，请重试"
             }
         }
+    }
+
+    PageFrame("自选", "持续跟踪你的研究对象", modifier) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Button(
+                onClick = {
+                    newSymbol = ""
+                    newName = ""
+                    newExchange = Exchange.SSE
+                    actionError = null
+                    showAddDialog = true
+                },
+                modifier = Modifier.testTag("watchlist_add_button")
+            ) { Text("添加证券") }
+        }
+        actionError?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("watchlist_action_error"))
+        }
+        recentlyRemoved?.let { removed ->
+            Card(Modifier.fillMaxWidth().testTag("watchlist_undo_card")) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("已删除 ${removed.symbol} ${removed.name}")
+                    TextButton(
+                        onClick = {
+                            runAction(
+                                action = { onRestoreEntry(removed.id) },
+                                afterSuccess = { recentlyRemoved = null }
+                            )
+                        },
+                        modifier = Modifier.testTag("watchlist_undo_button")
+                    ) { Text("撤销") }
+                }
+            }
+        }
+        when {
+            isLoading -> Text("正在加载自选…", style = MaterialTheme.typography.bodyMedium)
+            loadError != null -> {
+                Text(loadError, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onRefresh) { Text("重新加载") }
+            }
+            entries.isEmpty() -> EmptyState(
+                title = "还没有添加自选证券",
+                description = "添加证券后，可在此维护研究备注并持续跟踪。"
+            )
+            else -> {
+                SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
+                entries.forEach { entry ->
+                    Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_entry_${entry.symbol}")) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                buildString {
+                                    append(entry.exchange)
+                                    entry.board?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (entry.note.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text("备注：${entry.note}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        noteTarget = entry
+                                        noteDraft = entry.note
+                                        actionError = null
+                                    },
+                                    modifier = Modifier.testTag("watchlist_note_button_${entry.symbol}")
+                                ) { Text("编辑备注") }
+                                TextButton(
+                                    onClick = { removeTarget = entry },
+                                    modifier = Modifier.testTag("watchlist_remove_button_${entry.symbol}")
+                                ) { Text("删除") }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("添加自选证券") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newSymbol,
+                        onValueChange = { newSymbol = it },
+                        label = { Text("六位证券代码") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("watchlist_add_symbol")
+                    )
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("证券名称") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("watchlist_add_name")
+                    )
+                    Box {
+                        OutlinedButton(
+                            onClick = { exchangeMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth().testTag("watchlist_add_exchange")
+                        ) {
+                            val exchangeLabel = when (newExchange) {
+                                Exchange.SSE -> "上交所"
+                                Exchange.SZSE -> "深交所"
+                                Exchange.BSE -> "北交所"
+                            }
+                            Text("交易所：$exchangeLabel")
+                        }
+                        DropdownMenu(
+                            expanded = exchangeMenuExpanded,
+                            onDismissRequest = { exchangeMenuExpanded = false }
+                        ) {
+                            listOf(
+                                Exchange.SSE to "上交所",
+                                Exchange.SZSE to "深交所",
+                                Exchange.BSE to "北交所"
+                            ).forEach { (exchange, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        newExchange = exchange
+                                        exchangeMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("暂不自动查询行情或证券资料；请核对代码、名称和交易所。", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val symbol = newSymbol.trim()
+                        val name = newName.trim()
+                        when {
+                            !Regex("^[0-9]{6}$").matches(symbol) -> actionError = "证券代码必须为 6 位数字"
+                            name.isBlank() -> actionError = "证券名称不能为空"
+                            name.length > 80 -> actionError = "证券名称不能超过 80 个字符"
+                            else -> runAction(
+                                action = { onAddEntry(symbol, name, newExchange) },
+                                afterSuccess = { showAddDialog = false }
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("watchlist_add_confirm")
+                ) { Text("添加") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    noteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { noteTarget = null },
+            title = { Text("编辑研究备注") },
+            text = {
+                OutlinedTextField(
+                    value = noteDraft,
+                    onValueChange = { noteDraft = it },
+                    label = { Text("研究备注（最多 2000 字）") },
+                    modifier = Modifier.fillMaxWidth().testTag("watchlist_note_input")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (noteDraft.length > 2_000) {
+                            actionError = "研究备注不能超过 2000 个字符"
+                        } else {
+                            runAction(
+                                action = { onUpdateNote(target.id, noteDraft) },
+                                afterSuccess = { noteTarget = null }
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("watchlist_note_confirm")
+                ) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { noteTarget = null }) { Text("取消") } }
+        )
+    }
+
+    removeTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = { Text("删除自选证券？") },
+            text = { Text("将从当前列表移除 ${target.symbol} ${target.name}。可以在删除提示中撤销。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        runAction(
+                            action = { onRemoveEntry(target.id) },
+                            afterSuccess = {
+                                recentlyRemoved = target
+                                removeTarget = null
+                            }
+                        )
+                    },
+                    modifier = Modifier.testTag("watchlist_remove_confirm")
+                ) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("取消") } }
+        )
     }
 }
 
