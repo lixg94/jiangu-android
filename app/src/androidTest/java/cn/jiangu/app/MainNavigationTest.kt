@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -323,11 +324,14 @@ class MainNavigationTest {
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, expandedDescription.startsWith("研究备注："))
             assertEquals(2_005, expandedDescription.length)
+            // The expanded 2,000-character note pushes the toggle below the
+            // fold; scroll it back into view before collapsing.
+            noteToggle.performScrollTo()
             noteToggle.performClick()
-            assertEquals(
-                "备注已收起",
-                noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
-            )
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                noteToggle.fetchSemanticsNode()
+                    .config[SemanticsProperties.StateDescription] == "备注已收起"
+            }
 
             // A duplicate-symbol error is associated with the symbol field.
             composeRule.onNodeWithTag("watchlist_add_button").performClick()
