@@ -126,15 +126,15 @@ class MainNavigationTest {
             // refreshWatchlistEntries loads on Dispatchers.IO; wait for the async
             // result instead of asserting before it lands.
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("666001  测试证券甲")
+                composeRule.onAllNodesWithText("666001  测试证券甲", useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
-            composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
+            composeRule.onNodeWithText("666001  测试证券甲", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("666002  测试证券乙", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注甲", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注乙", useUnmergedTree = true).assertIsDisplayed()
 
-            composeRule.onNodeWithTag("watchlist_entry_666001").performClick()
+            composeRule.onNodeWithTag("watchlist_entry_666001", useUnmergedTree = true).performClick()
             composeRule.onNodeWithTag("security_detail_id").assertIsDisplayed()
             composeRule.onNodeWithText("证券标识：SSE:666001").assertIsDisplayed()
             composeRule.onNodeWithText("证券基本资料").assertIsDisplayed()
@@ -178,19 +178,19 @@ class MainNavigationTest {
             }
 
             composeRule.onNodeWithTag("security_detail_back").performClick()
-            composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
+            composeRule.onNodeWithText("666001  测试证券甲", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("备注：详情页直接编辑后的备注", useUnmergedTree = true).assertIsDisplayed()
 
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("666001  测试证券甲")
+                composeRule.onAllNodesWithText("666001  测试证券甲", useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
-            composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
+            composeRule.onNodeWithText("666001  测试证券甲", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("666002  测试证券乙", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("备注：详情页直接编辑后的备注", useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNodeWithText("备注：持久化备注乙", useUnmergedTree = true).assertIsDisplayed()
         } finally {
             runCatching { database.close() }
             composeRule.activityRule.scenario.onActivity { activity ->
@@ -222,17 +222,17 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("watchlist_add_confirm").performClick()
 
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("666003  交互测试证券").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("666003  交互测试证券", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("666003  交互测试证券").assertIsDisplayed()
+            composeRule.onNodeWithText("666003  交互测试证券", useUnmergedTree = true).assertIsDisplayed()
 
             composeRule.onNodeWithTag("watchlist_note_button_666003").performClick()
             composeRule.onNodeWithTag("watchlist_note_input").performTextInput("可持久化研究备注")
             composeRule.onNodeWithTag("watchlist_note_confirm").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("备注：可持久化研究备注").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("备注：可持久化研究备注", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("备注：可持久化研究备注").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：可持久化研究备注", useUnmergedTree = true).assertIsDisplayed()
 
             composeRule.onNodeWithTag("watchlist_note_button_666003").performClick()
             composeRule.onNodeWithTag("watchlist_note_input").performTextClearance()
@@ -255,9 +255,9 @@ class MainNavigationTest {
             }
             composeRule.onNodeWithTag("watchlist_undo_button").performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodesWithText("666003  交互测试证券").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("666003  交互测试证券", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("备注：可持久化研究备注").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：可持久化研究备注", useUnmergedTree = true).assertIsDisplayed()
         } finally {
             runCatching { database.close() }
             composeRule.activityRule.scenario.onActivity { activity ->
@@ -308,7 +308,7 @@ class MainNavigationTest {
                 composeRule.onNodeWithTag("watchlist_note_666004")
                     .fetchSemanticsNode().config.contains(SemanticsProperties.Focused)
             )
-            val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004")
+            val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
             composeRule.onNodeWithTag("watchlist_note_expand_666004").assertIsDisplayed().performClick()
@@ -329,7 +329,7 @@ class MainNavigationTest {
             // The details action remains a separate, independently clickable
             // semantics node; the note and its expand control are not merged
             // into the card's navigation action.
-            composeRule.onNodeWithTag("watchlist_entry_666004").performClick()
+            composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true).performClick()
             composeRule.onNodeWithText("证券基本资料").assertIsDisplayed()
             composeRule.onNodeWithText("长备注测试证券").assertIsDisplayed()
         } finally {
