@@ -207,3 +207,12 @@ Requirements:
 - 前一版 Android CI run `53087181056` 因 instrumentation 断言与详情页带前缀标识文案不一致而失败；修复提交 `c62e32500467cb8e761aa8f19ea35638afb6be69` 只调整测试断言，改为核对 `security_detail_id` 标签和完整前缀文本「证券标识：SSE:666001」，未改生产代码。
 - 当前本地证券资料/研究备注第一阶段已通过自动化 CI；仍需为准确 head `c62e32500467cb8e761aa8f19ea35638afb6be69` 生成受保护 QA 双 APK，并完成真机回归后方可关闭该阶段设备验收门。
 - PR #4 继续 Draft/Open，不合并；正式包与正式数据不得用于 QA。
+
+
+## 2027-01-01 证券详情页第一阶段 QA 双 APK 独立核验
+
+- QA workflow_dispatch run `53092435828`，实际 head `789ac4beb2aec3db8174b1bccc24db1a5a2aa122`；`verify` 与 `qa-signing` 均 success。
+- 主 APK artifact `18383625161`，`app-qa.apk`，21,951,917 bytes；ChatGPT 下载 artifact ZIP 并解包后独立计算 SHA-256：`15a7d8e46f4ae287afff0330cdde8a000c55c400188a8be9baa5a7d8ea5ab7cd`。artifact ZIP SHA-256：`c3d12fd3005071a3c2011c9932ba680c77aec205c4e6125dd3f5571d6d02a80c`。
+- instrumentation APK artifact `18382029323`，`app-qa-androidTest.apk`，1,158,522 bytes；ChatGPT 下载 artifact ZIP 并解包后独立计算 SHA-256：`79bfdba4364548b36a644f8c52824e1f6b1aac31469c48f83c1633bb79853d8b`。artifact ZIP SHA-256：`e24c1898531871b386e0ea566733e09dcd027bb500ccb56a7263a1b0120ad257`。
+- 两份 APK SHA-256 与 Muse 报告一致；artifact 均未过期，expiry `2027-01-15T05:18Z`。Muse报告包名分别为 `cn.jiangu.app.qa` 和 `cn.jiangu.app.qa.test`。
+- 下一步仅执行 QA 真机回归；正式包和正式数据不得触碰。PR #4 继续 Draft/Open，不合并。
