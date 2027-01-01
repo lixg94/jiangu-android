@@ -1,6 +1,7 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocusable
 import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -303,12 +304,24 @@ class MainNavigationTest {
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, collapsedDescription.startsWith("研究备注（已折叠）："))
             assertEquals(true, collapsedDescription.length < 120)
+            composeRule.onNodeWithTag("watchlist_note_666004").assertIsFocusable()
+            val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004")
+                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+            assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
             composeRule.onNodeWithTag("watchlist_note_expand_666004").assertIsDisplayed().performClick()
 
             val expandedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, expandedDescription.startsWith("研究备注："))
             assertEquals(2_005, expandedDescription.length)
+
+            // A duplicate-symbol error is associated with the symbol field.
+            composeRule.onNodeWithTag("watchlist_add_button").performClick()
+            composeRule.onNodeWithTag("watchlist_add_symbol").performTextInput("666004")
+            composeRule.onNodeWithTag("watchlist_add_name").performTextInput("重复证券")
+            composeRule.onNodeWithTag("watchlist_add_confirm").performClick()
+            composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
+            composeRule.onNodeWithText("取消").performClick()
 
             // The details action remains a separate, independently clickable
             // semantics node; the note and its expand control are not merged
