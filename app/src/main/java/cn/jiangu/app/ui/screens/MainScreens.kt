@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.jiangu.app.WatchlistBackupImportMode
@@ -240,8 +241,8 @@ fun WatchlistScreen(
                                     .clearAndSetSemantics {
                                         role = Role.Button
                                         contentDescription = "${entry.symbol} ${entry.name}，${entry.exchange}，打开证券详情"
+                                        testTag = "watchlist_entry_${entry.symbol}"
                                     }
-                                    .testTag("watchlist_entry_${entry.symbol}")
                             ) {
                                 Text("${entry.symbol}  ${entry.name}", style = MaterialTheme.typography.titleMedium)
                                 Text(
