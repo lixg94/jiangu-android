@@ -96,3 +96,31 @@
 - 修复 V-05/V-06：选中导航文字改用高对比主题主色；覆盖 Material3 surface container roles 使用见股蓝灰 Token。
 - V-07/V-08 为次级视觉优化，结合复测再决定，不为追求整齐而牺牲可读性或可达性。
 - 当前修复代码与自动化测试已提交到 PR 分支，尚待 CI 验证；真机审计结论保持未通过，不能提前关闭门禁。
+
+
+## 2027-01-01 — 第二轮视觉/无障碍修复复测（head c3dc747）
+
+### 第二轮设备结果
+
+- QA 代码 head：`c3dc747804b8c5cac6031ed469c4d842e23f4bdf`；Xiaomi MI 9 / Android 10 / API 29。
+- Doubao 报告：PR 评论 `8280961608`；完整报告 https://aka.doubaocdn.com/s/R4XH2UEULW。
+- 证据 ZIP：https://aka.doubaocdn.com/s/mY6Atz4QIw，8,251,148 B，SHA-256 `65B2DB743B61F42125AB60D4CB9720524D6BE2EB71ED193B37D0882CC3832B1E`。ChatGPT 已完整读取报告文本并审阅报告中列出的测量/证据索引；证据 ZIP 原始文件未能通过当前读取通道展开，不声称逐文件独立检查。
+- QA 主包与测试包由 ChatGPT 下载、解包并独立复算 SHA-256，与 Muse 出包值及 Doubao 设备回读一致；正式包 `cn.jiangu.app` 未触碰，QA 数据逐行一致。
+- V-01、V-02、V-03、V-05、V-08 定向结果 PASS；57 个可点击节点触控扫描通过（报告注明 MIUI XML 底栏裁切为测量伪影）。
+- V-04 部分失败：字段红框/辅助文本正确，但 TalkBack 未观测到错误自动播报；重复证券表单级错误没有关联到代码字段。
+- V-06 部分失败：Material3 默认紫色表面已消除，但交易所选择器描边仍为默认紫灰 `#CAC4D0`。
+- V-07 失败：禁用「运行筛选」文字对比度仍为 1.67:1。
+- 新发现：备注文本节点不可聚焦、证券卡片朗读证券资料重复、详情返回按钮边界测量 47.6dp（1px 舍入，截图显示完整）。
+- 未覆盖：自选空状态（保护既有 QA 数据）、非自选详情（当前无 UI 入口）、深色模式（当前应用仅实现 lightColorScheme 且 MIUI 夜间模式命令不生效）。
+
+### ChatGPT 第二轮修复（直接提交）
+
+- `d639a3a354f6ffa07e9854ce765370309eefaad6`：错误状态变化时通过 Android View accessibility announcement 主动播报；禁用「运行筛选」按钮改用高对比蓝灰内容色。
+- `096736801bef54ee436e021c1dfbc8660585b522`：证券详情点击节点使用 clear-and-set semantics，避免 contentDescription 与子节点文字重复朗读；备注文本节点增加 focusable，使 TalkBack 线性导航可到达备注。
+- `554b7ffb879b34ab06c9a47034e2c6f93d3654be`：Material3 `outlineVariant` 映射到见股蓝灰 `Outline200`，清除交易所选择器默认紫灰描边。
+- `7cc93fc86e5c930f08a69fe68a49096985198802`：新增 instrumentation 断言，覆盖备注节点可聚焦、证券详情动作只朗读单一描述、重复证券错误关联到代码字段。
+- 本轮代码修改尚待准确 head 的 Android/Supabase CI、QA 双 APK 和 Doubao 第三轮真机复测；不得提前将 V-04/V-06/V-07 或整体验收标为通过。
+
+### 当前验收状态
+
+**视觉/无障碍整体仍未通过。** 第二轮复测证实首轮主要问题大幅改善，但发现新的读屏可达性/重复朗读问题及三项遗留项。第三轮需重点验证错误自动播报、备注线性焦点、重复朗读消除、outlineVariant 蓝灰化和禁用按钮对比度；仍需明确记录未覆盖状态。PR #4 继续 Draft/Open，不合并。
