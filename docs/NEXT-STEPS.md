@@ -123,3 +123,13 @@
 - [ ] 等待本轮 Android CI 与 Supabase Database CI；通过后再生成QA双APK并安排真机回归。
 - [ ] 后续评估详情页研究备注编辑入口（复用现有事务/outbox路径）、资料更新时间/来源字段；不得将手工录入信息伪装成权威证券主数据。
 - [ ] 视觉与无障碍验收、行情接入仍是独立未完成项。
+
+
+## 2027-01-01 — 证券详情页第一阶段 CI 通过，等待真机验收
+- [x] 最新 head `c62e32500467cb8e761aa8f19ea35638afb6be69` 的 Android CI run `53088247429` verify success。
+- [x] 同一 head 的 Supabase Database CI run `53088247430` database success。
+- [x] 修复详情标识测试断言与实际带前缀文案不一致的问题；修复只涉及 instrumentation 测试，不改变生产页面实现。
+- [ ] 为准确 head `c62e32500467cb8e761aa8f19ea35638afb6be69` 生成受保护 QA 主 APK + instrumentation APK，核对 artifact、SHA-256、包名与构建 head。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 上验证本地证券名称、代码、交易所、板块、个人研究备注、空状态、行情未接入提示、返回与冷启动；只操作 QA 包。
+- [ ] 真机通过后由 ChatGPT独立审阅报告，记录验收边界，再推进详情研究交互。
+- PR #4 继续 Draft/Open，不合并。
