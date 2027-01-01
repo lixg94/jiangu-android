@@ -537,8 +537,19 @@ fun SecurityDetailScreen(
     securityId: String,
     watchlistEntry: WatchlistListItem?,
     onBack: () -> Unit,
+    onUpdateNote: (String, String) -> Unit = { _, _ -> error("研究备注更新未配置") },
+    onNoteUpdated: () -> Unit = {},
     modifier: Modifier = Modifier
-) = PageFrame(
+) {
+    val scope = rememberCoroutineScope()
+    var showNoteEditor by remember { mutableStateOf(false) }
+    var noteDraft by remember(watchlistEntry?.id, watchlistEntry?.note) {
+        mutableStateOf(watchlistEntry?.note.orEmpty())
+    }
+    var noteSaving by remember { mutableStateOf(false) }
+    var noteError by remember { mutableStateOf<String?>(null) }
+
+    PageFrame(
     "证券详情",
     "证券资料与个人研究",
     modifier
@@ -587,13 +598,78 @@ fun SecurityDetailScreen(
             if (note.isBlank()) {
                 Text(
                     if (watchlistEntry == null) "该证券不在当前自选列表，暂无本地研究备注。"
-                    else "还没有研究备注。可在自选列表中选择“编辑备注”添加研究内容。",
+                    else "还没有研究备注。可在此直接添加研究内容。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("security_detail_note"))
             }
+            if (watchlistEntry != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        noteDraft = note
+                        noteError = null
+                        showNoteEditor = true
+                    },
+                    modifier = Modifier.testTag("security_detail_edit_note")
+                ) { Text("编辑研究备注") }
+            }
         }
+    }
+}
+
+    if (showNoteEditor && watchlistEntry != null) {
+        AlertDialog(
+            onDismissRequest = { if (!noteSaving) showNoteEditor = false },
+            title = { Text("编辑研究备注") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = noteDraft,
+                        onValueChange = { noteDraft = it },
+                        label = { Text("研究备注（最多 2000 字）") },
+                        modifier = Modifier.fillMaxWidth().testTag("security_detail_note_input")
+                    )
+                    noteError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("security_detail_note_error"))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !noteSaving,
+                    onClick = {
+                        if (noteDraft.length > 2_000) {
+                            noteError = "研究备注不能超过 2000 个字符"
+                        } else {
+                            noteSaving = true
+                            noteError = null
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        onUpdateNote(watchlistEntry.id, noteDraft)
+                                    }
+                                    onNoteUpdated()
+                                    showNoteEditor = false
+                                } catch (failure: Exception) {
+                                    noteError = failure.message ?: "保存研究备注失败，请重试"
+                                } finally {
+                                    noteSaving = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("security_detail_note_save")
+                ) { Text(if (noteSaving) "保存中…" else "保存") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !noteSaving,
+                    onClick = { showNoteEditor = false }
+                ) { Text("取消") }
+            }
+        )
     }
 }
