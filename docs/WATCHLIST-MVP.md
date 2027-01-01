@@ -250,3 +250,13 @@ Requirements:
 - 已请求 Muse 对准确 head 执行受保护 QA 双 APK workflow_dispatch（PR 评论 `8275006114`）；要求 verify/qa-signing success、artifact 与 APK SHA-256 回报。QA 包到位后由 ChatGPT 独立核验，再由 Doubao 在 Xiaomi MI 9 / Android 10 / API 29 回归。
 - 当前阶段状态：**实现与 CI 通过；QA 出包及真机回归待完成，尚未最终验收。**
 - PR #4 保持 Draft/Open，不合并；正式包及正式数据不得用于 QA。
+
+
+## 2027-01-01 证券详情页第二阶段 QA 双 APK 独立核验，等待真机回归
+
+- QA workflow_dispatch run `53103437144`，准确对应代码 head `b5a14d3c3c8879823a3139e45f09800d5aa578ea`；`verify` 与受保护 `qa-signing` 均 success。先前同 head 的 run `53103408359` 因 concurrency 被取消，未产包。
+- 主 APK artifact `18387662813`，文件 `app-qa.apk`，21,968,301 bytes；ChatGPT 实际下载 artifact ZIP、解包并独立计算 APK SHA-256：`a7f999f4d9b700bf6c3ed1b4229c4b410682769d686c0859299c392c18e293f1`。artifact ZIP SHA-256：`4660a9eb257998ce2b04a513ee338ed615a56dc79258aab107424cfeca25c0b2`。
+- instrumentation APK artifact `18387548426`，文件 `app-qa-androidTest.apk`，1,158,890 bytes；ChatGPT 实际下载 artifact ZIP、解包并独立计算 APK SHA-256：`d62871f1e9ac7fafbe5a5a5526eb5f2aaacc7deac891f209652f10dcb5343855`。artifact ZIP SHA-256：`fe34a2652ef3c0bfed23690b48086a7a3b57f29147efd4729cdfbdbd4a035223`。
+- 两份 APK 的独立 SHA-256 均与 Muse 报告一致；Muse报告包名分别为 `cn.jiangu.app.qa` 和 `cn.jiangu.app.qa.test`。两个 artifact 均未过期，预计于 `2027-01-15T07:06Z` 到期。
+- ChatGPT 已在 PR 评论 `8275621905` 安排 Doubao 使用 Xiaomi MI 9 / Android 10 / API 29 完成第二阶段真机回归，覆盖详情页备注回显/修改/清空、返回自选同步、2000字限制、非自选证券入口隐藏、冷启动持久化和 QA/正式包隔离。
+- 当前状态：**实现与 CI 通过；QA 双 APK 已独立核验；真机回归待完成，第二阶段尚未最终验收。** 未核验前不宣称真机通过。PR #4 保持 Draft/Open，不合并。
