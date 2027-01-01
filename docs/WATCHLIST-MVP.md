@@ -153,3 +153,15 @@ Requirements:
 - 前一轮 Android CI `53060984983` 因 `MainNavigationTest.kt` 缺少 `onAllNodesWithTag` 导入失败；`cf427c7` 已补齐导入，最新两条 CI 均通过。
 - QA签名 job 在 PR CI 中按设计跳过；真机验收仍须在 `integration/foundations-ci` 上手动触发 Android CI 的 `workflow_dispatch`，并满足仓库变量 `QA_SIGNING_ENABLED=true` 与 `qa-signing` 环境审批要求。未生成本次提交的 QA 签名 APK，不能开始本轮 Doubao 真机复测。
 - PR #4 继续保持 Draft/Open，不合并；生产包与生产数据不得用于QA。
+
+
+## 2027-01-01 本地自选 CRUD 真机回归与独立验收
+
+- QA 构建：Android CI workflow_dispatch run `53065075978`，head `1e3d5ca0dd49ae5de1b734b6741c27b7494b879b`；verify 与 qa-signing 均成功。QA 主包 artifact `18370973886`，测试包 artifact `18372350282`。设备安装回读 SHA-256 与构建记录一致（主包 `2031a099df2f0a5f9dd26be18bc1943e96eabf622a85589eae2c60c6245fc306`；测试包 `bc1f8bbb967e8c11b6a5870737b695ec7805c712dc1c1ad69639878088791656`）。
+- Doubao 在 Xiaomi MI 9 / Android 10 / API 29 上仅使用 QA 包完成添加、编辑备注、页面切换后备注保留、删除、撤销同一 UUID、强制结束后冷启动持久化；SQLite integrity_check=ok。新增证券 `SZSE:000858`，备注 `CRUD-note-2027-wuliangye`；删除/撤销前后 UUID 不变。
+- 输入校验通过：非六位/非数字代码、空名称、81字符名称、重复证券均显示对应错误，不崩溃。明确选择深交所后新增记录正确显示。
+- 稳定性报告：应用 FATAL EXCEPTION / AndroidRuntime fatal / ANR 均为 0；正式包 `cn.jiangu.app` 安装时间与版本未变，未卸载、清理或操作正式数据。
+- **ChatGPT 独立验收结论：本地自选 CRUD 定向真机回归 PASS。** 依据为 Doubao 在 PR 评论 `8270048943` 提供的设备、构建、哈希、数据库与日志报告；完工报告 https://aka.doubaocdn.com/s/JlD3d9PJ8U，证据 ZIP https://aka.doubaocdn.com/s/2T4CvpEb4Z。当前验收是对报告和其证据清单的审阅，不声称已逐文件独立复核 ZIP 原始内容。
+- **未覆盖/保留项：** 真机未验证 2,000 字备注边界；由于 adb 中文文本注入限制，本轮新增名称/备注使用 ASCII，中文现有记录仍正常显示；完整 SAF 导入/导出与 reset 套件不在本轮范围（已有独立历史验收）。后续补充人工中文输入与长备注边界检查，并进行截图/无障碍视觉验收。
+- 对应 Android CI run `53063849442` 与 Supabase Database CI run `53063849464` 均在同一 head 成功；QA workflow run `53065075978` 亦成功。
+- PR #4 继续 Draft/Open，不合并；本次不授权合并。
