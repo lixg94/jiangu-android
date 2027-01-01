@@ -672,3 +672,28 @@ Implementation gate: this protocol is a design decision only. No official-file p
 - Android CI 产物：debug APK artifact `18365237835`；instrumentation results artifact `18364294978`。这些不是 co-installable QA 签名包，不能替代 QA 真机验收包。
 - 下一步必须在 `integration/foundations-ci` 分支手动运行现有 `Android CI` workflow，以触发受保护的 `qa-signing` job；其条件还要求仓库变量 `QA_SIGNING_ENABLED=true` 和 `qa-signing` Environment 授权通过。成功后应取得本提交对应的 `android-qa-apk-ad93117...` 与 `android-qa-instrumentation-apk-ad93117...`，再做自选恢复后显示及冷启动保持显示的定向真机复测。
 - 当前工具连接没有提供 GitHub Actions `workflow_dispatch` 写入/触发操作，因此 ChatGPT 未伪称已启动 QA 构建；需要仓库维护者在 Actions 页面手动触发。PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 自选恢复可见性定向真机复测（Doubao 报告，ChatGPT 审阅）
+
+### 测试构建与设备
+- 对应代码 head：`46ff41bde0ee2a186f70ed05836f0408c0750b7b`。
+- Android CI / 手动 QA run：[`53057257338`](https://github.com/lixg94/jiangu-android/actions/runs/53057257338)，`verify` 与 `qa-signing` 均 success。
+- QA app artifact：`18368765884`，SHA-256 `eb34838b8df636f58a30bd5f9b3bc6d19ae3faa65acc7418c3ce599d647e46fd`。
+- QA instrumentation artifact：`18367718222`，SHA-256 `5f028c095b92c25cbce9384f1c63fa259f4246feeab5d56c77dc1509435f241c`。
+- 设备：Xiaomi MI 9，Android 10 / SDK 29。Doubao 报告称安装包回读哈希与 artifact 哈希一致。
+
+### 用户可见验收结果（Doubao 报告）
+1. **恢复后自选列表显示：PASS。** 使用真实 SAF picker 选择非空备份并显式确认恢复。自选页显示 `600000 浦发银行`（上交所 · 主板，备注 QA恢复校验-银行样例A）与 `000001 平安银行`（深交所 · 主板，备注 QA恢复校验-银行样例B）；显示共 2 只证券，无空列表提示。
+2. **强制结束后冷启动保持显示：PASS。** QA 包 force-stop 后冷启动，再进入自选页，两条记录及其交易所/板块/备注仍显示；无空态。报告记录 SQLite `integrity_check=ok`、`user_version=4`、count=2，字段保持一致。
+3. **稳定性与生产隔离：PASS（Doubao 报告）。** 报告记录无 fatal exception、AndroidRuntime error、QA ANR 或 fatal signal；正式包 `cn.jiangu.app` 未被卸载、清数据或强制停止，生产数据未触碰。
+
+### 证据与独立性说明
+- Doubao 完工报告：`https://aka.doubaocdn.com/s/UYSU8Zui5o`，SHA-256 `b229fff62a686ecd16a88b7a620cc3e183c72cbd262516491ca01215a9ec5175`。
+- Evidence ZIP：`https://aka.doubaocdn.com/s/VvYTZmZVqf`，SHA-256 `c78adf18fb2e0cd096d3bcb27b99c719d3870a00ec5be49d2aaf57ef713fd5d4`；报告称包含 29 项 evidence 与 16 张 PNG/XML 截图文件。
+- ChatGPT 已审阅 PR 中 Doubao 提交的完整文字报告、测试构建编号、哈希、断言结果和证据清单；本次未下载/逐项打开 ZIP 内部文件，因此不将 ZIP 内容描述为 ChatGPT 亲自复验。
+
+### 验收决定
+- **自选列表持久化 UI 定向验收：通过（依据 Doubao 真机报告）。** 两条真实恢复记录在恢复后可见，并在强制结束及冷启动后继续可见。
+- **此前的数据恢复安全验收：保持既有分项结论**；本次定向测试未重复执行精准 reset 或损坏备份拒绝测试。
+- 该修复可进入下一阶段开发/验收，不代表 PR 可直接合并。PR #4 继续保持 Draft/Open；不得修改 `main` 或合并，等待后续整体范围验收。
