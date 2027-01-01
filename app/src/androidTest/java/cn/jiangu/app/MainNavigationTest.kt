@@ -132,7 +132,8 @@ class MainNavigationTest {
             composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
 
             composeRule.onNodeWithTag("watchlist_entry_666001").performClick()
-            composeRule.onNodeWithText("SSE:666001").assertIsDisplayed()
+            composeRule.onNodeWithTag("security_detail_id").assertIsDisplayed()
+            composeRule.onNodeWithText("证券标识：SSE:666001").assertIsDisplayed()
             composeRule.onNodeWithText("证券基本资料").assertIsDisplayed()
             composeRule.onNodeWithText("测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("交易所：上交所").assertIsDisplayed()
