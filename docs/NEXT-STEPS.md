@@ -262,3 +262,13 @@
 - [x] ChatGPT 直接提交 53a2585955e7b5359e3b05b4a7daf68ef63a04d4，移除不支持的断言 API，保留 .focusable() 生产实现和备注语义节点存在性断言。
 - [ ] 等待修复后最新 head 的 Android CI / Supabase CI；成功后再执行 QA 双 APK 哈希核验与 Doubao 第三轮真机 TalkBack 回归。
 - PR #4 保持 Draft/Open，不合并；视觉/无障碍整体验收仍未通过。
+
+
+### 当前 head CI 已通过，等待准确 head QA 包
+
+- [x] Android CI #735 / run `53146897483`（head `859b913983956e2c3e9569dce1162ce05054152c`）通过。
+- [x] Supabase Database CI #334 / run `53146897453`（同一 head）通过。
+- [x] ChatGPT 独立下载并解析 instrumentation artifact `18404153657`：113 tests，0 failures，0 errors，0 skipped；artifact ZIP SHA-256 `3af2a4e4f7d41acd812263227a00b6d082f4da7f8cfe2a22a3341a04f4a4e877`。
+- [ ] Muse PR 评论 `8282242754` 提供的 QA 双 APK 对应旧 head `f112826...`，不适用于当前 head；已在 PR 评论 `8282826072` 请求准确 head `859b913...` 的受保护 QA 双 APK。
+- [ ] 收到准确 head QA 包后，ChatGPT 独立下载、解包、复算主包/测试包 SHA-256，再交 Doubao 做第三轮真机 TalkBack 和视觉回归。
+- PR #4 保持 Draft/Open，不合并；整体视觉/无障碍验收仍未通过。
