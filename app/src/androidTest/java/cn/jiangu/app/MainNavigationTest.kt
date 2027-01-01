@@ -323,6 +323,11 @@ class MainNavigationTest {
             composeRule.onNodeWithTag("watchlist_add_symbol").performTextInput("666004")
             composeRule.onNodeWithTag("watchlist_add_name").performTextInput("重复证券")
             composeRule.onNodeWithTag("watchlist_add_confirm").performClick()
+            // Duplicate check runs on Dispatchers.IO; wait for the error.
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("该证券已在自选列表中")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
             composeRule.onNodeWithText("取消").performClick()
 
