@@ -191,3 +191,12 @@
 - [ ] 后续可改善备注编辑体验：将输入框直接限制为 2,000 字，而非允许输入第 2,001 字后在保存时拒绝；不影响本阶段验收结论。
 - [ ] 行情接入、云同步、视觉/无障碍验收仍是独立工作项；本阶段通过不代表 PR 整体验收。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 研究备注输入上限体验修正
+- [x] 自选页与证券详情页备注编辑框均在输入时即时限制为 2,000 个字符，保存层校验仍保留。
+- [x] 两处真实 Android instrumentation 均覆盖粘贴 2,001 字并断言 `EditableText` 实际值为 2,000 字。
+- [x] 修正两轮 CI 测试问题：语义断言改为读取 `SemanticsProperties.EditableText`；长文本边界测试结束后取消编辑，避免影响后续列表可见性断言。生产代码未因 CI 失败而回退。
+- [x] head `fe45086148bc21f1f8bf3b9a58e8f385ea8241f0` 的 Android CI `53112453532` 与 Supabase Database CI `53112453859` 均 success。
+- [ ] 为最终文档 head 生成受保护 QA 双 APK，ChatGPT 独立核验制品哈希后安排 Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对两个编辑入口的 2,000 字即时截断做定向真机回归；只使用 QA 包。
+- PR #4 继续 Draft/Open，不合并。
