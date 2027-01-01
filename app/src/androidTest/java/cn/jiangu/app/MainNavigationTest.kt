@@ -131,6 +131,11 @@ class MainNavigationTest {
             composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
 
+            composeRule.onNodeWithTag("watchlist_entry_666001").performClick()
+            composeRule.onNodeWithText("SSE:666001").assertIsDisplayed()
+            composeRule.onNodeWithText("返回").performClick()
+            composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
+
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
             composeRule.waitUntil(timeoutMillis = 10_000) {
