@@ -313,7 +313,8 @@ fun JianguApp(
                     onAddEntry = onAddWatchlistEntry,
                     onUpdateNote = onUpdateWatchlistNote,
                     onRemoveEntry = onRemoveWatchlistEntry,
-                    onRestoreEntry = onRestoreWatchlistEntry
+                    onRestoreEntry = onRestoreWatchlistEntry,
+                    onOpenSecurity = { securityId -> navController.navigate(SecurityDetailRoute(securityId)) }
                 )
             }
             composable<SettingsRoute> { SettingsScreen(
