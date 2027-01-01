@@ -260,3 +260,15 @@ Requirements:
 - 两份 APK 的独立 SHA-256 均与 Muse 报告一致；Muse报告包名分别为 `cn.jiangu.app.qa` 和 `cn.jiangu.app.qa.test`。两个 artifact 均未过期，预计于 `2027-01-15T07:06Z` 到期。
 - ChatGPT 已在 PR 评论 `8275621905` 安排 Doubao 使用 Xiaomi MI 9 / Android 10 / API 29 完成第二阶段真机回归，覆盖详情页备注回显/修改/清空、返回自选同步、2000字限制、非自选证券入口隐藏、冷启动持久化和 QA/正式包隔离。
 - 当前状态：**实现与 CI 通过；QA 双 APK 已独立核验；真机回归待完成，第二阶段尚未最终验收。** 未核验前不宣称真机通过。PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 证券详情页第二阶段：详情内编辑研究备注真机验收通过
+
+- **ChatGPT 独立验收结论：第二阶段定向真机回归 PASS。** 已读取并逐项审阅 Doubao 完工报告（PR 评论 `8275945559`），报告结论与本轮测试任务一致。
+- 真机与构建：Xiaomi MI 9 / Android 10 / API 29；QA workflow_dispatch run `53103437144`，代码 head `b5a14d3c3c8879823a3139e45f09800d5aa578ea`；verify/qa-signing 均成功。主包 artifact `18387662813` / SHA-256 `a7f999f4d9b700bf6c3ed1b4229c4b410682769d686c0859299c392c18e293f1`；测试包 artifact `18387548426` / SHA-256 `d62871f1e9ac7fafbe5a5a5526eb5f2aaacc7deac891f209652f10dcb5343855`。两包安装后设备回读哈希与制品一致。
+- 报告逐项 PASS：详情弹窗正确回显既有中文备注；修改保存后详情立即刷新、返回自选卡片同步、再次进入一致；清空备注后详情与列表空状态正确；非自选证券详情不显示编辑入口；恰好 2,000 字可保存；2,001 字保存被拦截并显示明确错误且数据库未改变；强杀冷启动后备注保留；Logcat 无 FATAL/AndroidRuntime/ANR，SQLite 各阶段 integrity_check=ok。
+- QA 隔离：报告称仅操作 `cn.jiangu.app.qa` / `cn.jiangu.app.qa.test`，正式包 `cn.jiangu.app` 安装状态和版本时间前后不变；未触碰正式数据。QA 数据最终活跃 4 条、另有 1 条软删除临时边界测试记录，outbox 12 条；临时 `SZSE:000002` 通过 UI 删除，软删除行保留 2,000 个测试字符，未直接修改数据库。
+- 已复核实现源码：详情编辑使用 `noteSaving` 状态显示「保存中…」并禁用保存/取消；备注超限在保存时校验并拒绝。真机 SQLite 写入过快，未能捕获持续可见的保存中截图，因此该瞬时 UI 状态按源码核验，持久化结果由设备 DB/outbox 与页面刷新证据核验。
+- 报告：https://aka.doubaocdn.com/s/NjTCdAeT1v（报告 SHA-256 `b9383ac7a2f71b92e0a77abfa7f751685fb06b080beb1cf13b806994211d7658`）；证据 ZIP：https://aka.doubaocdn.com/s/0YNtFNp19A（报告提供 ZIP SHA-256 `1e52010d4275f8e894e58fd136e39efcca2c50252a4f3cebfe50a8cd1ea2521e`，5,256,418 B / 88 entries）。ChatGPT 已审阅完整报告文本与证据索引，但当前读取通道未能展开 ZIP 原始内容；不声称逐文件独立检查其中 27 组截图/XML、数据库快照和 Logcat。
+- 验收边界：本结论仅覆盖详情页直接编辑研究备注的定向真机回归，不代表行情接入、云同步、视觉/无障碍或 PR 整体验收通过。可考虑后续将输入框最大长度直接限制为 2,000，避免用户输入第 2,001 字后才在保存时收到错误；当前保存拦截行为已通过本阶段验收。
+- **第二阶段状态：实现、自动化 CI、QA 双 APK 独立哈希核验、真机定向回归均通过。** PR #4 继续 Draft/Open，不合并。
