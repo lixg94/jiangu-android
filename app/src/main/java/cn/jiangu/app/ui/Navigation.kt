@@ -327,6 +327,7 @@ fun JianguApp(
                 val route = entry.toRoute<SecurityDetailRoute>()
                 SecurityDetailScreen(
                     securityId = route.securityId,
+                    watchlistEntry = watchlistEntries.firstOrNull { it.securityId == route.securityId },
                     onBack = navController::navigateUp
                 )
             }
