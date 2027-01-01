@@ -124,3 +124,11 @@
 ### 当前验收状态
 
 **视觉/无障碍整体仍未通过。** 第二轮复测证实首轮主要问题大幅改善，但发现新的读屏可达性/重复朗读问题及三项遗留项。第三轮需重点验证错误自动播报、备注线性焦点、重复朗读消除、outlineVariant 蓝灰化和禁用按钮对比度；仍需明确记录未覆盖状态。PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 — 第三轮 CI 编译修复
+
+- 第三轮代码 head faa74a7f1edf5208ad7645fae17e56808988cafc 的 Supabase Database CI run 53139539339 成功。
+- Android CI run 53139539448 在 :app:compileQaAndroidTestKotlin 失败，原因是当前 Compose UI Test 依赖不提供 assertIsFocusable 扩展（未解析 import/调用）；不是生产代码编译失败。
+- 53a2585955e7b5359e3b05b4a7daf68ef63a04d4 删除不存在的断言 API，改用现有节点 assertIsDisplayed 验证备注语义节点存在；生产代码 .focusable() 保留。该自动化断言不再声称直接证明 TalkBack 线性焦点，须由第三轮真机 TalkBack 实测确认。
+- 修复后需以新 head 重跑完整 Android CI；在此之前不出 QA 双 APK、不安排基于旧 head 的验收。
