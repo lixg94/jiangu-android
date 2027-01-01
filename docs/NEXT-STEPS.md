@@ -78,3 +78,10 @@
 7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
 8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
 9. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
+
+
+## 2027-01-01 — Watchlist local CRUD
+- Implemented Compose flows for add security, edit research note, confirm removal and undo removal.
+- AppContainer now exposes narrow operations backed by the existing transactional SQLite/outbox implementation; no direct SQL is performed by UI.
+- Added instrumentation coverage for add → edit → remove → undo using the real database.
+- Pending: CI result and focused QA-device test. Cloud sync remains disabled until Auth/session and account-isolation gates are complete.
