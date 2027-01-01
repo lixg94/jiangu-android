@@ -133,3 +133,12 @@
 - [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 上验证本地证券名称、代码、交易所、板块、个人研究备注、空状态、行情未接入提示、返回与冷启动；只操作 QA 包。
 - [ ] 真机通过后由 ChatGPT独立审阅报告，记录验收边界，再推进详情研究交互。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 — QA 双 APK 独立核验完成，等待真机回归
+- [x] workflow_dispatch run `53092435828` 对准确 head `789ac4beb2aec3db8174b1bccc24db1a5a2aa122` 出包，verify/qa-signing success。
+- [x] 主 APK artifact `18383625161` 下载解包后 SHA-256 独立核验通过：`15a7d8e46f4ae287afff0330cdde8a000c55c400188a8be9baa5a7d8ea5ab7cd`。
+- [x] instrumentation APK artifact `18382029323` 下载解包后 SHA-256 独立核验通过：`79bfdba4364548b36a644f8c52824e1f6b1aac31469c48f83c1633bb79853d8b`。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 使用以上确切 APK，回归详情资料、研究备注/空状态、行情未接入提示、返回/重复进入和强杀冷启动；只操作 QA 包。
+- [ ] ChatGPT 独立审阅真机报告后关闭详情页第一阶段验收门。
+- PR #4 继续 Draft/Open，不合并。
