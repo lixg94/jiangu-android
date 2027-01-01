@@ -140,3 +140,37 @@
 - ChatGPT 下载并解析 Android instrumentation artifact `18404153657`（ZIP SHA-256 `3af2a4e4f7d41acd812263227a00b6d082f4da7f8cfe2a22a3341a04f4a4e877`）：113 tests，0 failures，0 errors，0 skipped。
 - Muse 在 PR 评论 `8282242754` 报告的 QA 双 APK 对应旧 head `f112826...`，不是当前 head；不得将该 APK 用作当前版本真机验收。已在 PR 评论 `8282826072` 请求 Muse 对准确 head `859b913...` 重新执行受保护 QA 出包。
 - 当前版本视觉/无障碍尚未通过真机第三轮复测；待准确 head QA 双 APK、哈希独立核验后再安排 Doubao。
+
+
+## 2027-01-01 — 第三轮视觉/无障碍真机复测审阅（head d9e9687）
+
+### 构建与设备基线
+- PR #4 head：`d9e96875d1873620f96840552301679ceb6f6e7e`。
+- Muse QA workflow run `53150874722`：verify、qa-signing 均 success；Android CI #736 / run `53149843238` 与 Supabase #335 / run `53149843263` 均 success。
+- ChatGPT 已独立下载并解包 QA 主 APK / instrumentation APK，复算 SHA-256 与 Muse 报告一致：主包 `a26d608305f3db13bc84c32c7969a4325cd1002e6a4396f101da65a5cfce385a`；测试包 `a8a9910367c2a697705e19223dc1e5a8af002a54a5e4d21f1fd790248bc56519`。
+- 同 head CI instrumentation：113 tests，0 failures，0 errors，0 skipped。
+- Doubao 设备：Xiaomi MI 9 / Android 10 / API 29 / 1080×2340 / 440dpi。报告链接：https://aka.doubaocdn.com/s/3UDVNqrO7x；证据 ZIP：https://aka.doubaocdn.com/s/3ycZPlpOLt。
+- ChatGPT 已完整读取报告文本；ZIP 为 application/zip，当前读取通道不能展开，故未对原始截图、XML、TTS 日志和 DB 快照逐文件独立复核。以下结论是对报告内容的审阅，不夸大为原始证据独立复验。
+
+### Doubao 报告结果
+- V-01 备注折叠/展开：报告 PASS（折叠/展开高度、语义描述长度有测量）。
+- V-02 备注语义/焦点与卡片朗读：报告 PASS；方向键导航下备注节点可聚焦、2000 字展开全文 TTS 合成长度 2005，展开/收起按钮独立焦点，详情动作只朗读一次。
+- V-03 取消弹窗错误清除：报告 PASS。
+- V-04 代码错误、名称错误、重复证券错误主动播报及字段关联：报告 PASS，修正/取消后清除。
+- V-05 导航对比度：报告 PASS，文字 10.85:1、选中图标 10.51:1、未选中 5.95:1。
+- V-06 交易所选择器去除紫灰：报告 PASS，描边 `#CBD5DC`，采样区域 `#CAC4D0` 为 0 px；同时报告描边对底色对比度仅 1.27:1，作为后续非阻断视觉可访问性改进项记录。
+- V-07 禁用按钮对比度：报告 PASS，`#52616B` on `#DDE2E5` 为 4.90:1。
+- V-08 1.3x/1.5x 字体布局：报告 PASS，无重叠/截断。
+- 可测主要触控目标：报告 PASS，≥48dp；底部导航触控尺寸本轮未能从 uiautomator 节点可靠测量。
+- QA 数据：报告称全库逻辑 dump 69 行前后差异 0、integrity_check=ok；正式包 `cn.jiangu.app` codePath / lastUpdateTime 未变化；设置恢复。
+- 未覆盖：自选空状态、非自选详情 UI 入口、深色模式，均保留 NOT TESTED；选股/策略纯静态文案及详情静态文案的 TalkBack 遍历仅部分验证。
+
+### ChatGPT 独立审阅判断与剩余门禁
+**整轮仍暂不作最终通过结论，唯一当前阻断为 V-02 证据口径不匹配。**
+- 原任务明确要求验证 TalkBack 触摸手势线性导航可否聚焦并朗读备注。
+- Doubao 报告的真实读屏路径主要使用方向键（TalkBack keyboard / D-pad navigation），并明确说明未能通过 adb 注入 TalkBack 滑动手势。方向键几何导航和 TalkBack 触摸手势左右滑动的线性导航不是同一测试路径；它证明备注语义节点可通过键盘焦点到达并能触发 TTS，但不能完全证明用户用 TalkBack 左右滑动时可达。
+- 因此 V-02 应记为 **PARTIAL / NEEDS SUPPLEMENTARY TEST**，不能仅凭本轮方向键结果宣称用户要求的线性触摸导航已验收。需在真实设备上用 TalkBack 左右滑动（或由实际用户手势完成）验证折叠备注、展开全文、展开/收起按钮独立焦点和详情按钮无重复朗读，并提交对应 TTS/录屏或可审阅的逐步记录。
+- 证据 ZIP 尚不能由 ChatGPT 展开，因此截图、层级 XML、TTS 原始日志、数据库快照目前只依据报告摘要/索引审阅；此证据限制须随结论保留。
+- V-06 的 1.27:1 描边对比度低于设计规范中适用的非文本控件边界 3:1 目标。当前任务只要求消除紫灰，因此颜色整改可记 PASS；另立后续改进，评估描边是否为识别输入控件边界所必需并提高对比度，不把此观察伪装成已达标。
+- 空状态、非自选详情、深色模式仍为 NOT TESTED / 未实现，不影响本轮已测项目的逐项结果，但不能写成全产品无障碍覆盖完成。
+- PR #4 继续 Draft/Open，不合并。
