@@ -253,3 +253,12 @@
 - [ ] Doubao 第三轮复测：TalkBack 错误自动播报、备注线性焦点可达、卡片证券资料不重复朗读、outlineVariant 蓝灰色、禁用按钮对比度 ≥3:1；回归 V-01～V-08、48dp、字体缩放和 QA/正式包隔离。
 - [ ] 自选空状态需通过独立 instrumentation fixture 验证，不得清空既有 QA 数据；非自选详情当前无可达入口，记录为 NOT TESTED；深色模式目前无 darkColorScheme，作为未实现能力记录。
 - 视觉/无障碍整体验收仍未通过；PR #4 保持 Draft/Open，不合并。
+
+
+### 第三轮 CI 编译修复追踪
+
+- [x] Supabase Database CI run 53139539339（head faa74a7）通过。
+- [x] Android CI run 53139539448 在 instrumentation 测试编译阶段失败：assertIsFocusable 在当前 Compose UI Test 依赖中不存在；生产代码已编译。
+- [x] ChatGPT 直接提交 53a2585955e7b5359e3b05b4a7daf68ef63a04d4，移除不支持的断言 API，保留 .focusable() 生产实现和备注语义节点存在性断言。
+- [ ] 等待修复后最新 head 的 Android CI / Supabase CI；成功后再执行 QA 双 APK 哈希核验与 Doubao 第三轮真机 TalkBack 回归。
+- PR #4 保持 Draft/Open，不合并；视觉/无障碍整体验收仍未通过。
