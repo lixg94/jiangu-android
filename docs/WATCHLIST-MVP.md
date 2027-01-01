@@ -282,3 +282,20 @@ Requirements:
 - [x] 最新代码 head `fe45086148bc21f1f8bf3b9a58e8f385ea8241f0`：Android CI run `53112453532` success，Supabase Database CI run `53112453859` success。
 - [ ] 本轮输入上限体验修正尚未生成准确 head 的 QA 双 APK，也未做新增真机回归；不能将新增边界的设备验收标记为通过。
 - PR #4 保持 Draft/Open，不合并。
+
+
+
+## 2027-01-01 研究备注 2,000 字即时输入上限：最终 QA 真机验收通过
+
+- **ChatGPT 独立验收结论：即时输入上限修正定向真机回归 PASS。** 已审阅 Doubao 完工报告（PR 评论 `8277917662`）中的逐项结果、设备信息、制品哈希、数据库/日志摘要及证据索引。
+- 准确代码 head：`f9d07bac4ad221e688fef514c63c96d485b2ad96`。Android CI run `53113782469`、Supabase Database CI run `53113782471` 均 success；QA workflow_dispatch run `53114572019` 的 verify 与 qa-signing 均 success。
+- QA 双 APK 已由 ChatGPT 实际下载、解包并独立复算 SHA-256：
+  - 主包 artifact `18392540594` / `app-qa.apk` / 21,968,301 bytes / SHA-256 `1d30505535bf28837e491b0214e4b0f4239f7d45545ff760d0a20e3763ce46a1` / `cn.jiangu.app.qa`。
+  - instrumentation artifact `18391258780` / `app-qa-androidTest.apk` / 1,159,622 bytes / SHA-256 `2ccc67e6975ab9561ae737411c1c5112bee4a4c91b6cbbc1c10db40b795c627f` / `cn.jiangu.app.qa.test`。
+- 设备：Xiaomi MI 9 / Android 10 / API 29。Doubao 安装后回读两个 APK 的 SHA-256 均与上述制品一致。
+- 真机逐项 PASS：自选页与证券详情页两个备注编辑入口在输入第 2,001 个字符时均即时截断为 2,000 字；2,000 字均可保存并回读；双入口短备注修改、跨页同步、清空、重新进入及强杀冷启动持久化通过。SQLite 各阶段 `integrity_check=ok`；Logcat FATAL EXCEPTION、E AndroidRuntime、ANR in 均为 0；正式包 `cn.jiangu.app` 未启动、卸载、清数据或修改。
+- **输入方式边界：** 报告通过 `adb shell input text` 分批注入 2,001 字，覆盖两个输入框的超长输入/onValueChange 截断路径；未单独构造系统剪贴板粘贴事件。因此验收确认超长输入即时截断，不额外声称已独立验证剪贴板粘贴手势。
+- **QA 数据变更披露：** 测试仅操作 QA 包/QA 数据。自动化定位偏差曾误选 `SZSE:000001` 并通过 UI 清空其原 QA 备注 `QA恢复校验-银行样例B`；该记录最终为空。另将 `SSE:600000` 原 QA 备注替换为 2,000 个 A 作为冷启动持久化样本。未直接修改数据库文件，正式包/生产数据未触碰。此为测试数据变化，不能视为生产数据损失。
+- 最终 QA DB：`integrity_check=ok`，活跃 4 条、总行 5、outbox 21；最终 DB SHA-256 `e97f46d311292cc8375ea0fa7cb3c7064b04abc76d40f909e871cd295016bfbc`。现有软删除测试行 `SZSE:000002` 未触碰。
+- 完工报告：https://aka.doubaocdn.com/s/7RB44dTxT3（SHA-256 `3d2f1b7a68ccd942609b6dfe3567193936ac3b465df4b11f7c459a98bc549f43`）；证据 ZIP：https://aka.doubaocdn.com/s/8dGcTPVlpN（报告提供 SHA-256 `12ef45f87254d105de9373ee7e450bd65c31ae5f733a8c44ca42662c26763b22`，6,923,040 bytes / 116 entries）。本次已审阅完整报告文本和证据索引；未通过当前读取通道展开 ZIP 原始内容，故不声称逐文件独立检查 38 组截图/XML、数据库快照及 Logcat。
+- **本项即时输入上限修正：实现、自动化 CI、QA 双 APK 哈希核验、定向真机回归均通过。** 该结论不代表行情、云同步、视觉/无障碍或 PR 整体验收通过。PR #4 继续 Draft/Open，不合并。
