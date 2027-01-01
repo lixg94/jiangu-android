@@ -272,3 +272,13 @@ Requirements:
 - 报告：https://aka.doubaocdn.com/s/NjTCdAeT1v（报告 SHA-256 `b9383ac7a2f71b92e0a77abfa7f751685fb06b080beb1cf13b806994211d7658`）；证据 ZIP：https://aka.doubaocdn.com/s/0YNtFNp19A（报告提供 ZIP SHA-256 `1e52010d4275f8e894e58fd136e39efcca2c50252a4f3cebfe50a8cd1ea2521e`，5,256,418 B / 88 entries）。ChatGPT 已审阅完整报告文本与证据索引，但当前读取通道未能展开 ZIP 原始内容；不声称逐文件独立检查其中 27 组截图/XML、数据库快照和 Logcat。
 - 验收边界：本结论仅覆盖详情页直接编辑研究备注的定向真机回归，不代表行情接入、云同步、视觉/无障碍或 PR 整体验收通过。可考虑后续将输入框最大长度直接限制为 2,000，避免用户输入第 2,001 字后才在保存时收到错误；当前保存拦截行为已通过本阶段验收。
 - **第二阶段状态：实现、自动化 CI、QA 双 APK 独立哈希核验、真机定向回归均通过。** PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 研究备注输入即时长度限制
+
+- [x] 自选页与证券详情页两个研究备注编辑框均在输入回调中执行 `take(2_000)`，键入或粘贴超长内容时立即限制为 2,000 个字符；保存层原有长度校验继续保留。
+- [x] Android instrumentation 覆盖两个入口分别粘贴 2,001 个字符，并直接读取 Compose `SemanticsProperties.EditableText` 断言实际编辑值为 2,000 个字符。
+- [x] 首轮 Android CI 失败经下载并解析 instrumentation XML 定位为测试断言错误（OutlinedTextField 合并标签与 EditableText），不是生产逻辑缺陷；后续修复测试语义读取，并取消长备注编辑以避免挤出列表后续断言。
+- [x] 最新代码 head `fe45086148bc21f1f8bf3b9a58e8f385ea8241f0`：Android CI run `53112453532` success，Supabase Database CI run `53112453859` success。
+- [ ] 本轮输入上限体验修正尚未生成准确 head 的 QA 双 APK，也未做新增真机回归；不能将新增边界的设备验收标记为通过。
+- PR #4 保持 Draft/Open，不合并。
