@@ -200,3 +200,16 @@
 - [x] head `fe45086148bc21f1f8bf3b9a58e8f385ea8241f0` 的 Android CI `53112453532` 与 Supabase Database CI `53112453859` 均 success。
 - [ ] 为最终文档 head 生成受保护 QA 双 APK，ChatGPT 独立核验制品哈希后安排 Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对两个编辑入口的 2,000 字即时截断做定向真机回归；只使用 QA 包。
 - PR #4 继续 Draft/Open，不合并。
+
+
+
+## 2027-01-01 — 研究备注 2,000 字即时输入上限真机验收收口
+
+- [x] 最终 head `f9d07bac4ad221e688fef514c63c96d485b2ad96` 的 Android CI `53113782469`、Supabase Database CI `53113782471` 均 success。
+- [x] QA workflow_dispatch `53114572019` 对准确 head 出包，verify/qa-signing 均 success；主 APK artifact `18392540594` SHA-256 `1d30505535bf28837e491b0214e4b0f4239f7d45545ff760d0a20e3763ce46a1`，instrumentation APK artifact `18391258780` SHA-256 `2ccc67e6975ab9561ae737411c1c5112bee4a4c91b6bcbc1c10db40b795c627f`，均经 ChatGPT 下载解包独立复算。
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 使用准确 QA 双 APK 完成定向回归：自选页与详情页两个入口输入 2,001 字均即时截断为 2,000 字；2,000 字保存回读、短备注修改、双向同步、清空、重新进入及强杀冷启动持久化通过。
+- [x] SQLite 各阶段 integrity_check=ok；报告中的 FATAL EXCEPTION、E AndroidRuntime、ANR in 均为 0；正式包 `cn.jiangu.app` 未启动/卸载/清数据/修改。
+- [x] ChatGPT 已审阅 Doubao 完工报告及证据索引，确认本项定向真机验收 PASS；报告见 PR 评论 `8277917662`。证据 ZIP 未能通过当前读取通道展开，未声称逐文件独立复核。
+- [!] QA 数据披露：测试过程中因自动化定位偏差，通过 QA UI 清空了 `SZSE:000001` 原 QA 备注 `QA恢复校验-银行样例B`；另将 `SSE:600000` QA 备注替换为 2,000 个 A。仅为 QA 数据变化，未触碰正式包/生产数据，未直接修改数据库文件。
+- [ ] 下一步转入主要页面截图视觉验收与无障碍检查；真实行情、云同步仍为独立未完成项。
+- PR #4 继续 Draft/Open，不合并。
