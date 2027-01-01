@@ -44,6 +44,7 @@ import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import cn.jiangu.app.ui.screens.*
 import cn.jiangu.app.WatchlistBackupImportMode
+import cn.jiangu.app.domain.model.Exchange
 import cn.jiangu.app.WatchlistListItem
 import cn.jiangu.app.WatchlistBackupImportPreview
 import cn.jiangu.app.WatchlistBackupImportResult
@@ -110,6 +111,10 @@ fun JianguApp(
     watchlistLoadError: String? = null,
     onRefreshWatchlist: () -> Unit = {},
     onWatchlistChanged: () -> Unit = {},
+    onAddWatchlistEntry: (String, String, Exchange) -> Unit = { _, _, _ -> error("Watchlist add is not configured") },
+    onUpdateWatchlistNote: (String, String) -> Unit = { _, _ -> error("Watchlist note update is not configured") },
+    onRemoveWatchlistEntry: (String) -> Unit = { error("Watchlist remove is not configured") },
+    onRestoreWatchlistEntry: (String) -> Unit = { error("Watchlist restore is not configured") },
     corruptionStatus: WatchlistCorruptionStatus? = null,
     onVerifyCorruptionIncidentCopy: () -> WatchlistIncidentVerification = {
         error("Incident verification is not configured")
@@ -299,7 +304,18 @@ fun JianguApp(
             composable<MarketRoute> { MarketScreen() }
             composable<ScreeningRoute> { ScreeningScreen() }
             composable<StrategyRoute> { StrategyScreen() }
-            composable<WatchlistRoute> { WatchlistScreen(watchlistEntries, watchlistLoading, watchlistLoadError, onRefreshWatchlist) }
+            composable<WatchlistRoute> {
+                WatchlistScreen(
+                    entries = watchlistEntries,
+                    isLoading = watchlistLoading,
+                    loadError = watchlistLoadError,
+                    onRefresh = onRefreshWatchlist,
+                    onAddEntry = onAddWatchlistEntry,
+                    onUpdateNote = onUpdateWatchlistNote,
+                    onRemoveEntry = onRemoveWatchlistEntry,
+                    onRestoreEntry = onRestoreWatchlistEntry
+                )
+            }
             composable<SettingsRoute> { SettingsScreen(
                 onExportWatchlistBackup = onExportWatchlistBackup,
                 onPreviewWatchlistBackupImport = onPreviewWatchlistBackupImport,
