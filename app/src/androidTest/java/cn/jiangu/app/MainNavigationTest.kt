@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClear
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.material3.SnackbarHost
@@ -141,8 +142,18 @@ class MainNavigationTest {
             composeRule.onNodeWithText("个人研究备注").assertIsDisplayed()
             composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
             composeRule.onNodeWithText("持久化备注甲").assertIsDisplayed()
+            composeRule.onNodeWithTag("security_detail_edit_note").performClick()
+            composeRule.onNodeWithTag("security_detail_note_input").performTextClear()
+            composeRule.onNodeWithTag("security_detail_note_input").performTextInput("详情页直接编辑后的备注")
+            composeRule.onNodeWithTag("security_detail_note_save").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("详情页直接编辑后的备注").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
+            composeRule.onNodeWithText("详情页直接编辑后的备注").assertIsDisplayed()
             composeRule.onNodeWithTag("security_detail_back").performClick()
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
 
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
@@ -152,7 +163,7 @@ class MainNavigationTest {
             }
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("666002  测试证券乙").assertIsDisplayed()
-            composeRule.onNodeWithText("备注：持久化备注甲").assertIsDisplayed()
+            composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注乙").assertIsDisplayed()
         } finally {
             runCatching { database.close() }
