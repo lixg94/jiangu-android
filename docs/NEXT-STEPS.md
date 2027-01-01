@@ -151,3 +151,12 @@
 - [ ] 下一阶段：评估并实现详情页研究备注编辑入口，复用现有SQLite事务/outbox操作；补充自动化测试、CI、QA双APK及真机回归。
 - [ ] 主要页面视觉截图验收、无障碍检查仍未完成；真实行情和权威证券资料服务未接入。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段
+- [x] 详情页增加备注编辑入口、编辑弹窗、2000字校验、保存中/失败反馈。
+- [x] 通过既有 `onUpdateWatchlistNote` → `AppContainer.updateWatchlistNote` 写入，复用SQLite事务和durable outbox，不创建第二套写入机制。
+- [x] instrumentation 测试覆盖真实SQLite记录的详情页编辑、返回自选页同步显示和Activity重建后的持久化。
+- [ ] 等待最新head `cdf04309f97076dbfe2c47ef8c0f8979c11bbce2` 的Android CI和Supabase Database CI通过；如失败由ChatGPT直接定位修复。
+- [ ] CI通过后生成QA双APK、独立核验哈希，再安排Doubao真机回归；在真机回归通过前不关闭阶段门禁。
+- PR #4 保持 Draft/Open，不合并。
