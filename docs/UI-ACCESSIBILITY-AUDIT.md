@@ -132,3 +132,11 @@
 - Android CI run 53139539448 在 :app:compileQaAndroidTestKotlin 失败，原因是当前 Compose UI Test 依赖不提供 assertIsFocusable 扩展（未解析 import/调用）；不是生产代码编译失败。
 - 53a2585955e7b5359e3b05b4a7daf68ef63a04d4 删除不存在的断言 API，改用现有节点 assertIsDisplayed 验证备注语义节点存在；生产代码 .focusable() 保留。该自动化断言不再声称直接证明 TalkBack 线性焦点，须由第三轮真机 TalkBack 实测确认。
 - 修复后需以新 head 重跑完整 Android CI；在此之前不出 QA 双 APK、不安排基于旧 head 的验收。
+
+
+## 2027-01-01 — 当前 head CI 复核
+
+- 当前 PR head `859b913983956e2c3e9569dce1162ce05054152c`：Android CI #735 / run `53146897483` 成功；Supabase Database CI #334 / run `53146897453` 成功。
+- ChatGPT 下载并解析 Android instrumentation artifact `18404153657`（ZIP SHA-256 `3af2a4e4f7d41acd812263227a00b6d082f4da7f8cfe2a22a3341a04f4a4e877`）：113 tests，0 failures，0 errors，0 skipped。
+- Muse 在 PR 评论 `8282242754` 报告的 QA 双 APK 对应旧 head `f112826...`，不是当前 head；不得将该 APK 用作当前版本真机验收。已在 PR 评论 `8282826072` 请求 Muse 对准确 head `859b913...` 重新执行受保护 QA 出包。
+- 当前版本视觉/无障碍尚未通过真机第三轮复测；待准确 head QA 双 APK、哈希独立核验后再安排 Doubao。
