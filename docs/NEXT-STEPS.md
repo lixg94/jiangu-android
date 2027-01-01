@@ -52,7 +52,7 @@
 ## P3 — product verticals
 - [x] Implement the local-first Watchlist MVP core in WATCHLIST-MVP.md: add/remove securities, notes, SQLite durability, tombstones and undo. Local CRUD passed focused QA-device regression; cloud sync, export/import expansion and recovery remain separate gates.
 - [ ] Capture screenshot-based visual QA for empty, populated, validation-error and note-edit states; add accessibility semantics/tests. Pending-sync/conflict visuals remain blocked on authenticated sync UI.
-- [ ] Add securities detail and research-note integration using the watchlist domain model.
+- [x] Add the initial securities-detail navigation shell from watchlist rows; CI #677 passed. Full security information and research-note integration remain pending.
 - [ ] Add screening rule builder with explanation.
 - [ ] Add strategy DSL and deterministic backtest engine.
 - [ ] Add market overview with explicit source/freshness/quality state; no fabricated quotes.
@@ -93,3 +93,13 @@
 - [x] 正式包隔离边界经报告核对，未触碰 `cn.jiangu.app` 及生产数据。
 - [ ] 后续补充真机中文输入与 2,000 字备注边界检查；继续完成页面截图视觉验收与无障碍检查。
 - [ ] 再进入证券详情页/研究工作流；云同步仍后置，未接入真实 Auth/网络传输，不启用后台同步。
+
+
+## 2027-01-01 — 自选到证券详情导航最小闭环
+- [x] 自选证券卡片支持点击，并通过稳定的交易所限定 `securityId` 进入详情路由。
+- [x] 详情页明确展示证券标识与“行情未接入”，不展示虚构价格。
+- [x] 真实 SQLite instrumentation 覆盖正确详情标识与返回列表。
+- [x] 修复 DTO 映射后 Android CI #677（run `53080088379`）与 Supabase Database CI #284（run `53080088343`）均成功；对应 head `53424c87422d96cd73380cb93095af36abbc421c`。
+- [ ] 生成该 head 的受保护 QA 双 APK，并安排 Doubao 真机回归；当前 PR CI 不生成 QA 签名包。
+- [ ] 完成详情页真实资料/研究内容、页面截图视觉验收与无障碍检查；行情源尚未接入。
+- PR #4 保持 Draft/Open，不合并。
