@@ -1,6 +1,7 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -156,6 +157,19 @@ class MainNavigationTest {
             }
             composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
             composeRule.onNodeWithText("详情页直接编辑后的备注").assertIsDisplayed()
+
+            // Pasted text is capped at 2,000 characters while typing, not only
+            // rejected later when the user presses Save.
+            composeRule.onNodeWithTag("security_detail_edit_note").performClick()
+            composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
+            composeRule.onNodeWithTag("security_detail_note_input").performTextInput("A".repeat(2_001))
+            composeRule.onNodeWithTag("security_detail_note_input").assertTextEquals("A".repeat(2_000))
+            composeRule.onNodeWithTag("security_detail_note_save").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("A".repeat(2_000)).fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("security_detail_note_input").fetchSemanticsNodes().isEmpty()
+            }
+
             composeRule.onNodeWithTag("security_detail_back").performClick()
             composeRule.onNodeWithText("666001  测试证券甲").assertIsDisplayed()
             composeRule.onNodeWithText("备注：详情页直接编辑后的备注").assertIsDisplayed()
@@ -212,6 +226,15 @@ class MainNavigationTest {
                 composeRule.onAllNodesWithText("备注：可持久化研究备注").fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("备注：可持久化研究备注").assertIsDisplayed()
+
+            composeRule.onNodeWithTag("watchlist_note_button_666003").performClick()
+            composeRule.onNodeWithTag("watchlist_note_input").performTextClearance()
+            composeRule.onNodeWithTag("watchlist_note_input").performTextInput("B".repeat(2_001))
+            composeRule.onNodeWithTag("watchlist_note_input").assertTextEquals("B".repeat(2_000))
+            composeRule.onNodeWithTag("watchlist_note_confirm").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("备注：" + "B".repeat(2_000)).fetchSemanticsNodes().isNotEmpty()
+            }
 
             composeRule.onNodeWithTag("watchlist_remove_button_666003").performClick()
             composeRule.onNodeWithTag("watchlist_remove_confirm").performClick()
