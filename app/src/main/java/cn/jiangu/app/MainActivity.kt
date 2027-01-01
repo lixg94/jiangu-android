@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import cn.jiangu.app.ui.JianguApp
+import cn.jiangu.app.domain.model.Exchange
 import cn.jiangu.core.designsystem.theme.JianguTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +42,10 @@ class MainActivity : ComponentActivity() {
                         watchlistLoadError = watchlistLoadError,
                         onRefreshWatchlist = ::refreshWatchlistEntries,
                         onWatchlistChanged = ::refreshWatchlistEntries,
+                        onAddWatchlistEntry = appContainer::addWatchlistEntry,
+                        onUpdateWatchlistNote = appContainer::updateWatchlistNote,
+                        onRemoveWatchlistEntry = appContainer::removeWatchlistEntry,
+                        onRestoreWatchlistEntry = appContainer::restoreWatchlistEntry,
                         corruptionStatus = corruptionStatus,
                         onVerifyCorruptionIncidentCopy = appContainer::verifyWatchlistCorruptionIncident,
                         onPreviewCorruptionRecovery = appContainer::previewWatchlistCorruptionRecovery,
