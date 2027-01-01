@@ -239,3 +239,17 @@
 - [ ] CI 通过后生成准确 head 的受保护 QA 双 APK，ChatGPT 独立核验哈希，再安排 Doubao 复测 V-01～V-06 及完整 TalkBack/错误播报；补测空状态需用 instrumentation fixture，不得清空既有 QA 数据。
 - [ ] V-07 禁用按钮文字与 V-08 弹窗背景遮罩/大字体底部余量，结合复测结果再决定是否调整；不为追求形式一致而牺牲可读性。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 第二轮视觉/无障碍复测与第三轮修复
+
+- [x] Doubao 使用准确 head `c3dc747804b8c5cac6031ed469c4d842e23f4bdf` 的 QA 双 APK 完成 Xiaomi MI 9 / Android 10 / API 29 定向复测；报告见 PR 评论 `8280961608`。
+- [x] V-01 长备注折叠、展开/收起；V-02 长备注不再并入详情按钮朗读；V-03 添加错误取消后不残留；V-05 导航对比度；V-08 字体缩放无裁切均通过定向复测。
+- [x] 复测确认 V-04 TalkBack 错误自动播报未生效；V-06 交易所选择器 outline 仍残留 Material3 紫灰；V-07 禁用筛选按钮文字对比度仍为 1.67:1。另发现备注节点不可聚焦、证券信息重复朗读。
+- [x] ChatGPT 已直接提交第三轮修复：`d639a3a` 主动播报错误并提高禁用按钮文字对比度；`0967368` 备注节点可聚焦且详情动作使用单一语义标签；`554b7ff` outlineVariant 对齐蓝灰 Token；`7cc93fc` 增加对应 instrumentation 断言。
+- [x] 将完整报告结论、设备边界、证据 ZIP SHA-256 和审阅限制写入 `docs/UI-ACCESSIBILITY-AUDIT.md`。
+- [ ] 等待第三轮修复最终 head 的 Android CI 和 Supabase Database CI；失败由 ChatGPT 直接诊断修复。
+- [ ] 双 CI 通过后，生成准确 head 的受保护 QA 双 APK；ChatGPT 独立下载解包核验哈希与测试报告。
+- [ ] Doubao 第三轮复测：TalkBack 错误自动播报、备注线性焦点可达、卡片证券资料不重复朗读、outlineVariant 蓝灰色、禁用按钮对比度 ≥3:1；回归 V-01～V-08、48dp、字体缩放和 QA/正式包隔离。
+- [ ] 自选空状态需通过独立 instrumentation fixture 验证，不得清空既有 QA 数据；非自选详情当前无可达入口，记录为 NOT TESTED；深色模式目前无 darkColorScheme，作为未实现能力记录。
+- 视觉/无障碍整体验收仍未通过；PR #4 保持 Draft/Open，不合并。
