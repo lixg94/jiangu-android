@@ -186,3 +186,13 @@
 - [!] Doubao 提供证据 ZIP（96 项，约 13.8MB）及独立 TTS 文本链接；当前读取通道未能展开 ZIP 原始文件，因此本结论是对 PR 评论内完整报告文本与记录的审阅，不声称逐文件独立复核 ZIP 内截图/日志。
 - [x] QA 数据逻辑 dump 与第三轮复测后数据库对比报告为 diff 0 行、SQLite integrity_check=ok；正式包未触碰；设备 TalkBack、字体、夜间模式及 adb root 状态按报告恢复。
 - [ ] 自选空状态、非自选详情入口、深色模式仍未覆盖/未实现；本轮 V-02 通过不代表全产品无障碍覆盖完成。
+
+
+## 2027-01-02 — V-02 收口 head CI 验证
+
+- [x] 最新文档 head `dd5c970e589935e74ba660a868ef1b7e6b3d3bb3` 的 Android CI #739 / run `53212198571` 成功；verify job 全步骤通过，包括架构边界、Gradle 依赖锁与校验和、导航及 OS 进程恢复检查。
+- [x] 同 head Supabase Database CI #337 / run `53212198573` 成功；本地 Supabase stack 启动、迁移应用及 pgTAP/RLS 测试通过。
+- [x] Android instrumentation artifact `18429724006` 已下载并独立解析 JUnit XML：113 tests，0 failures，0 errors，0 skipped。
+- [x] CI debug APK artifact `18429978355` 仅作为 CI 产物；它不是 qa-signing 保护环境生成的 QA 签名双 APK，不用作新一轮真机验收包。
+- [x] V-02 TalkBack 真实触摸手势补测与最新 head CI 均通过，本轮视觉/无障碍第三轮门禁可收口。
+- [ ] 后续独立改进：D1 展开/收起状态播报；D2 展开后焦点保持/恢复。两者不再阻断 V-02 本轮通过，但应作为后续明确的无障碍修复任务，不与本轮验收混为一谈。
