@@ -143,3 +143,13 @@ Requirements:
 - All operations call the existing SQLite transaction + outbox mutation path. The UI does not access SQLite directly and cloud upload remains disabled.
 - Added an instrumentation scenario covering add → edit note → remove → undo against the real local database.
 - Pending: strict CI, device verification, duplicate/invalid input UX coverage, screenshots and accessibility review.
+
+
+## 2027-01-01 本地自选 CRUD CI 复核
+
+- 当前实现分支提交：`cf427c7a25dffd5c92dd68224fb995c1f9774792`。
+- Android CI：`53062147517`，verify 成功；包含单元测试、lint、APK构建及 Android Emulator instrumentation/process-restoration 检查。
+- Supabase Database CI：`53062147501`，成功。
+- 前一轮 Android CI `53060984983` 因 `MainNavigationTest.kt` 缺少 `onAllNodesWithTag` 导入失败；`cf427c7` 已补齐导入，最新两条 CI 均通过。
+- QA签名 job 在 PR CI 中按设计跳过；真机验收仍须在 `integration/foundations-ci` 上手动触发 Android CI 的 `workflow_dispatch`，并满足仓库变量 `QA_SIGNING_ENABLED=true` 与 `qa-signing` 环境审批要求。未生成本次提交的 QA 签名 APK，不能开始本轮 Doubao 真机复测。
+- PR #4 继续保持 Draft/Open，不合并；生产包与生产数据不得用于QA。
