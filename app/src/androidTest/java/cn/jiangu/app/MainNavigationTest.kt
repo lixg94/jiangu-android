@@ -1,7 +1,6 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocusable
 import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -304,7 +303,11 @@ class MainNavigationTest {
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, collapsedDescription.startsWith("研究备注（已折叠）："))
             assertEquals(true, collapsedDescription.length < 120)
-            composeRule.onNodeWithTag("watchlist_note_666004").assertIsFocusable()
+            assertEquals(
+                true,
+                composeRule.onNodeWithTag("watchlist_note_666004")
+                    .fetchSemanticsNode().config.contains(SemanticsProperties.Focused)
+            )
             val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004")
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
