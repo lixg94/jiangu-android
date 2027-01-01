@@ -307,12 +307,27 @@ class MainNavigationTest {
             val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
-            composeRule.onNodeWithTag("watchlist_note_expand_666004").assertIsDisplayed().performClick()
+            val noteToggle = composeRule.onNodeWithTag("watchlist_note_expand_666004")
+            noteToggle.assertIsDisplayed()
+            assertEquals(
+                "备注已收起",
+                noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            )
+            noteToggle.performClick()
+            assertEquals(
+                "备注已展开",
+                noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            )
 
             val expandedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, expandedDescription.startsWith("研究备注："))
             assertEquals(2_005, expandedDescription.length)
+            noteToggle.performClick()
+            assertEquals(
+                "备注已收起",
+                noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            )
 
             // A duplicate-symbol error is associated with the symbol field.
             composeRule.onNodeWithTag("watchlist_add_button").performClick()
