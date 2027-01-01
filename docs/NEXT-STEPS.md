@@ -171,3 +171,13 @@
 - [ ] ChatGPT 独立核验制品后，Doubao 在 Xiaomi MI 9 / Android 10 / API 29 完成详情页备注新增/修改/取消/空备注/字数边界/保存失败反馈、返回列表同步、冷启动持久化及正式包隔离回归。
 - [ ] ChatGPT 独立审阅真机报告并记录验收结论；在此之前不关闭阶段门禁。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段：QA 双 APK 已核验，等待真机回归
+- [x] 当前冻结 head `b5a14d3c3c8879823a3139e45f09800d5aa578ea` 的 Android CI run `53101570877` 与 Supabase Database CI run `53101570830` 均 success。
+- [x] 受保护 QA workflow_dispatch run `53103437144` 对准确 head 出包，verify/qa-signing 均 success。
+- [x] 主 APK artifact `18387662813` 下载解包后由 ChatGPT 独立核验 SHA-256：`a7f999f4d9b700bf6c3ed1b4229c4b410682769d686c0859299c392c18e293f1`。
+- [x] instrumentation APK artifact `18387548426` 下载解包后由 ChatGPT 独立核验 SHA-256：`d62871f1e9ac7fafbe5a5a5526eb5f2aaacc7deac891f209652f10dcb5343855`。
+- [ ] Doubao 按 PR 评论 `8275621905` 在 Xiaomi MI 9 / Android 10 / API 29 完成详情页备注编辑真机回归；只使用 QA 包，不触碰正式包及生产数据。
+- [ ] ChatGPT 独立审阅 Doubao 报告和证据，之后再决定是否关闭第二阶段验收门。
+- QA artifacts 预计于 2027-01-15 到期。PR #4 保持 Draft/Open，不合并。
