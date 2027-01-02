@@ -1,6 +1,10 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Bitmap
+import java.io.File
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Assert.assertEquals
@@ -38,6 +42,15 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainNavigationTest {
+
+    private fun captureVisualState(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val directory = requireNotNull(composeRule.activity.getExternalFilesDir("visual-qa"))
+        directory.mkdirs()
+        File(directory, "$name.png").outputStream().use { output ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        }
+    }
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -137,6 +150,7 @@ class MainNavigationTest {
             composeRule.onNodeWithText("666002  测试证券乙", useUnmergedTree = true).assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注甲", useUnmergedTree = true).assertIsDisplayed()
             composeRule.onNodeWithText("备注：持久化备注乙", useUnmergedTree = true).assertIsDisplayed()
+            captureVisualState("watchlist-populated")
 
             composeRule.onNodeWithTag("watchlist_entry_666001", useUnmergedTree = true).performClick()
             composeRule.onNodeWithTag("security_detail_id").assertIsDisplayed()
@@ -148,7 +162,9 @@ class MainNavigationTest {
             composeRule.onNodeWithText("个人研究备注").assertIsDisplayed()
             composeRule.onNodeWithTag("security_detail_note").assertIsDisplayed()
             composeRule.onNodeWithText("持久化备注甲").assertIsDisplayed()
+            captureVisualState("security-detail")
             composeRule.onNodeWithTag("security_detail_edit_note").performClick()
+            captureVisualState("note-edit-dialog")
             composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
             composeRule.onNodeWithTag("security_detail_note_input").performTextInput("详情页直接编辑后的备注")
             composeRule.onNodeWithTag("security_detail_note_save").performClick()
@@ -334,6 +350,7 @@ class MainNavigationTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
+            captureVisualState("watchlist-validation-error")
             composeRule.onNodeWithText("取消").performClick()
 
             // The details action remains separately clickable; expanding the
