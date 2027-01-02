@@ -303,31 +303,35 @@ def save_screenshot(name: str) -> None:
 
 
 def main() -> None:
-    # Collect Compose screenshots from the QA target app. Resolve the actual
-    # app-specific external-files path on-device instead of assuming a package
-    # path: this also makes flavor/applicationId changes visible in CI logs.
+    # Compose instrumentation runs against the QA flavor, whose application id
+    # is distinct from the debug APK used by the process-restoration check below.
+    # Pull from the known app-specific external-files directory directly: broad
+    # find scans under Android/data can be restricted on newer emulator images.
     OUTPUT.mkdir(parents=True, exist_ok=True)
     visual_dir = OUTPUT / "business-states"
     visual_dir.mkdir(parents=True, exist_ok=True)
-    discovered = subprocess.run(
-        [ADB, "shell", "find", "/sdcard/Android/data", "-type", "f",
-         "-path", "*/visual-qa/*.png"],
+    qa_visual_dir = "/sdcard/Android/data/cn.jiangu.app.qa/files/visual-qa"
+    listing = subprocess.run(
+        [ADB, "shell", "ls", "-la", qa_visual_dir],
         check=False, capture_output=True, text=True, timeout=30,
     )
-    print("Compose visual-QA file discovery:", discovered.stdout.strip() or "<none>")
-    if discovered.returncode != 0:
-        print("Compose visual-QA discovery stderr:", discovered.stderr.strip())
-    for remote_path in discovered.stdout.splitlines():
-        remote_path = remote_path.strip()
-        if not remote_path:
-            continue
-        filename = Path(remote_path).name
+    print(f"QA visual-QA directory listing ({qa_visual_dir}): "
+          f"rc={listing.returncode}; stdout={listing.stdout.strip()}; "
+          f"stderr={listing.stderr.strip()}")
+    if listing.returncode == 0:
         pulled = subprocess.run(
-            [ADB, "pull", remote_path, str(visual_dir / filename)],
-            check=False, capture_output=True, text=True, timeout=30,
+            [ADB, "pull", f"{qa_visual_dir}/.", str(visual_dir)],
+            check=False, capture_output=True, text=True, timeout=60,
         )
-        print(f"Pull {remote_path}: rc={pulled.returncode}; "
+        print(f"Pull QA visual-QA directory: rc={pulled.returncode}; "
               f"stdout={pulled.stdout.strip()}; stderr={pulled.stderr.strip()}")
+        if pulled.returncode != 0:
+            raise AssertionError("QA visual-QA directory exists but adb pull failed")
+    else:
+        raise AssertionError(
+            "QA visual-QA directory is missing or inaccessible; "
+            "Compose screenshot generation cannot be verified"
+        )
 
     # connectedAndroidTest may leave the target APK absent on some runner
     # configurations. Reinstall the already-built debug APK without clearing
