@@ -387,3 +387,15 @@
 - [ ] Doubao 使用新 head 的 QA 主 APK，在 MI9 上复测交易所选择器默认/聚焦/菜单展开/错误态边框采样，确认至少 3:1 且整体描边不过重，并执行 TalkBack 回归。
 - [ ] ChatGPT 审阅真机证据后再关闭 V-06。旧 head `94f80da` 的 QA 包不得用于新修复验收。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — V-06 交易所选择器边界对比度真机验收收口
+
+- [x] Doubao 使用准确 head `d295186b5cb554f056fb110d8f43e8c8efd67b4d` 的 QA 主 APK artifact `18449003490`（SHA-256 `bd53a69952ac15748d544890759d8c25a7a61052c83e72ad53c0ffc58c7e9473`），在 Xiaomi MI 9 / Android 10 / API 29 完成四态真机复测；报告见 PR 评论 `8301187389`，报告 Markdown：https://aka.doubaocdn.com/s/zW0t4P4O6M。
+- [x] 默认、输入框聚焦、下拉菜单展开、错误态四种状态边框均为 `#6F8492`，相邻背景 `#E8EEF2`，厚度 3px≈1.09dp，对比度 3.33:1；旧色 `#CBD5DC` / `#CAC4D0` 不再出现在选择器边框带内。
+- [x] 输入框未聚焦/聚焦/错误态对比度 3.33:1 / 9.98:1 / 5.59:1；整体描边不过重；TalkBack 回归 PASS。
+- [x] QA 数据按报告核验：SQL dump 前后 69 行 diff 0，integrity_check=ok，foreign_key_check 空，关键表行数一致；正式包未触碰，设备辅助功能设置恢复。
+- [x] ChatGPT 已完整读取报告 Markdown 并交叉核对 PR 评论、准确 head、APK SHA-256、四态采样和方法记录，关闭 V-06。
+- [!] 证据边界：证据 ZIP 106 项（SHA-256 `5ebe512f5d83235d497af0b553984a5bf63c473961e843794efc70766bf22e9a`）无法在当前通道展开；未逐文件独立检查原始截图/日志/DB 文件。未录屏；TalkBack 本轮一次完整回归，未重复 V-05 的三连测试。完整报告与报告内的逐像素采样、TTS 时间记录和数据检查已审阅。
+- [x] V-06 阻断关闭。后续未覆盖：自选空状态、非自选详情入口、深色模式，仍需单独排期。
+- PR #4 保持 Draft/Open，不合并。
