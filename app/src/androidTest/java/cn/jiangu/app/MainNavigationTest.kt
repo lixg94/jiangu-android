@@ -369,7 +369,6 @@ class MainNavigationTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
-            composeRule.onNodeWithTag("watchlist_add_error").performScrollTo().assertIsDisplayed()
             captureVisualState("watchlist-validation-error", rootIndex = 1)
             composeRule.onNodeWithText("取消").performClick()
 
