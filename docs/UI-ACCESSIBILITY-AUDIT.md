@@ -207,3 +207,17 @@
 - 本次代码提交：24abdbc（交互反馈与焦点恢复）、cb1f005（状态语义）、f282e76（自动化状态断言）。
 - **当前状态：实现已提交，尚未经过 CI 与 MI9 TalkBack 真实触摸手势复测。** Compose 自动化断言仅证明语义状态值，不证明 TalkBack 实际播报时机、焦点稳定性或用户手势体验。需先等待准确 head CI，再出 QA 签名包并由设备测试确认 D1/D2。
 - 不改变已收口的 V-02 第三轮验收结论；若复测发现副作用，应修复后重新验收。
+
+
+## 2027-01-02 — D1/D2 准确 head 真机复测与 D2 展开路径缺陷
+
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29、TalkBack 8.0.0.255370584 上，使用触摸屏 evdev 单指事件（经 InputReader / TouchExplorer；非 DPAD、非 instrumentation）复测准确 head `e876d46d8081cacbe324a4f3af4a4720c0932470` 的 QA 包。报告见 PR 评论 `8294982819`，完整报告：https://aka.doubaocdn.com/s/vxClIRIe6c。
+- [x] D1 展开/收起播报 PASS：各 3 次；分别正确播报“研究备注已展开”/“研究备注已收起”，每次仅 1 条有内容语音，无重复或错误状态。
+- [x] D2 收起路径 PASS：焦点回到“展开备注”，继续左右滑动从当前位置连续移动。
+- [ ] **D2 展开路径 FAIL（3/3 复现）**：展开 2,000 字备注后，“收起备注”按钮被推至首屏外；TalkBack 焦点框消失，继续左右滑动从页面首尾重新开始，不能保持在切换按钮附近。
+- [x] 回归 PASS：折叠备注摘要、展开全文独立焦点、详情按钮独立焦点、详情动作只朗读一次。测试前后 QA DB 逻辑 dump diff 0 行、integrity_check=ok；正式包未触碰；TalkBack/adb root 等测试环境已按报告恢复。
+- 证据边界：完整报告文字与逐步 TTS/焦点记录已审阅；Doubao 未录屏，证据 ZIP 未逐文件独立展开，不声称独立复核其中 96 张截图及原始日志。
+- 根因工作假设：现有 `FocusRequester.requestFocus()` 在展开长内容后只请求 Compose 输入焦点，没有先确保按钮回到可视区域；此假设需要修复后真机验证。
+- [x] ChatGPT 已在 `MainScreens.kt` 为备注切换按钮增加 `BringIntoViewRequester`，状态变化时先 `bringIntoView()`，再请求焦点并播报状态；instrumentation 新增“展开后切换按钮必须重新可见”的断言。提交：`d2cab566`、`f9b20e4`、`ce94025`。
+- [ ] 等待新 head Android CI、Supabase CI 及 instrumentation 全绿；随后重新生成准确 head QA 签名双 APK、核验哈希，再由 Doubao 对 D1/D2 完成 MI9 TalkBack 真实触摸复测。
+- PR #4 继续 Draft/Open，不合并。
