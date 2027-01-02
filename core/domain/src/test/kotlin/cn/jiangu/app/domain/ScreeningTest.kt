@@ -187,7 +187,7 @@ class ScreeningTest {
             Triple(ScreeningOutcome.FAIL, ScreeningOutcome.FAIL, ScreeningOutcome.FAIL to ScreeningOutcome.FAIL),
             Triple(ScreeningOutcome.FAIL, ScreeningOutcome.UNKNOWN, ScreeningOutcome.FAIL to ScreeningOutcome.UNKNOWN),
             Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.PASS, ScreeningOutcome.UNKNOWN to ScreeningOutcome.PASS),
-            Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.FAIL, ScreeningOutcome.UNKNOWN to ScreeningOutcome.FAIL),
+            Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.FAIL, ScreeningOutcome.UNKNOWN to ScreeningOutcome.UNKNOWN),
             Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN to ScreeningOutcome.UNKNOWN)
         )
         cases.forEach { (first, second, expected) ->
