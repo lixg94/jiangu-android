@@ -342,3 +342,13 @@
 - [ ] Doubao 使用该准确 head QA 主包在 MI9 / Android 10 / TalkBack 真实左右滑动复测 D2 展开后按钮可视性与焦点连续性；同步回归 D1 播报、D2 收起路径、长备注朗读及详情按钮独立焦点。不得用 DPAD 或 instrumentation 代替真实 TalkBack 触摸线性导航。
 - [ ] 收到真机报告后 ChatGPT 独立审阅方法、焦点顺序、TTS 与数据/环境还原记录，再更新验收结论。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — D1/D2 第二轮真机复测与后续修复
+
+- [x] Doubao 对准确 head ec3d148 QA 主 APK 完成 MI9 TalkBack 真实触摸探索复测（PR 评论 8296096741）。D1 收起 PASS；D1 展开 FAIL 3/3（状态公告未播报，仅听到备注全文）；D2 收起 PASS；D2 展开仍 FAIL 3/3（按钮可见，但 TalkBack 焦点停留在备注正文）。后续左右滑动连续，不再跳首尾。
+- [x] 回归项目通过：折叠摘要/展开全文可读、详情按钮独立焦点、详情导航返回；QA DB 逻辑 dump diff 0、integrity_check=ok、正式包未触碰。
+- [x] ChatGPT 第二次修复：提交 072d3a91d3bb5a5819ea41a75e590383b156546d 将备注切换按钮移至备注正文之前，避免长文本增长改变按钮位置；状态公告延迟 700ms，减少被正文 TTS 抢占的可能。提交 782d1400274bf90c7788088f0130f883c3d0caec 移除测试中的手动滚动，改为断言展开后按钮无需测试干预仍可见。
+- [ ] 等待当前最新 head CI 与 instrumentation 全绿；随后 QA 签名出准确 head 双 APK 并独立核验哈希。
+- [ ] Doubao 在 MI9 用真实 TalkBack 左右滑动复测：D1 展开/收起播报均各一次；D2 展开后焦点停留在“收起备注”按钮、按钮可见；D2 收起后焦点回“展开备注”；连续左右滑动不跳首尾。
+- PR #4 保持 Draft/Open，不合并。
