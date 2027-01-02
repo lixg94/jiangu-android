@@ -242,11 +242,13 @@ fun WatchlistScreen(
                     var noteExpansionInitialized by remember(entry.id) { mutableStateOf(false) }
                     LaunchedEffect(noteExpanded) {
                         if (noteExpansionInitialized) {
-                            // Expanding a long note can push this toggle below the viewport.
-                            // Scroll it into view before requesting focus so TalkBack does not
-                            // lose its linear-navigation position when the layout grows.
+                            // Keep the toggle above the note body (see layout below), so expanding
+                            // a long note does not move the focused control out of the viewport.
                             noteToggleBringIntoViewRequester.bringIntoView()
                             noteToggleFocusRequester.requestFocus()
+                            // Let TalkBack finish announcing the newly exposed note semantics
+                            // before sending the state announcement, which otherwise gets cut off.
+                            kotlinx.coroutines.delay(700)
                             accessibilityView.announceForAccessibility(
                                 if (noteExpanded) "研究备注已展开" else "研究备注已收起"
                             )
@@ -278,6 +280,23 @@ fun WatchlistScreen(
                             }
                             if (entry.note.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
+                                if (entry.note.length > 80) {
+                                    // Keep the control before the expandable body. Its position
+                                    // stays stable when 2,000 characters are revealed, allowing
+                                    // TalkBack linear focus to remain on the toggle.
+                                    TextButton(
+                                        onClick = {
+                                            expandedNoteIds = if (noteExpanded) expandedNoteIds - entry.id else expandedNoteIds + entry.id
+                                        },
+                                        modifier = Modifier
+                                            .bringIntoViewRequester(noteToggleBringIntoViewRequester)
+                                            .focusRequester(noteToggleFocusRequester)
+                                            .semantics {
+                                                stateDescription = if (noteExpanded) "备注已展开" else "备注已收起"
+                                            }
+                                            .testTag("watchlist_note_expand_${entry.symbol}")
+                                    ) { Text(if (noteExpanded) "收起备注" else "展开备注") }
+                                }
                                 Text(
                                     "备注：${entry.note}",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -294,20 +313,6 @@ fun WatchlistScreen(
                                         .focusable()
                                         .testTag("watchlist_note_${entry.symbol}")
                                 )
-                                if (entry.note.length > 80) {
-                                    TextButton(
-                                        onClick = {
-                                            expandedNoteIds = if (noteExpanded) expandedNoteIds - entry.id else expandedNoteIds + entry.id
-                                        },
-                                        modifier = Modifier
-                                            .bringIntoViewRequester(noteToggleBringIntoViewRequester)
-                                            .focusRequester(noteToggleFocusRequester)
-                                            .semantics {
-                                                stateDescription = if (noteExpanded) "备注已展开" else "备注已收起"
-                                            }
-                                            .testTag("watchlist_note_expand_${entry.symbol}")
-                                    ) { Text(if (noteExpanded) "收起备注" else "展开备注") }
-                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(
