@@ -221,3 +221,15 @@
 - [x] ChatGPT 已在 `MainScreens.kt` 为备注切换按钮增加 `BringIntoViewRequester`，状态变化时先 `bringIntoView()`，再请求焦点并播报状态；instrumentation 新增“展开后切换按钮必须重新可见”的断言。提交：`d2cab566`、`f9b20e4`、`ce94025`。
 - [ ] 等待新 head Android CI、Supabase CI 及 instrumentation 全绿；随后重新生成准确 head QA 签名双 APK、核验哈希，再由 Doubao 对 D1/D2 完成 MI9 TalkBack 真实触摸复测。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — D2 BringIntoView 修复：CI 与 QA 包独立核验（head ec3d148）
+
+- [x] 前一版 head `a5b5faf026c5f1254ce1b7c0e93ff26ff84a9826` 的 Android CI #750 / run `53225990256` 失败；Supabase #347 / run `53225990345` 成功。失败来自 instrumentation 清理数据后异步刷新未完成，Activity 销毁与 IO 刷新重组竞态，导致 Compose slot table 错误；Muse 在 `MainNavigationTest.kt` 增加等待条目消失和 `waitForIdle()`，提交 `ec3d14898f4894bac1de747e07ba786eac09b340`，未改生产逻辑。
+- [x] 修复后 Android CI #751 / run `53227168526`（head `ec3d148`）verify success；Supabase Database CI #348 / run `53227168536` success。
+- [x] ChatGPT 独立下载并解析 instrumentation artifact `18435894862`：113 tests，0 failures，0 errors，0 skipped；ZIP SHA-256 `0acc415eea5dfccb153747146d771da48c1f22ca7b790d8bd0206edddcf0305d`。
+- [x] QA workflow #752 / run `53228208507` 在准确 head `ec3d14898f4894bac1de747e07ba786eac09b340` 上 verify、qa-signing 均 success。
+- [x] ChatGPT 独立下载解包并复算 APK SHA-256，与 Muse 报告一致：QA 主 APK artifact `18437209551`，21,984,685 B，SHA-256 `d44cdc1a052ba52c95eb5330e4d9ff7408c7480c369d40120e8ec4ceeed56f84`；androidTest APK artifact `18437721272`，1,162,578 B，SHA-256 `2f233c3f417a99d2a56f1da74904f47f153eabb221b3e1deea96fec249e365d2`。
+- [ ] **D2 展开后 TalkBack 焦点恢复仍待新包真机验收。** Doubao 必须使用上述准确 head 的 QA 主包在 Xiaomi MI 9 / Android 10 / TalkBack 真实左右滑动复测；重点确认展开 2,000 字备注后按钮自动回到可视区域、焦点停留在“收起备注”、继续左右滑动焦点连续，不跳页首/页尾。同步回归 D1 状态播报及 D2 收起路径。
+- 证据边界：ChatGPT 已独立核验 GitHub Actions artifact ZIP 和 APK 文件 SHA-256，并独立解析 JUnit XML；设备端 TalkBack 行为尚未复测，不把自动化测试视为真机通过。
+- PR #4 继续 Draft/Open，不合并。
