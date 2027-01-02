@@ -303,6 +303,21 @@ def save_screenshot(name: str) -> None:
 
 
 def main() -> None:
+    # Compose instrumentation stores business-state screenshots in the QA
+    # variant's app-specific external files directory. Pull them before the
+    # debug APK is installed for the host-side process-death check.
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    qa_visuals = subprocess.run(
+        [ADB, "pull", "/sdcard/Android/data/cn.jiangu.app.qa/files/visual-qa",
+         str(OUTPUT / "business-states")],
+        check=False, capture_output=True, text=True, timeout=30,
+    )
+    if qa_visuals.returncode == 0:
+        print("Pulled populated watchlist, security detail, note editor, and validation screenshots.")
+    else:
+        print("No optional Compose business-state screenshots were present:",
+              qa_visuals.stderr.strip())
+
     # connectedAndroidTest may leave the target APK absent on some runner
     # configurations. Reinstall the already-built debug APK without clearing
     # app data, then verify Android registered the expected package.
