@@ -383,6 +383,10 @@ fun WatchlistScreen(
                     Box {
                         OutlinedButton(
                             onClick = { exchangeMenuExpanded = true },
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline
+                            ),
                             modifier = Modifier.fillMaxWidth().testTag("watchlist_add_exchange")
                         ) {
                             val exchangeLabel = when (newExchange) {
