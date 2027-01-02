@@ -330,3 +330,15 @@
 - [ ] CI 通过后 Muse 对准确 head 生成 qa-signing 双 APK，ChatGPT 独立核验哈希。
 - [ ] Doubao 对准确 head 在 MI9 上重新验证 D1/D2，重点确认展开后焦点回到“收起备注”且左右滑动连续，不跳页首/页尾。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — D2 BringIntoView 修复后 CI/QA 验收
+
+- [x] Muse 修复前一版 instrumentation teardown/异步刷新竞态，提交 `ec3d14898f4894bac1de747e07ba786eac09b340`（仅测试代码）。
+- [x] Android CI #751 / run `53227168526` 与 Supabase Database CI #348 / run `53227168536` 均成功。
+- [x] ChatGPT 独立解析 instrumentation artifact `18435894862`：113 tests，0 failures/errors/skipped。
+- [x] Muse 对准确 head `ec3d148` 生成 QA 双 APK；workflow #752 / run `53228208507` 的 verify 与 qa-signing 均成功。
+- [x] ChatGPT 独立复算 QA 主包 SHA-256：`d44cdc1a052ba52c95eb5330e4d9ff7408c7480c369d40120e8ec4ceeed56f84`；测试包 SHA-256：`2f233c3f417a99d2a56f1da74904f47f153eabb221b3e1deea96fec249e365d2`，与 Muse 报告一致。
+- [ ] Doubao 使用该准确 head QA 主包在 MI9 / Android 10 / TalkBack 真实左右滑动复测 D2 展开后按钮可视性与焦点连续性；同步回归 D1 播报、D2 收起路径、长备注朗读及详情按钮独立焦点。不得用 DPAD 或 instrumentation 代替真实 TalkBack 触摸线性导航。
+- [ ] 收到真机报告后 ChatGPT 独立审阅方法、焦点顺序、TTS 与数据/环境还原记录，再更新验收结论。
+- PR #4 保持 Draft/Open，不合并。
