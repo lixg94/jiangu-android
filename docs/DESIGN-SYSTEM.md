@@ -11,6 +11,7 @@ Reusable Compose tokens and components live in `:core:designsystem`. Feature scr
 - Phone page gutter: 20dp.
 - Shape scale: 6 / 10 / 14 / 18 / 24dp.
 - Background: cool near-white; surfaces: white with restrained separation.
+- Control boundaries: use the stronger outline token (#6F8492) for outlined interactive controls; reserve outlineVariant (#CBD5DC) for low-emphasis decorative separators. The stronger outline is at least 3:1 against the current light surface/container backgrounds.
 - Primary: deep navy; secondary accent: restrained teal.
 - Positive / negative: semantic green / red, always paired with signed text or another non-color cue.
 - Delayed / stale: amber; missing / invalid: red-neutral warning. Never render missing data as zero or success.

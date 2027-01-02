@@ -270,3 +270,16 @@
 - [x] D1 展开与 D2 展开两项同时 PASS，按本轮明确验收标准关闭 D1/D2 阻断。
 - [ ] 其他未覆盖项仍保留：自选空状态、非自选详情入口、深色模式；V-06 输入控件描边对比度 1.27:1 的后续评估仍是独立改进项。D1/D2 收口不代表全产品无障碍覆盖完成。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — V-06 非文本控件边界对比度整改（待验证）
+
+- [x] 源码复核确认交易所选择器为 Material 3 OutlinedButton；主题此前将 outline 与 outlineVariant 同时映射到 #CBD5DC。
+- [x] 依据既有真机采样，边界色 #CBD5DC 对相邻容器底色 #E8EEF2 仅为 1.27:1，低于非文本控件边界 3:1 目标。
+- [x] 采用语义分层而非全局加深所有分隔线：新增 OutlineStrong = #6F8492，仅将 Material 3 outline 映射到该强边界色；outlineVariant 继续保留 Outline200 = #CBD5DC，避免装饰性细线整体变重。
+- [x] 静态计算：#6F8492 对 #E8EEF2 为 3.33:1，对白色为 3.90:1；超过 3:1 目标并留有一定余量。
+- [ ] 对当前 head 执行 Android CI、Supabase Database CI 与 instrumentation 全量回归。
+- [ ] 由 Muse 对准确 head 生成受保护 QA 双 APK；ChatGPT 独立核验 APK SHA-256。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对交易所选择器、未聚焦/聚焦输入框、错误态和弹窗内边界进行真机截图采样；确认实际边界颜色及对比度至少 3:1，且不出现过重描边、焦点/状态表达回归。
+- [ ] 在真机证据审阅通过前，V-06 仅标记为源码整改完成、设备验收待定，不宣称整体验收完成。
+- PR #4 保持 Draft/Open，不合并。

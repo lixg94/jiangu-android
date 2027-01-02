@@ -364,3 +364,15 @@
 - [x] ChatGPT 已独立读取并审阅 Doubao 完整 Markdown 报告，包含逐次 TTS 原文/时间、焦点框截图索引、滑动焦点顺序、DB 校验和环境恢复记录。报告链接：https://aka.doubaocdn.com/s/1UEqPfCk43；证据 ZIP：https://aka.doubaocdn.com/s/Q8erAxyBfl（SHA-256 `7dd77ec4cc350714227f416172c7150b012b1d44b449170026dbd1bd6d800efd`）。ZIP 未能逐文件展开，未声称独立检查其中每个原始文件；本轮未录屏。
 - [x] **D1/D2 真机阻断关闭。** 后续仅保留非本轮阻断项：自选空状态、非自选详情入口、深色模式未覆盖/未实现；V-06 描边对比度后续评估独立跟踪。
 - PR #4 继续 Draft/Open，不合并；本次无源码改动，只有验收文档更新。
+
+
+## 2027-01-02 — V-06 非文本控件边界对比度整改（待 CI/真机验收）
+
+- [x] 确认交易所选择器使用 OutlinedButton，其主题边界来自 Material 3 outline；原主题将 outline 与 outlineVariant 同时设为 #CBD5DC，相对 #E8EEF2 仅 1.27:1。
+- [x] 新增强交互边界 Token OutlineStrong = #6F8492，将 outline 指向强 Token；保留 outlineVariant = #CBD5DC 作为弱装饰线。
+- [x] 静态计算强边界色对 #E8EEF2 为 3.33:1，对白色为 3.90:1。
+- [ ] Android CI / Supabase Database CI / instrumentation 全绿。
+- [ ] Muse 对准确 head 执行受保护 qa-signing 出包；ChatGPT 独立核验 QA 主 APK 与 instrumentation APK 哈希。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 真机复测交易所选择器、OutlinedTextField 未聚焦/聚焦/错误态边界和整体视觉；提供采样色值、计算过程、截图及 TalkBack 回归结果。
+- [ ] ChatGPT 独立审阅证据后关闭 V-06；空状态、非自选详情、深色模式仍未覆盖/未实现。
+- PR #4 保持 Draft/Open，不合并。
