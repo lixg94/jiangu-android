@@ -307,3 +307,19 @@
 - [x] **V-06 关闭：** 源码显式边框修复、准确 head CI/QA 出包和 MI9 四态实测形成完整验收闭环。
 - [!] 证据边界：报告 Markdown 已完整读取并审阅；证据 ZIP（106 项，Doubao 给出的 SHA-256 `5ebe512f5d83235d497af0b553984a5bf63c473961e843794efc70766bf22e9a`）在当前读取通道无法展开，未逐文件独立复核原始 PNG、TTS/logcat、数据库快照和脚本。结论依据完整报告文本、PR 评论和报告内逐像素采样/逐步记录；不声称已独立验证 ZIP 内全部原始文件。未录屏；TalkBack 本轮完整回归 1 次，D1/D2 三连门禁已在 V-05 关闭，本轮未重复三次。
 - PR #4 继续 Draft/Open，不合并；其他未覆盖项（自选空状态、非自选详情入口、深色模式）不因 V-06 关闭而视为完成。
+
+
+## 2027-01-02 — V-07 自选空状态无障碍审计（源码整改，待 CI/真机验收）
+
+- [x] 源码审查：自选页状态分支为 loading → loadError → empty → populated；空状态只在 SQLite 加载结束、无错误且 entries 为空时显示，不与加载/错误状态混淆。
+- [x] 源码审查：空状态标题「还没有添加自选证券」和说明文案由共享 `:core:designsystem` 的 `EmptyState` 渲染；页面顶部另有「添加证券」主操作。
+- [x] 已发现语义缺口：空状态标题原先只是普通 Text，没有 heading 语义，TalkBack 用户无法按标题导航。
+- [x] ChatGPT 已为共享 `EmptyState` 标题添加 Compose `heading()` 语义；未把整个容器合并成单一朗读节点，保留标题/说明独立可读。
+- [x] instrumentation 扩展：空状态恢复显示后，验证标题存在 Heading 语义、说明文字可见、添加证券按钮可见且具备点击动作；原 Activity recreation 空状态持久性断言保留。
+- [ ] Muse：对最新 head 执行 Android CI（含 instrumentation）与 Supabase Database CI；报告首次失败、重跑及最终结果，不隐藏失败。
+- [ ] CI 通过后 Muse 对准确 head 生成受保护 QA 主 APK 与 instrumentation APK；ChatGPT 独立复算哈希并检查测试 fixture 未混入主包。
+- [ ] Doubao 使用准确 head QA 包，在 Xiaomi MI 9 / Android 10 / API 29 验证空状态真实 TalkBack 朗读与线性焦点顺序：添加证券按钮、空状态标题（heading）、说明；验证标题导航、双击添加、取消/保存返回，空状态转为有数据状态后焦点不丢失。
+- [ ] 真机视觉/无障碍：默认字体与 1.3x（必要时 1.5x）；确认标题/说明不裁切、按钮触控目标至少 48dp、底部导航不遮挡、滚动后焦点仍可见；记录截图、UI bounds、TTS 原文和焦点顺序。
+- [ ] QA 数据约束：只用隔离 QA 包；不得清空或重置已有 QA 数据。优先用独立 instrumentation fixture 创建/清理空列表测试前置条件；测试前后 SQL dump diff、integrity_check、foreign_key_check 必须报告；正式包不触碰。
+- [!] 当前仅完成源码与测试断言，不代表 CI、QA 制品或真机无障碍通过。V-07 保持 OPEN。
+- PR #4 保持 Draft/Open，不合并。
