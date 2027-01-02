@@ -1,6 +1,7 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -83,6 +84,11 @@ class MainNavigationTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
+        composeRule.onNodeWithText("还没有添加自选证券").fetchSemanticsNode().config.let { semantics ->
+            org.junit.Assert.assertTrue(semantics.contains(SemanticsProperties.Heading))
+        }
+        composeRule.onNodeWithText("添加证券").assertIsDisplayed().assertHasClickAction()
+        composeRule.onNodeWithText("添加证券后，可在此维护研究备注并持续跟踪。").assertIsDisplayed()
 
         composeRule.activityRule.scenario.recreate()
 
