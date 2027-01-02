@@ -149,6 +149,62 @@ class ScreeningTest {
         assertEquals("VALUE_TYPE_MISMATCH", result.conditions.single().reasonCode)
     }
 
+    @Test fun allAndAnyTruthTablesCoverEveryThreeValuedPair() {
+        val secondField = field.copy(id = "price.turnover_bps")
+        val fullCatalogue = mapOf(field.id to field, secondField.id to secondField)
+        val firstCondition = ScreeningCondition(
+            UUID.randomUUID(), field.id, ScreeningOperator.GT,
+            listOf(ScreeningValue.Number(BigDecimal("100")))
+        )
+        val secondCondition = ScreeningCondition(
+            UUID.randomUUID(), secondField.id, ScreeningOperator.GT,
+            listOf(ScreeningValue.Number(BigDecimal("100")))
+        )
+        fun observationFor(outcome: ScreeningOutcome): ScreeningObservedValue? = when (outcome) {
+            ScreeningOutcome.PASS -> observation(value = ScreeningValue.Number(BigDecimal("120")))
+            ScreeningOutcome.FAIL -> observation(value = ScreeningValue.Number(BigDecimal("80")))
+            ScreeningOutcome.UNKNOWN -> null
+        }
+        fun evaluate(
+            group: ScreeningGroupOperator,
+            first: ScreeningOutcome,
+            second: ScreeningOutcome
+        ) = ScreeningEvaluator.evaluate(
+            securityId,
+            definition(group, listOf(firstCondition, secondCondition)),
+            fullCatalogue,
+            buildMap {
+                observationFor(first)?.let { put(field.id, it) }
+                observationFor(second)?.let { put(secondField.id, it) }
+            }
+        ).outcome
+
+        val cases = listOf(
+            Triple(ScreeningOutcome.PASS, ScreeningOutcome.PASS, ScreeningOutcome.PASS to ScreeningOutcome.PASS),
+            Triple(ScreeningOutcome.PASS, ScreeningOutcome.FAIL, ScreeningOutcome.FAIL to ScreeningOutcome.PASS),
+            Triple(ScreeningOutcome.PASS, ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN to ScreeningOutcome.PASS),
+            Triple(ScreeningOutcome.FAIL, ScreeningOutcome.PASS, ScreeningOutcome.FAIL to ScreeningOutcome.PASS),
+            Triple(ScreeningOutcome.FAIL, ScreeningOutcome.FAIL, ScreeningOutcome.FAIL to ScreeningOutcome.FAIL),
+            Triple(ScreeningOutcome.FAIL, ScreeningOutcome.UNKNOWN, ScreeningOutcome.FAIL to ScreeningOutcome.UNKNOWN),
+            Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.PASS, ScreeningOutcome.UNKNOWN to ScreeningOutcome.PASS),
+            Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.FAIL, ScreeningOutcome.UNKNOWN to ScreeningOutcome.FAIL),
+            Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN to ScreeningOutcome.UNKNOWN)
+        )
+        cases.forEach { (first, second, expected) ->
+            assertEquals(expected.first, evaluate(ScreeningGroupOperator.ALL, first, second))
+            assertEquals(expected.second, evaluate(ScreeningGroupOperator.ANY, first, second))
+        }
+    }
+
+    @Test fun repeatedEvaluationOfSameSnapshotIsDeterministic() {
+        val condition = condition()
+        val rule = definition(ScreeningGroupOperator.ALL, listOf(condition))
+        val snapshot = mapOf(field.id to observation())
+        val first = ScreeningEvaluator.evaluate(securityId, rule, catalogue, snapshot)
+        val second = ScreeningEvaluator.evaluate(securityId, rule, catalogue, snapshot)
+        assertEquals(first, second)
+    }
+
     @Test fun malformedRuleFailsClosedAsUnknown() {
         val condition = condition(values = emptyList())
         val result = ScreeningEvaluator.evaluate(
