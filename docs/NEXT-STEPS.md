@@ -51,7 +51,7 @@
 
 ## P3 — product verticals
 - [x] Implement the local-first Watchlist MVP core in WATCHLIST-MVP.md: add/remove securities, notes, SQLite durability, tombstones and undo. Local CRUD passed focused QA-device regression; cloud sync, export/import expansion and recovery remain separate gates.
-- [ ] Capture screenshot-based visual QA for populated watchlist, security detail, validation-error and note-edit states; Pending-sync/conflict visuals remain blocked on authenticated sync UI.
+- [x] Complete screenshot-based visual QA for populated watchlist, security detail, validation-error and note-edit states; Pending-sync/conflict visuals remain blocked on authenticated sync UI.
 - [x] Add the initial securities-detail navigation shell from watchlist rows; CI #677 passed. Full security information and research-note integration remain pending.
 - [ ] Add screening rule builder with explanation.
 - [ ] Add strategy DSL and deterministic backtest engine.
@@ -221,5 +221,14 @@
 - [x] 首轮审查确认五个主入口标题、底部选中态、页面层级和缺失数据提示清晰；没有发现虚构行情。选股/策略仍明确处于建设中，页面留白较多但与当前未实现功能的产品状态一致，不以装饰性内容填充。
 - [x] 发现浅色背景下状态栏/导航栏系统图标为白色、对比度不足；已在 `MainActivity` 设置浅色系统栏图标（WindowCompat），修复提交 `2d331fc8ce1b01074e9cfe4efdca6c48e91a91c3`。
 - [x] Android CI #784（run `53291481530`，head `2c2598a4186ce2e63f6ae8bcff5aa872de67edd9`）与 Supabase Database CI #376（run `53291481536`）均 success；重新取回 artifact `18463875445` 并逐图复核，状态栏与导航栏系统图标已呈深色，首轮五主页面视觉验收完成。
-- [ ] 当前截图仅覆盖空自选状态和默认页面；自选有数据、证券详情、输入校验错误、备注编辑弹窗等状态仍需单独视觉检查。该任务作为下一轮重点，优先复用现有 SQLite instrumentation fixture，避免额外测试数据污染。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — 第二轮业务状态截图视觉验收收口
+- [x] 修复 Compose 弹窗截图取错 root 的问题：改用 `UiAutomation.takeScreenshot()` 捕获物理屏幕完整画面，确保弹窗、遮罩和底层 Activity 同时进入截图；提交 `4ffa73fb9efa92972354ce3b37b4d9ccd975b22f`。
+- [x] Android CI #798（run `53307280660`）success；instrumentation 113 tests、0 failures、0 errors、0 skipped。artifact `18469831665` 中四张目标截图均存在。
+- [x] ChatGPT 实际逐张查看 `watchlist-populated.png`、`security-detail.png`、`note-edit-dialog.png`、`watchlist-validation-error.png`：自选列表显示两条本地证券记录；详情页资料、行情未接入提示及研究备注层级正常；备注编辑弹窗真实显示标题、输入框、取消/保存操作；重复证券校验错误真实显示红色边框与“该证券已在自选列表中”提示。两种弹窗截图均包含实际屏幕键盘/遮罩状态，视觉状态验证通过。
+- [x] 同一 head 的 Supabase Database CI #390（run `53307280638`）success。
+- [x] 第二轮指定四种业务状态视觉验收完成；首轮五主页面视觉验收也已完成。
+- [ ] Pending-sync/冲突界面视觉验收等待真实认证与同步 UI，不构造虚假同步状态。
+- PR #4 保持 Draft/Open，不合并。
