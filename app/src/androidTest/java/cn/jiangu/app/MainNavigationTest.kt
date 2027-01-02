@@ -337,9 +337,9 @@ class MainNavigationTest {
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals(true, expandedDescription.startsWith("研究备注："))
             assertEquals(2_005, expandedDescription.length)
-            // The expanded 2,000-character note pushes the toggle below the
-            // fold; scroll it back into view before collapsing.
-            noteToggle.performScrollTo()
+            // The toggle is placed before the expandable body and must remain
+            // visible without test-driven scrolling after the 2,000-character expansion.
+            noteToggle.assertIsDisplayed()
             noteToggle.performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
                 noteToggle.fetchSemanticsNode()
