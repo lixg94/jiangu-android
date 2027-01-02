@@ -1,8 +1,6 @@
 package cn.jiangu.app
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
 import android.content.ContentValues
 import android.provider.MediaStore
@@ -14,7 +12,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -27,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import cn.jiangu.app.ui.JianguApp
 import cn.jiangu.app.data.watchlist.WatchlistDatabase
 import cn.jiangu.app.domain.model.Exchange
@@ -45,13 +43,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainNavigationTest {
 
-    private fun captureVisualState(name: String, rootIndex: Int = 0) {
-        // Dialogs are rendered in a separate Compose window/root. Capture that
-        // root explicitly for modal states instead of the underlying activity.
+    private fun captureVisualState(name: String) {
+        // Capture the physical display so modal Compose windows and their
+        // dimmed activity background are included in the same screenshot.
         // MediaStore survives the instrumentation uninstall that clears
         // app-specific external files, so CI can pull the screenshots after.
         composeRule.waitForIdle()
-        val bitmap = composeRule.onAllNodes(isRoot()).get(rootIndex).captureToImage().asAndroidBitmap()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val resolver = composeRule.activity.contentResolver
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         resolver.delete(
@@ -183,7 +181,7 @@ class MainNavigationTest {
             captureVisualState("security-detail")
             composeRule.onNodeWithTag("security_detail_edit_note").performClick()
             composeRule.onNodeWithTag("security_detail_note_input").assertIsDisplayed()
-            captureVisualState("note-edit-dialog", rootIndex = 1)
+            captureVisualState("note-edit-dialog")
             composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
             composeRule.onNodeWithTag("security_detail_note_input").performTextInput("详情页直接编辑后的备注")
             composeRule.onNodeWithTag("security_detail_note_save").performClick()
@@ -369,7 +367,7 @@ class MainNavigationTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
-            captureVisualState("watchlist-validation-error", rootIndex = 1)
+            captureVisualState("watchlist-validation-error")
             composeRule.onNodeWithText("取消").performClick()
 
             // The details action remains separately clickable; expanding the
