@@ -4,39 +4,245 @@
 - [x] Commit Gradle wrapper scripts, JAR and properties.
 - [x] Pin Gradle distribution checksum and validate wrapper in CI.
 - [x] Run unit tests, Android lint and Debug build on CI for the starter baseline.
-- [x] Confirm modular build and tests are green (GitHub Actions run #77; navigation changes await their own CI run).
-- [ ] Add dependency locking and dependency verification.
-- [ ] Add release build and emulator/instrumentation smoke test.
+- [x] Confirm modular build and tests are green (GitHub Actions run #109).
+- [x] Generate, structurally review, and commit the three module lockfiles and SHA-256 verification metadata on the dependency-governance branch.
+- [x] Remove dependency metadata generation from normal CI and enable strict dependency verification and strict lock mode; confirmed by clean CI run #132 on commit d2909f6.
+- [x] Add Release variant assembly to strict dependency-verification CI; GitHub Actions run #135 passed on commit bd190a7.
+- [x] Add Compose instrumentation coverage for the five primary tabs; integrated CI run #142 passed and compiled the instrumentation APK under strict dependency locking and verification.
+- [x] Add Android emulator execution of :app:connectedDebugAndroidTest to CI.
+- [x] Diagnose CI run #145: default AVD userdata required 7.3 GB while only 5.6 GB was available; cap emulator data partition at 2048M.
+- [x] Diagnose CI run #147: emulator 37.3.10 rejected -accel off without explicit TCG opt-in because the runner did not have accessible KVM.
+- [x] Add a KVM permission setup step and an explicit ANDROID_I_WANT_MY_TCG=yes fallback when KVM is unavailable; increase boot timeout to 900 seconds.
+- [x] Confirm CI run #155 boots the API 35 emulator, executes instrumentation, and uploads the report.
+- [x] Extend navigation instrumentation for Android Back, tab destination restoration, and Activity recreation. CI #157 and #158 passed.
+- [x] Expand domain quote-integrity tests with four edge cases. CI #168 passed the complete verification pipeline on the implementation baseline.
+- [x] Validate schema-v4 account binding and offline outbox isolation; Android CI #195 passed on `c56e3dd`.
+- [x] Validate account-scoped conflict read/resolve APIs and five conflict repository instrumentation tests; Android CI #196 passed on `fecb9a0`.
+- [x] Validate the explicit conflict-review Compose screen and confirmation-flow instrumentation test. Android CI #203 passed all 27 instrumentation tests (0 failures, 0 errors, 0 skipped), including conflict review, navigation, database, and process-restoration checks.
+- [x] Add app-layer Supabase wire DTO mapping and serialization contract tests (9 cases); Android CI #219 passed `:app:testDebugUnitTest`, lint/build/release assembly, and emulator instrumentation.
+- [x] Capture and inspect actual API 35 emulator screenshots across all five primary screens; Android CI #784 passed and the post-fix status/navigation system-bar icon contrast was visually confirmed from artifact `18463875445`.
 
 ## P1 — shared foundations
 - [x] Extract :core:domain as a pure Kotlin module.
 - [x] Extract :core:designsystem with theme, tokens and shared components.
 - [x] Add typed Navigation Compose routes for the five primary tabs and security detail.
 - [x] Preserve tab back stacks with save/restore state and single-top navigation.
-- [ ] Add Compose screenshot/previews and accessibility tests; preview exists but visual acceptance requires screenshot-based review.
-- [ ] Add architecture tests preventing UI-to-data-source coupling.
-- [ ] Review navigation behavior on device, including process recreation and Android back behavior.
+- [x] Add CI architecture boundary validation for current source-import boundaries and exact direct Gradle project dependency allowlist.
+- [x] Verify Android Back, tab destination restoration, Activity recreation, and true OS process-death/task restoration on API 35 emulator.
+- [ ] Add Compose screenshot/previews; visual acceptance still requires screenshot-based review.
 
-## P2 — data foundation
+## P2 — local data and cloud foundation
 - [x] Define quote integrity contract and deterministic structural checks.
-- [x] Evaluate candidate market-data providers and document access/usage constraints in [DATA-SOURCE-EVALUATION.md](DATA-SOURCE-EVALUATION.md).
-- [ ] Confirm the user's authorized provider account, exact endpoint permissions, usage scope and current terms before selecting a production source.
+- [x] Define local-first, multi-device cloud-sync architecture in CLOUD-SYNC.md.
+- [x] Promote cloud sync to the product baseline; offline and signed-out use remain supported.
+- [x] Extend WATCHLIST-MVP.md with durable outbox, tombstones, conflict handling and two-device acceptance criteria.
+- [x] Add initial Supabase watchlist SQL migration with per-user RLS policies and revision trigger.
+- [x] Add 22 pgTAP assertions for cross-user isolation, idempotent mutation receipts, revision conflicts, tombstones and private cursor feed.
+- [x] Add Supabase CLI project config and dedicated reproducible local database CI workflow; Supabase Database CI #24 passed fresh local stack startup, all three migrations, all 22 pgTAP assertions, and clean shutdown.
+- [x] Finalize provider-neutral domain records, local persistence, account-scoped outbox and atomic durable pull-page application.
+- [x] Add typed Supabase wire DTO/serializer adapter and contract tests (9 cases). Explicit snake_case mapping, strict unknown-field rejection, account ownership checks and pull-envelope consistency checks are covered; Android CI #219 passed. This is a wire adapter only: no network transport or cloud project connection exists yet.
+- [x] Define provider-neutral email OTP/session contracts and fail-closed workspace-account guard; add pure Kotlin tests for matching, mismatched, restored and unbound workspace cases. This is domain policy only, not a live Auth implementation.
+- [ ] Implement the Supabase Auth adapter, secure Android session persistence and deep-link/OTP verification against a selected stable SDK version.
+- [ ] Implement WorkManager-based idempotent push/pull sync, server cursor, retries, tombstones and conflict recovery.
+- [ ] Verify two-device convergence, offline edits, retry-after-timeout, sign-out and restore behavior.
+- [ ] Add secrets scanning and confirm no service-role key/database password enters APK, repository or CI artifacts.
 - [ ] Security master schema and import/update pipeline.
-- [ ] Define provider-neutral quote source contract only after the source rights and field semantics are verified.
-- [ ] Build provider adapter only after authorization, availability, data-contract, quality and security gates pass.
-- [ ] Fixture-based tests for stale, missing, delayed, out-of-order and malformed quotes.
-- [ ] Room database only after schema/version/backup/integrity design is approved.
+- [ ] Decide whether/when a personal market-data source is useful; no provider integration is required for the offline watchlist MVP.
 
 ## P3 — product verticals
-- [ ] Market overview with explicit source/freshness/quality state; no fabricated quotes.
-- [ ] Screening rule builder with explanation.
-- [ ] Security overview and chart contracts.
-- [ ] Strategy DSL and deterministic backtest engine.
-- [ ] Watchlist groups, notes and research timeline.
+- [x] Implement the local-first Watchlist MVP core in WATCHLIST-MVP.md: add/remove securities, notes, SQLite durability, tombstones and undo. Local CRUD passed focused QA-device regression; cloud sync, export/import expansion and recovery remain separate gates.
+- [x] Complete screenshot-based visual QA for populated watchlist, security detail, validation-error and note-edit states; Pending-sync/conflict visuals remain blocked on authenticated sync UI.
+- [x] Add the initial securities-detail navigation shell from watchlist rows; CI #677 passed. Full security information and research-note integration remain pending.
+- [ ] Implement the provider-neutral screening domain model, typed validation and deterministic PASS/FAIL/UNKNOWN evaluator per SCREENING-MVP.md; add exhaustive unit tests.
+- [ ] Build the screening rule editor against real domain objects; keep Run disabled until a verified data source and snapshot are available.
+- [ ] Add strategy DSL and deterministic backtest engine.
+- [ ] Add market overview with explicit source/freshness/quality state; no fabricated quotes.
+
+## P0 — cloud account isolation gate
+- [x] Implement a persisted single-account binding for the device-local workspace (SQLite schema v4).
+- [x] Keep first-time local data unclaimed until explicit adoption confirmation; claim workspace and existing outbox rows atomically.
+- [x] Add account ownership to outbox rows; scope pending reads, acknowledgements and retry updates to the bound account.
+- [x] Add account-scoped conflict snapshot reads and explicit KEEP_LOCAL / ACCEPT_REMOTE resolution with stale-local and latest-remote-revision guards; Android CI #196 passed.
+- [ ] Complete fail-closed coverage for future push transport and auth/session lifecycle; pull, cursor, acknowledgement and conflict read/resolve paths validate the persisted binding.
+- [x] Pass instrumentation coverage for v3 migration, first-link confirmation, sign-out/offline edits, cross-account rejection and local-data preservation (Android CI #195 passed on `c56e3dd`).
+- [x] Pass the conflict read/compare/resolve instrumentation suite (Android CI #196 passed on `fecb9a0`).
+- [x] Pass the conflict-resolution screen confirmation-flow instrumentation test (Android CI #203: 27/27 passed); the UI is not yet connected to an authenticated account/session.
+- [x] Keep automatic upload/download and WorkManager scheduling disabled until auth/session and conflict lifecycle gates are complete.
 
 ## Current execution order
-1. Verify the typed navigation changes with CI and device-level back navigation/process-restoration checks.
-2. Complete design-system visual QA and accessibility checks using actual screenshots.
-3. Add dependency locking/verification and architecture tests.
-4. Close provider authorization and account-permission questions; do not assume free real-time access.
-5. Begin the first market-data vertical only with a verified source and contract.
+1. Accept Supabase Database CI #24 as the local database baseline: all three migrations replayed and all 22 pgTAP assertions passed.
+2. Complete the Supabase wire DTO/serializer adapter and its 9 contract tests; Android CI #219 passed, including `:app:testDebugUnitTest`.
+3. Complete the Supabase Auth adapter and secure Android session lifecycle on a stable SDK version. The provider-neutral OTP/session contracts and workspace account guard are now implemented; pure Kotlin tests are added, pending CI. A real Supabase project is still required for live authentication acceptance.
+4. Wire the conflict screen to account-scoped repository state only after authentication/session lifecycle is implemented; never invent an account identity or expose conflicts across accounts.
+5. Implement WorkManager push/pull, idempotent retries and explicit conflict recovery; validate two-device convergence, offline edits and process-death behavior.
+6. Complete visual QA for watchlist and conflict states.
+7. Add security detail and research notes, then extend cloud sync to those stable domain contracts.
+8. Consider personal market-data integration only after the offline research workflow is usable; do not block watchlist development on a provider.
+9. Independently review direct dependency provenance and the checksum-only verification limitation (verify-signatures=false).
+
+
+## 2027-01-01 — Watchlist local CRUD
+- Implemented Compose flows for add security, edit research note, confirm removal and undo removal.
+- AppContainer now exposes narrow operations backed by the existing transactional SQLite/outbox implementation; no direct SQL is performed by UI.
+- Added instrumentation coverage for add → edit → remove → undo using the real database.
+- Pending: CI result and focused QA-device test. Cloud sync remains disabled until Auth/session and account-isolation gates are complete.
+
+
+## 2027-01-01 — 本地自选 CRUD 真机验收收口
+- [x] QA 双 APK 对应 head `1e3d5ca0dd49ae5de1b734b6741c27b7494b879b`；Android CI `53063849442`、Supabase Database CI `53063849464`、受保护 QA workflow `53065075978` 均成功。
+- [x] Doubao Xiaomi MI 9 / Android 10 真机定向验证添加、备注编辑与跨页面保留、删除、同 UUID 撤销、强杀冷启动持久化及重复/非法输入错误提示；报告结论 PASS（PR 评论 `8270048943`）。
+- [x] 正式包隔离边界经报告核对，未触碰 `cn.jiangu.app` 及生产数据。
+- [ ] 后续补充真机中文输入与 2,000 字备注边界检查；继续完成页面截图视觉验收。
+- [ ] 再进入证券详情页/研究工作流；云同步仍后置，未接入真实 Auth/网络传输，不启用后台同步。
+
+
+## 2027-01-01 — 自选到证券详情导航最小闭环
+- [x] 自选证券卡片支持点击，并通过稳定的交易所限定 `securityId` 进入详情路由。
+- [x] 详情页明确展示证券标识与“行情未接入”，不展示虚构价格。
+- [x] 真实 SQLite instrumentation 覆盖正确详情标识与返回列表。
+- [x] 修复 DTO 映射后 Android CI #677（run `53080088379`）与 Supabase Database CI #284（run `53080088343`）均成功；对应 head `53424c87422d96cd73380cb93095af36abbc421c`。
+- [ ] 生成该 head 的受保护 QA 双 APK，并安排 Doubao 真机回归；当前 PR CI 不生成 QA 签名包。
+- [ ] 完成详情页真实资料/研究内容、页面截图视觉验收；行情源尚未接入。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 自选 → 证券详情导航真机验收收口
+- [x] 受保护 QA workflow run #679（`53083236371`）在冻结 head `ba6f2977933048a321b06e98c44960f89cc14e0b` 构建 QA 双 APK；verify 与 qa-signing 均成功。
+- [x] Doubao Xiaomi MI 9 / Android 10 / API 29 真机回归 PASS：点击 `SSE:666001`、`SZSE:000858`、`SSE:600000` 均显示正确详情标识；无虚构行情；重复进入/返回及强杀冷启动后复测通过；SQLite 完整性正常，无应用 fatal。
+- [x] QA/正式包隔离经报告核对，未触碰正式包及生产数据。报告与证据见 PR 评论 `8272615134`。
+- [x] 自选 → 证券详情导航最小闭环真机验收通过；不等于详情资料/研究功能、视觉验收或 PR 整体验收通过。
+- [ ] 后续实现详情页真实证券基础资料与研究内容；不得伪造行情，行情源仍未接入。
+- [ ] 完成主要页面截图视觉验收；补验真机中文输入及 2,000 字备注边界。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 证券详情页第一阶段：本地资料与研究备注
+- [x] 详情路由从当前本地自选快照按稳定 `securityId` 绑定证券资料。
+- [x] 展示本地证券名称、代码、交易所、板块和个人研究备注；不匹配自选记录时提供明确空状态。
+- [x] 行情区域明确缺失状态，不展示虚构价格、涨跌幅或成交数据。
+- [x] 增加真实 SQLite instrumentation 断言，覆盖详情资料/备注展示及返回。
+- [ ] 等待本轮 Android CI 与 Supabase Database CI；通过后再生成QA双APK并安排真机回归。
+- [ ] 后续评估详情页研究备注编辑入口（复用现有事务/outbox路径）、资料更新时间/来源字段；不得将手工录入信息伪装成权威证券主数据。
+- [ ] 视觉验收、行情接入仍是独立未完成项。
+
+
+## 2027-01-01 — 证券详情页第一阶段 CI 通过，等待真机验收
+- [x] 最新 head `c62e32500467cb8e761aa8f19ea35638afb6be69` 的 Android CI run `53088247429` verify success。
+- [x] 同一 head 的 Supabase Database CI run `53088247430` database success。
+- [x] 修复详情标识测试断言与实际带前缀文案不一致的问题；修复只涉及 instrumentation 测试，不改变生产页面实现。
+- [ ] 为准确 head `c62e32500467cb8e761aa8f19ea35638afb6be69` 生成受保护 QA 主 APK + instrumentation APK，核对 artifact、SHA-256、包名与构建 head。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 上验证本地证券名称、代码、交易所、板块、个人研究备注、空状态、行情未接入提示、返回与冷启动；只操作 QA 包。
+- [ ] 真机通过后由 ChatGPT独立审阅报告，记录验收边界，再推进详情研究交互。
+- PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 — QA 双 APK 独立核验完成，等待真机回归
+- [x] workflow_dispatch run `53092435828` 对准确 head `789ac4beb2aec3db8174b1bccc24db1a5a2aa122` 出包，verify/qa-signing success。
+- [x] 主 APK artifact `18383625161` 下载解包后 SHA-256 独立核验通过：`15a7d8e46f4ae287afff0330cdde8a000c55c400188a8be9baa5a7d8ea5ab7cd`。
+- [x] instrumentation APK artifact `18382029323` 下载解包后 SHA-256 独立核验通过：`79bfdba4364548b36a644f8c52824e1f6b1aac31469c48f83c1633bb79853d8b`。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 使用以上确切 APK，回归详情资料、研究备注/空状态、行情未接入提示、返回/重复进入和强杀冷启动；只操作 QA 包。
+- [ ] ChatGPT 独立审阅真机报告后关闭详情页第一阶段验收门。
+- PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-01 — 证券详情页第一阶段真机验收收口
+- [x] QA双APK对应 app代码head `789ac4beb2aec3db8174b1bccc24db1a5a2aa122`；QA run `53092435828` verify/qa-signing success，两个APK哈希经ChatGPT独立下载解包核验，Doubao安装后回读一致。
+- [x] Doubao Xiaomi MI 9 / Android 10 / API 29 回归报告逐项PASS：证券本地资料、沪深交易所标识、板块空状态、备注展示/编辑后持久化、无备注空状态、行情未接入且无虚构行情、4轮导航、强杀冷启动恢复、SQLite完整性及正式包隔离。
+- [x] ChatGPT独立审阅报告文本和证据索引，确认证券详情页第一阶段定向真机回归 PASS。报告/证据见PR评论 `8274116687`；完工报告 https://aka.doubaocdn.com/s/aaqomePbLG；证据ZIP https://aka.doubaocdn.com/s/1D8LrqM9Uc（SHA-256 `8af946f15a0a35b989d33f29fb3f9e7e59eb13d3af7e61cdf7d05dc861423c8d`）。证据ZIP未能通过当前读取通道展开，未声称逐文件独立复核。
+- [ ] 下一阶段：评估并实现详情页研究备注编辑入口，复用现有SQLite事务/outbox操作；补充自动化测试、CI、QA双APK及真机回归。
+- [ ] 主要页面视觉截图验收仍未完成；真实行情和权威证券资料服务未接入。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段
+- [x] 详情页增加备注编辑入口、编辑弹窗、2000字校验、保存中/失败反馈。
+- [x] 通过既有 `onUpdateWatchlistNote` → `AppContainer.updateWatchlistNote` 写入，复用SQLite事务和durable outbox，不创建第二套写入机制。
+- [x] instrumentation 测试覆盖真实SQLite记录的详情页编辑、返回自选页同步显示和Activity重建后的持久化。
+- [ ] 等待最新head `cdf04309f97076dbfe2c47ef8c0f8979c11bbce2` 的Android CI和Supabase Database CI通过；如失败由ChatGPT直接定位修复。
+- [ ] CI通过后生成QA双APK、独立核验哈希，再安排Doubao真机回归；在真机回归通过前不关闭阶段门禁。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段：CI 通过，等待 QA
+- [x] 详情页备注编辑入口、2000字限制、保存中/失败反馈已实现，复用既有 SQLite transaction + durable outbox 写入路径。
+- [x] 真实 SQLite instrumentation 覆盖详情编辑 → 自选页同步 → Activity 重建后持久化。
+- [x] 修复 Compose 测试清空文本 API（`performTextClearance`）及异步保存测试竞态。
+- [x] 当前 head `a7d4030ed53019c72475d6e253787b1460ab974e` 的 Android CI run `53099694050` verify success、Supabase Database CI run `53099694082` database success。
+- [ ] Muse 对准确 head 执行受保护 QA 双 APK workflow_dispatch；核验两个 APK 的 artifact、SHA-256、包名和有效期。
+- [ ] ChatGPT 独立核验制品后，Doubao 在 Xiaomi MI 9 / Android 10 / API 29 完成详情页备注新增/修改/取消/空备注/字数边界/保存失败反馈、返回列表同步、冷启动持久化及正式包隔离回归。
+- [ ] ChatGPT 独立审阅真机报告并记录验收结论；在此之前不关闭阶段门禁。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段：QA 双 APK 已核验，等待真机回归
+- [x] 当前冻结 head `b5a14d3c3c8879823a3139e45f09800d5aa578ea` 的 Android CI run `53101570877` 与 Supabase Database CI run `53101570830` 均 success。
+- [x] 受保护 QA workflow_dispatch run `53103437144` 对准确 head 出包，verify/qa-signing 均 success。
+- [x] 主 APK artifact `18387662813` 下载解包后由 ChatGPT 独立核验 SHA-256：`a7f999f4d9b700bf6c3ed1b4229c4b410682769d686c0859299c392c18e293f1`。
+- [x] instrumentation APK artifact `18387548426` 下载解包后由 ChatGPT 独立核验 SHA-256：`d62871f1e9ac7fafbe5a5a5526eb5f2aaacc7deac891f209652f10dcb5343855`。
+- [ ] Doubao 按 PR 评论 `8275621905` 在 Xiaomi MI 9 / Android 10 / API 29 完成详情页备注编辑真机回归；只使用 QA 包，不触碰正式包及生产数据。
+- [ ] ChatGPT 独立审阅 Doubao 报告和证据，之后再决定是否关闭第二阶段验收门。
+- QA artifacts 预计于 2027-01-15 到期。PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 详情页研究备注编辑第二阶段真机验收收口
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 使用准确 head `b5a14d3c3c8879823a3139e45f09800d5aa578ea` 的 QA 双 APK 完成第二阶段定向真机回归；报告见 PR 评论 `8275945559`。
+- [x] 详情备注回显、修改保存、详情/自选同步、清空备注、非自选隐藏编辑入口、2,000 字保存、2,001 字保存拒绝、强杀冷启动持久化均通过。
+- [x] SQLite 完整性检查各阶段均 ok；无应用 FATAL/AndroidRuntime/ANR；正式包与正式数据隔离通过报告核对。
+- [x] ChatGPT 审阅报告全文、证据索引和对应实现源码，确认第二阶段真机定向验收 PASS。报告及 ZIP 哈希、审阅边界已记录于 `docs/WATCHLIST-MVP.md`。ZIP 原始内容未能通过当前读取通道展开，未声称逐文件独立检查。
+- [ ] 后续可改善备注编辑体验：将输入框直接限制为 2,000 字，而非允许输入第 2,001 字后在保存时拒绝；不影响本阶段验收结论。
+- [ ] 行情接入、云同步、视觉验收仍是独立工作项；本阶段通过不代表 PR 整体验收。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-01 — 研究备注输入上限体验修正
+- [x] 自选页与证券详情页备注编辑框均在输入时即时限制为 2,000 个字符，保存层校验仍保留。
+- [x] 两处真实 Android instrumentation 均覆盖粘贴 2,001 字并断言 `EditableText` 实际值为 2,000 字。
+- [x] 修正两轮 CI 测试问题：语义断言改为读取 `SemanticsProperties.EditableText`；长文本边界测试结束后取消编辑，避免影响后续列表可见性断言。生产代码未因 CI 失败而回退。
+- [x] head `fe45086148bc21f1f8bf3b9a58e8f385ea8241f0` 的 Android CI `53112453532` 与 Supabase Database CI `53112453859` 均 success。
+- [ ] 为最终文档 head 生成受保护 QA 双 APK，ChatGPT 独立核验制品哈希后安排 Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对两个编辑入口的 2,000 字即时截断做定向真机回归；只使用 QA 包。
+- PR #4 继续 Draft/Open，不合并。
+
+
+
+## 2027-01-01 — 研究备注 2,000 字即时输入上限真机验收收口
+
+- [x] 最终 head `f9d07bac4ad221e688fef514c63c96d485b2ad96` 的 Android CI `53113782469`、Supabase Database CI `53113782471` 均 success。
+- [x] QA workflow_dispatch `53114572019` 对准确 head 出包，verify/qa-signing 均 success；主 APK artifact `18392540594` SHA-256 `1d30505535bf28837e491b0214e4b0f4239f7d45545ff760d0a20e3763ce46a1`，instrumentation APK artifact `18391258780` SHA-256 `2ccc67e6975ab9561ae737411c1c5112bee4a4c91b6bcbc1c10db40b795c627f`，均经 ChatGPT 下载解包独立复算。
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 使用准确 QA 双 APK 完成定向回归：自选页与详情页两个入口输入 2,001 字均即时截断为 2,000 字；2,000 字保存回读、短备注修改、双向同步、清空、重新进入及强杀冷启动持久化通过。
+- [x] SQLite 各阶段 integrity_check=ok；报告中的 FATAL EXCEPTION、E AndroidRuntime、ANR in 均为 0；正式包 `cn.jiangu.app` 未启动/卸载/清数据/修改。
+- [x] ChatGPT 已审阅 Doubao 完工报告及证据索引，确认本项定向真机验收 PASS；报告见 PR 评论 `8277917662`。证据 ZIP 未能通过当前读取通道展开，未声称逐文件独立复核。
+- [!] QA 数据披露：测试过程中因自动化定位偏差，通过 QA UI 清空了 `SZSE:000001` 原 QA 备注 `QA恢复校验-银行样例B`；另将 `SSE:600000` QA 备注替换为 2,000 个 A。仅为 QA 数据变化，未触碰正式包/生产数据，未直接修改数据库文件。
+- [ ] 下一步转入主要页面截图视觉验收；真实行情、云同步仍为独立未完成项。
+- PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — 五个主页面首轮截图审查
+- [x] Android CI #782（run `53289938078`，head `6dffd6094ea155fe5c1e6362cde647095bc5beef`）与 Supabase Database CI #374 均 success；qa-signing 按普通 PR CI 预期 skipped。
+- [x] 从 instrumentation artifact `18463410805` 取回并检查五个真实 API 35 模拟器截图：行情、选股、策略、自选、我的；进程恢复前后截图也成功生成。
+- [x] 首轮审查确认五个主入口标题、底部选中态、页面层级和缺失数据提示清晰；没有发现虚构行情。选股/策略仍明确处于建设中，页面留白较多但与当前未实现功能的产品状态一致，不以装饰性内容填充。
+- [x] 发现浅色背景下状态栏/导航栏系统图标为白色、对比度不足；已在 `MainActivity` 设置浅色系统栏图标（WindowCompat），修复提交 `2d331fc8ce1b01074e9cfe4efdca6c48e91a91c3`。
+- [x] Android CI #784（run `53291481530`，head `2c2598a4186ce2e63f6ae8bcff5aa872de67edd9`）与 Supabase Database CI #376（run `53291481536`）均 success；重新取回 artifact `18463875445` 并逐图复核，状态栏与导航栏系统图标已呈深色，首轮五主页面视觉验收完成。
+- PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — 第二轮业务状态截图视觉验收收口
+- [x] 修复 Compose 弹窗截图取错 root 的问题：改用 `UiAutomation.takeScreenshot()` 捕获物理屏幕完整画面，确保弹窗、遮罩和底层 Activity 同时进入截图；提交 `4ffa73fb9efa92972354ce3b37b4d9ccd975b22f`。
+- [x] Android CI #798（run `53307280660`）success；instrumentation 113 tests、0 failures、0 errors、0 skipped。artifact `18469831665` 中四张目标截图均存在。
+- [x] ChatGPT 实际逐张查看 `watchlist-populated.png`、`security-detail.png`、`note-edit-dialog.png`、`watchlist-validation-error.png`：自选列表显示两条本地证券记录；详情页资料、行情未接入提示及研究备注层级正常；备注编辑弹窗真实显示标题、输入框、取消/保存操作；重复证券校验错误真实显示红色边框与“该证券已在自选列表中”提示。两种弹窗截图均包含实际屏幕键盘/遮罩状态，视觉状态验证通过。
+- [x] 同一 head 的 Supabase Database CI #390（run `53307280638`）success。
+- [x] 第二轮指定四种业务状态视觉验收完成；首轮五主页面视觉验收也已完成。
+- [ ] Pending-sync/冲突界面视觉验收等待真实认证与同步 UI，不构造虚假同步状态。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — 选股 MVP 规则模型基线
+- [x] 新增 `docs/SCREENING-MVP.md`，明确第一版选股规则的字段/类型/操作符约束、ALL/ANY 组合语义、PASS/FAIL/UNKNOWN 三态结果、可解释性、版本化与数据源启用门槛。
+- [x] 明确选股 Run 在真实行情/财务数据源、字段定义、单位、时间戳、质量与覆盖率通过验收前保持禁用；不使用假数据或硬编码结果。
+- [x] 将下一阶段执行顺序调整为先实现纯 Kotlin domain model、验证和确定性 evaluator，再实现规则编辑 UI；真实数据源接入独立验收。
+- [x] 已实现纯 Kotlin 选股规则模型、字段类型/操作符校验、阈值数量与 BETWEEN 区间校验、ALL/ANY 三态求值及缺失/过期/无效/单位不匹配处理；未引入 Android、Compose、数据库或网络依赖。
+- [x] 追加类型不兼容操作符、IN/NOT_IN 重复集合项、观察值类型不匹配的拒绝/UNKNOWN 测试；当前模型测试已纳入 Android CI。
+- [x] Android CI #804（run `53309205416`）与 Supabase Database CI #396（run `53309205380`）均 success；对应 PR head `6ee15c9ed22ec3432040bcf8fb41b4480769851c`。
+- [x] 补齐 ALL/ANY 两条件九种 PASS/FAIL/UNKNOWN 组合真值表，并增加相同规则与数据快照重复求值结果一致性测试。
+- [x] Android CI #808（run `53313129094`，PR head `294cc8f25c2a00277552124b58b6a281eea96259`）success；Supabase Database CI #400（run `53313129075`）success。此前 #807 因新增真值表测试断言失败，已定位并修正测试期望，最终 #808 全绿。
+- [ ] 下一步补齐结果元数据/确定性合同和规则序列化/反序列化测试；之后才进入本地规则持久化与编辑 UI。
+- PR #4 保持 Draft/Open，不合并。

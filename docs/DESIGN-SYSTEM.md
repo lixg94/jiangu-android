@@ -11,6 +11,7 @@ Reusable Compose tokens and components live in `:core:designsystem`. Feature scr
 - Phone page gutter: 20dp.
 - Shape scale: 6 / 10 / 14 / 18 / 24dp.
 - Background: cool near-white; surfaces: white with restrained separation.
+- Control boundaries: use the stronger outline token (#6F8492) for outlined interactive controls; reserve outlineVariant (#CBD5DC) for low-emphasis decorative separators. The stronger outline is at least 3:1 against the current light surface/container backgrounds.
 - Primary: deep navy; secondary accent: restrained teal.
 - Positive / negative: semantic green / red, always paired with signed text or another non-color cue.
 - Delayed / stale: amber; missing / invalid: red-neutral warning. Never render missing data as zero or success.
@@ -42,12 +43,11 @@ Components must remain data-neutral: they render values and states supplied by f
 Five stable primary destinations: 行情 / 选股 / 策略 / 自选 / 我的.
 Individual security analysis is a contextual destination opened from lists/search, not a sixth primary tab.
 
-## Accessibility
-- Minimum touch target 48dp.
-- Support font scaling.
-- Contrast must meet WCAG AA for normal text where practical.
+## Usability baseline
+- Keep interactive controls comfortably tappable.
+- Support system font scaling without clipping key content.
+- Use readable text/background combinations.
 - Never communicate quote quality or movement by color alone.
-- Provide content descriptions for icon-only controls and accessible state labels.
 
 ## Screen rules
 - Market: overview, breadth, sectors, source freshness.

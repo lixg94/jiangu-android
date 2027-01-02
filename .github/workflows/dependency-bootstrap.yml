@@ -1,0 +1,93 @@
+name: Temporary Dependency Metadata Bootstrap
+
+on:
+  push:
+    branches: [integration/foundations-ci]
+    paths:
+      - "build.gradle.kts"
+      - "app/build.gradle.kts"
+      - "core/domain/build.gradle.kts"
+      - "core/designsystem/build.gradle.kts"
+      - ".github/workflows/dependency-bootstrap.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      - name: Diagnose AndroidX Lifecycle dependency selection
+        run: |
+          set +e
+          for configuration in debugCompileClasspath debugRuntimeClasspath debugAndroidTestCompileClasspath debugAndroidTestRuntimeClasspath; do
+            for dependency in lifecycle-process lifecycle-runtime-compose lifecycle-viewmodel-compose; do
+              echo "===== $configuration / $dependency ====="
+              ./gradlew --no-daemon --console=plain --dependency-verification=off :app:dependencyInsight --configuration "$configuration" --dependency "$dependency"
+              echo "===== end $configuration / $dependency ====="
+            done
+          done
+
+      # This command writes candidate metadata only in the ephemeral runner.
+      # It does not commit or publish any lock/checksum changes. The regular
+      # Android CI remains unchanged and continues to enforce strict verification.
+      - name: Generate candidate locks and SHA-256 verification metadata
+        id: generate
+        run: |
+          ./gradlew --no-daemon \
+            --write-locks \
+            --write-verification-metadata sha256 \
+            :core:domain:test \
+            :core:designsystem:assembleDebug \
+            :app:testQaUnitTest \
+            :app:lintDebug \
+            :app:assembleDebug \
+            :app:assembleRelease \
+            :app:assembleQaAndroidTest
+
+      - name: Validate generated candidate metadata
+        if: steps.generate.outcome == 'success'
+        run: python3 .github/scripts/validate_dependency_metadata.py
+
+      - name: Upload candidate dependency metadata
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dependency-metadata-candidates
+          path: |
+            app/gradle.lockfile
+            core/domain/gradle.lockfile
+            core/designsystem/gradle.lockfile
+            gradle/verification-metadata.xml
+            app/build/reports/
+          if-no-files-found: warn
+          retention-days: 7
