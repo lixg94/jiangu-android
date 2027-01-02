@@ -2,11 +2,8 @@ package cn.jiangu.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,19 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -145,7 +135,6 @@ fun WatchlistScreen(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    val accessibilityView = LocalView.current
     var showAddDialog by remember { mutableStateOf(false) }
     var newSymbol by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
@@ -161,9 +150,6 @@ fun WatchlistScreen(
     var noteDialogError by remember { mutableStateOf<String?>(null) }
     var removeDialogError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(addDialogError) {
-        addDialogError?.let(accessibilityView::announceForAccessibility)
-    }
 
     fun runAction(
         action: () -> Unit,
@@ -200,7 +186,7 @@ fun WatchlistScreen(
             Text(
                 it,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("watchlist_action_error").semantics { liveRegion = LiveRegionMode.Polite }
+                modifier = Modifier.testTag("watchlist_action_error")
             )
         }
         recentlyRemoved?.let { removed ->
@@ -237,25 +223,6 @@ fun WatchlistScreen(
                 SectionHeader("我的自选", supportingText = "共 ${entries.size} 只证券 · 数据来自本地数据库")
                 entries.forEach { entry ->
                     val noteExpanded = entry.id in expandedNoteIds
-                    val noteToggleFocusRequester = remember(entry.id) { FocusRequester() }
-                    val noteToggleBringIntoViewRequester = remember(entry.id) { BringIntoViewRequester() }
-                    var noteExpansionInitialized by remember(entry.id) { mutableStateOf(false) }
-                    LaunchedEffect(noteExpanded) {
-                        if (noteExpansionInitialized) {
-                            // Keep the toggle above the note body (see layout below), so expanding
-                            // a long note does not move the focused control out of the viewport.
-                            noteToggleBringIntoViewRequester.bringIntoView()
-                            noteToggleFocusRequester.requestFocus()
-                            // Let TalkBack finish announcing the newly exposed note semantics
-                            // before sending the state announcement, which otherwise gets cut off.
-                            kotlinx.coroutines.delay(700)
-                            accessibilityView.announceForAccessibility(
-                                if (noteExpanded) "研究备注已展开" else "研究备注已收起"
-                            )
-                        } else {
-                            noteExpansionInitialized = true
-                        }
-                    }
                     Card(modifier = Modifier.fillMaxWidth().testTag("watchlist_card_${entry.symbol}")) {
                         Column(Modifier.padding(16.dp)) {
                             Column(
@@ -281,20 +248,13 @@ fun WatchlistScreen(
                             if (entry.note.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
                                 if (entry.note.length > 80) {
-                                    // Keep the control before the expandable body. Its position
-                                    // stays stable when 2,000 characters are revealed, allowing
-                                    // TalkBack linear focus to remain on the toggle.
+                                    // Keep the control before the expandable body so its
+                                    // position stays stable when a long note is revealed.
                                     TextButton(
                                         onClick = {
                                             expandedNoteIds = if (noteExpanded) expandedNoteIds - entry.id else expandedNoteIds + entry.id
                                         },
-                                        modifier = Modifier
-                                            .bringIntoViewRequester(noteToggleBringIntoViewRequester)
-                                            .focusRequester(noteToggleFocusRequester)
-                                            .semantics {
-                                                stateDescription = if (noteExpanded) "备注已展开" else "备注已收起"
-                                            }
-                                            .testTag("watchlist_note_expand_${entry.symbol}")
+                                        modifier = Modifier.testTag("watchlist_note_expand_${entry.symbol}")
                                     ) { Text(if (noteExpanded) "收起备注" else "展开备注") }
                                 }
                                 Text(
@@ -302,16 +262,7 @@ fun WatchlistScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = if (noteExpanded) Int.MAX_VALUE else 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .semantics {
-                                            contentDescription = if (noteExpanded) {
-                                                "研究备注：${entry.note}"
-                                            } else {
-                                                "研究备注（已折叠）：${entry.note.take(80)}"
-                                            }
-                                        }
-                                        .focusable()
-                                        .testTag("watchlist_note_${entry.symbol}")
+                                    modifier = Modifier.testTag("watchlist_note_${entry.symbol}")
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -359,7 +310,7 @@ fun WatchlistScreen(
                         singleLine = true,
                         isError = symbolError != null,
                         supportingText = {
-                            symbolError?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                            symbolError?.let { Text(it) }
                         },
                         modifier = Modifier.fillMaxWidth().testTag("watchlist_add_symbol")
                     )
@@ -376,7 +327,7 @@ fun WatchlistScreen(
                         singleLine = true,
                         isError = nameError != null,
                         supportingText = {
-                            nameError?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                            nameError?.let { Text(it) }
                         },
                         modifier = Modifier.fillMaxWidth().testTag("watchlist_add_name")
                     )
@@ -423,7 +374,7 @@ fun WatchlistScreen(
                         Text(
                             it,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag("watchlist_add_error").semantics { liveRegion = LiveRegionMode.Polite }
+                            modifier = Modifier.testTag("watchlist_add_error")
                         )
                     }
                 }
@@ -481,7 +432,7 @@ fun WatchlistScreen(
                     Text(
                         it,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("watchlist_note_error").semantics { liveRegion = LiveRegionMode.Polite }
+                        modifier = Modifier.testTag("watchlist_note_error")
                     )
                 }
             },
@@ -528,7 +479,7 @@ fun WatchlistScreen(
                         Text(
                             it,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag("watchlist_remove_error").semantics { liveRegion = LiveRegionMode.Polite }
+                            modifier = Modifier.testTag("watchlist_remove_error")
                         )
                     }
                 }
@@ -821,7 +772,7 @@ fun SecurityDetailScreen(
                         label = { Text("研究备注（最多 2000 字）") },
                         isError = noteError != null,
                         supportingText = {
-                            noteError?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                            noteError?.let { Text(it) }
                         },
                         modifier = Modifier.fillMaxWidth().testTag("security_detail_note_input")
                     )
@@ -829,7 +780,7 @@ fun SecurityDetailScreen(
                         Text(
                             it,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag("security_detail_note_error").semantics { liveRegion = LiveRegionMode.Polite }
+                            modifier = Modifier.testTag("security_detail_note_error")
                         )
                     }
                 }

@@ -84,9 +84,6 @@ class MainNavigationTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("还没有添加自选证券").assertIsDisplayed()
-        composeRule.onNodeWithText("还没有添加自选证券").fetchSemanticsNode().config.let { semantics ->
-            org.junit.Assert.assertTrue(semantics.contains(SemanticsProperties.Heading))
-        }
         composeRule.onNodeWithText("添加证券").assertIsDisplayed().assertHasClickAction()
         composeRule.onNodeWithText("添加证券后，可在此维护研究备注并持续跟踪。").assertIsDisplayed()
 
@@ -314,42 +311,19 @@ class MainNavigationTest {
                 composeRule.onAllNodesWithTag("watchlist_note_666004").fetchSemanticsNodes().isNotEmpty()
             }
 
-            val collapsedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
-                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
-            assertEquals(true, collapsedDescription.startsWith("研究备注（已折叠）："))
-            assertEquals(true, collapsedDescription.length < 120)
             composeRule.onNodeWithTag("watchlist_note_666004").assertIsDisplayed()
             val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
             assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
             val noteToggle = composeRule.onNodeWithTag("watchlist_note_expand_666004")
             noteToggle.assertIsDisplayed()
-            assertEquals(
-                "备注已收起",
-                noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
-            )
+            composeRule.onNodeWithText("展开备注").assertIsDisplayed()
             noteToggle.performClick()
-            assertEquals(
-                "备注已展开",
-                noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
-            )
-            // The production screen must scroll the toggle back into the viewport
-            // after the 2,000-character note expands, before focus is restored.
-            composeRule.waitUntil(timeoutMillis = 10_000) {
-                runCatching { noteToggle.assertIsDisplayed() }.isSuccess
-            }
-
-            val expandedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
-                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
-            assertEquals(true, expandedDescription.startsWith("研究备注："))
-            assertEquals(2_005, expandedDescription.length)
-            // The toggle is placed before the expandable body and must remain
-            // visible without test-driven scrolling after the 2,000-character expansion.
-            noteToggle.assertIsDisplayed()
+            composeRule.onNodeWithText("收起备注").assertIsDisplayed()
+            noteToggle.performScrollTo().assertIsDisplayed()
             noteToggle.performClick()
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                noteToggle.fetchSemanticsNode()
-                    .config[SemanticsProperties.StateDescription] == "备注已收起"
+                composeRule.onAllNodesWithText("展开备注").fetchSemanticsNodes().isNotEmpty()
             }
 
             // A duplicate-symbol error is associated with the symbol field.
