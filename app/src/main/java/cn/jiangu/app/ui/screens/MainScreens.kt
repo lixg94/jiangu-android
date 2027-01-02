@@ -50,7 +50,7 @@ private fun PageFrame(title: String, subtitle: String, modifier: Modifier = Modi
 }
 
 @Composable
-fun MarketScreen(modifier: Modifier = Modifier) = PageFrame("市场", "A 股研究，从可信数据开始", modifier) {
+fun MarketScreen(modifier: Modifier = Modifier) = PageFrame("行情", "A 股市场，从可信数据开始", modifier) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) {
             Row(
