@@ -283,3 +283,14 @@
 - [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对交易所选择器、未聚焦/聚焦输入框、错误态和弹窗内边界进行真机截图采样；确认实际边界颜色及对比度至少 3:1，且不出现过重描边、焦点/状态表达回归。
 - [ ] 在真机证据审阅通过前，V-06 仅标记为源码整改完成、设备验收待定，不宣称整体验收完成。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — V-06 真机复测发现选择器未使用强边界色（修复待验证）
+
+- [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 对准确 head `94f80da65796a56ce2c137364ec9a0db66abaca7` 的 QA 包完成真机复测；报告见 PR 评论 `8300185146`，报告：https://aka.doubaocdn.com/s/HeUVxdUgKh，证据 ZIP：https://aka.doubaocdn.com/s/4uwy2sS1P1。
+- [x] OutlinedTextField 未聚焦 `#6F8492` / 3.33:1、聚焦 `#183B56` / 9.98:1、错误态 `#B3261E` / 5.59:1，均 PASS；TalkBack 回归 PASS；整体描边未见过重。
+- [ ] **交易所选择器 FAIL：** Material 3 OutlinedButton 实际仍渲染 `#CBD5DC`，相对 `#E8EEF2` 仅 1.27:1。默认、输入框聚焦、菜单展开和错误态均未切换到强边界色。主题 `outline=#6F8492` 的配置本身不足以保证该控件实际采用该色。
+- [x] ChatGPT 已在 `MainScreens.kt` 为交易所选择器显式指定 `BorderStroke(1.dp, MaterialTheme.colorScheme.outline)`，避免依赖 OutlinedButton 默认边框 Token 选择；提交 `a91c2ef470e5e3e1d81122db18f7bca09ce2eda8`。
+- [ ] 修复尚未经过 Android CI、Supabase CI、QA 双 APK 和 MI9 真机复测。必须确认默认/聚焦/菜单展开/错误态边框均达到至少 3:1，且不出现过重描边；相关 TalkBack 回归需通过。
+- [!] Doubao 报告证据边界：本次已审阅 PR 评论中的完整报告文本和逐步记录/截图索引；不声称已逐文件展开复核证据 ZIP 的全部 85 项原始文件。报告记录 QA DB SQL dump diff 0、integrity_check=ok、正式包未触碰，设备辅助功能设置已还原。
+- V-06 保持 OPEN；PR #4 保持 Draft/Open，不合并。
