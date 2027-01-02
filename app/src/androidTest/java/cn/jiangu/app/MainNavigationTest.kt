@@ -45,9 +45,9 @@ class MainNavigationTest {
     @Test
     fun startsOnMarketAndShowsFivePrimaryTabs() {
         composeRule.onNodeWithText("市场概览").assertIsDisplayed()
-        composeRule.onNodeWithText("行情").assertIsSelected()
+        composeRule.onNodeWithTag("nav_行情").assertIsSelected()
         listOf("行情", "选股", "策略", "自选", "我的").forEach { label ->
-            composeRule.onNodeWithText(label).assertIsDisplayed()
+            composeRule.onNodeWithTag("nav_$label").assertIsDisplayed()
         }
     }
 
