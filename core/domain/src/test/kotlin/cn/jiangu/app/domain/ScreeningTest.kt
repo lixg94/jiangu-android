@@ -191,8 +191,8 @@ class ScreeningTest {
             Triple(ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN, ScreeningOutcome.UNKNOWN to ScreeningOutcome.UNKNOWN)
         )
         cases.forEach { (first, second, expected) ->
-            assertEquals(expected.first, evaluate(ScreeningGroupOperator.ALL, first, second))
-            assertEquals(expected.second, evaluate(ScreeningGroupOperator.ANY, first, second))
+            assertEquals("ALL: $first + $second", expected.first, evaluate(ScreeningGroupOperator.ALL, first, second))
+            assertEquals("ANY: $first + $second", expected.second, evaluate(ScreeningGroupOperator.ANY, first, second))
         }
     }
 
