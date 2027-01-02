@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.relocation.rememberBringIntoViewRequester
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -236,13 +239,18 @@ fun WatchlistScreen(
                 entries.forEach { entry ->
                     val noteExpanded = entry.id in expandedNoteIds
                     val noteToggleFocusRequester = remember(entry.id) { FocusRequester() }
+                    val noteToggleBringIntoViewRequester = remember(entry.id) { BringIntoViewRequester() }
                     var noteExpansionInitialized by remember(entry.id) { mutableStateOf(false) }
                     LaunchedEffect(noteExpanded) {
                         if (noteExpansionInitialized) {
+                            // Expanding a long note can push this toggle below the viewport.
+                            // Scroll it into view before requesting focus so TalkBack does not
+                            // lose its linear-navigation position when the layout grows.
+                            noteToggleBringIntoViewRequester.bringIntoView()
+                            noteToggleFocusRequester.requestFocus()
                             accessibilityView.announceForAccessibility(
                                 if (noteExpanded) "研究备注已展开" else "研究备注已收起"
                             )
-                            noteToggleFocusRequester.requestFocus()
                         } else {
                             noteExpansionInitialized = true
                         }
@@ -293,6 +301,7 @@ fun WatchlistScreen(
                                             expandedNoteIds = if (noteExpanded) expandedNoteIds - entry.id else expandedNoteIds + entry.id
                                         },
                                         modifier = Modifier
+                                            .bringIntoViewRequester(noteToggleBringIntoViewRequester)
                                             .focusRequester(noteToggleFocusRequester)
                                             .semantics {
                                                 stateDescription = if (noteExpanded) "备注已展开" else "备注已收起"
