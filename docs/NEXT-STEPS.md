@@ -317,3 +317,16 @@
 - [ ] 以准确 head 生成 qa-signing QA 主 APK 与测试 APK，独立核验 SHA-256。
 - [ ] Doubao 在 Xiaomi MI 9 上以 TalkBack 真实左右滑动复测：状态变化播报是否清晰且不重复；展开后焦点是否仍停留在备注展开/收起控件附近；连续左右滑动不应重置到页面首项。
 - [ ] 若 TalkBack 复测通过，更新本文件及 docs/UI-ACCESSIBILITY-AUDIT.md，保留证据限制与设备边界。
+
+
+## 2027-01-02 — D1/D2 真机复测结果与 D2 展开路径修复
+
+- [x] Doubao 对准确 head `e876d46d8081cacbe324a4f3af4a4720c0932470` 的 QA 主 APK 完成 MI9 / Android 10 / TalkBack 真实触摸探索复测（PR 评论 `8294982819`）。
+- [x] D1 展开/收起状态播报 PASS，各 3 次，正确且无有声重复。
+- [x] D2 收起路径 PASS；长备注摘要/全文焦点、详情动作独立朗读回归 PASS。
+- [ ] D2 展开路径 FAIL，3/3：展开 2,000 字备注后按钮离开视口，TalkBack 焦点丢失并跳回页面首尾。此项是当前唯一 D1/D2 真机阻断。
+- [x] ChatGPT 已直接修复：在备注切换按钮上添加 `BringIntoViewRequester`，状态变化后先滚动按钮进入可视区域，再请求焦点，最后播报状态；instrumentation 增加展开后按钮 `assertIsDisplayed` 等待断言。代码提交：`d2cab566`、`f9b20e4`；测试提交：`ce940255`。
+- [ ] 新 head CI / Supabase CI / instrumentation 验证。
+- [ ] CI 通过后 Muse 对准确 head 生成 qa-signing 双 APK，ChatGPT 独立核验哈希。
+- [ ] Doubao 对准确 head 在 MI9 上重新验证 D1/D2，重点确认展开后焦点回到“收起备注”且左右滑动连续，不跳页首/页尾。
+- PR #4 继续 Draft/Open，不合并。
