@@ -303,20 +303,31 @@ def save_screenshot(name: str) -> None:
 
 
 def main() -> None:
-    # Compose instrumentation stores business-state screenshots in the QA
-    # variant's app-specific external files directory. Pull them before the
-    # debug APK is installed for the host-side process-death check.
+    # Collect Compose screenshots from the QA target app. Resolve the actual
+    # app-specific external-files path on-device instead of assuming a package
+    # path: this also makes flavor/applicationId changes visible in CI logs.
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    qa_visuals = subprocess.run(
-        [ADB, "pull", "/sdcard/Android/data/cn.jiangu.app.qa/files/visual-qa",
-         str(OUTPUT / "business-states")],
+    visual_dir = OUTPUT / "business-states"
+    visual_dir.mkdir(parents=True, exist_ok=True)
+    discovered = subprocess.run(
+        [ADB, "shell", "find", "/sdcard/Android/data", "-type", "f",
+         "-path", "*/visual-qa/*.png"],
         check=False, capture_output=True, text=True, timeout=30,
     )
-    if qa_visuals.returncode == 0:
-        print("Pulled populated watchlist, security detail, note editor, and validation screenshots.")
-    else:
-        print("No optional Compose business-state screenshots were present:",
-              qa_visuals.stderr.strip())
+    print("Compose visual-QA file discovery:", discovered.stdout.strip() or "<none>")
+    if discovered.returncode != 0:
+        print("Compose visual-QA discovery stderr:", discovered.stderr.strip())
+    for remote_path in discovered.stdout.splitlines():
+        remote_path = remote_path.strip()
+        if not remote_path:
+            continue
+        filename = Path(remote_path).name
+        pulled = subprocess.run(
+            [ADB, "pull", remote_path, str(visual_dir / filename)],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        print(f"Pull {remote_path}: rc={pulled.returncode}; "
+              f"stdout={pulled.stdout.strip()}; stderr={pulled.stderr.strip()}")
 
     # connectedAndroidTest may leave the target APK absent on some runner
     # configurations. Reinstall the already-built debug APK without clearing
