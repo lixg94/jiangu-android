@@ -106,6 +106,49 @@ class ScreeningTest {
         assertEquals(ScreeningOutcome.PASS, result.outcome)
     }
 
+    @Test fun rejectsOperatorThatDoesNotMatchFieldType() {
+        val textField = ScreeningFieldDefinition(
+            "security.name", ScreeningValueType.TEXT, "text",
+            setOf(ScreeningOperator.EQ, ScreeningOperator.GT), available = true
+        )
+        val invalid = ScreeningCondition(
+            UUID.randomUUID(), textField.id, ScreeningOperator.GT,
+            listOf(ScreeningValue.Text("银行"))
+        )
+        val errors = ScreeningRuleValidator.validate(
+            definition(ScreeningGroupOperator.ALL, listOf(invalid)),
+            mapOf(textField.id to textField)
+        )
+        assertTrue(errors.any { it.contains("操作符与字段类型不兼容") })
+    }
+
+    @Test fun rejectsDuplicateSetThresholds() {
+        val textField = ScreeningFieldDefinition(
+            "security.board", ScreeningValueType.TEXT, "text",
+            setOf(ScreeningOperator.IN, ScreeningOperator.NOT_IN), available = true
+        )
+        val invalid = ScreeningCondition(
+            UUID.randomUUID(), textField.id, ScreeningOperator.IN,
+            listOf(ScreeningValue.Text("主板"), ScreeningValue.Text("主板"))
+        )
+        val errors = ScreeningRuleValidator.validate(
+            definition(ScreeningGroupOperator.ALL, listOf(invalid)),
+            mapOf(textField.id to textField)
+        )
+        assertTrue(errors.any { it.contains("集合阈值不能重复") })
+    }
+
+    @Test fun observedValueTypeMismatchIsUnknown() {
+        val condition = condition()
+        val wrongType = observation(value = ScreeningValue.Text("not-a-number"))
+        val result = ScreeningEvaluator.evaluate(
+            securityId, definition(ScreeningGroupOperator.ALL, listOf(condition)),
+            catalogue, mapOf(field.id to wrongType)
+        )
+        assertEquals(ScreeningOutcome.UNKNOWN, result.outcome)
+        assertEquals("VALUE_TYPE_MISMATCH", result.conditions.single().reasonCode)
+    }
+
     @Test fun malformedRuleFailsClosedAsUnknown() {
         val condition = condition(values = emptyList())
         val result = ScreeningEvaluator.evaluate(
