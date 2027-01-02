@@ -245,3 +245,28 @@
 - [x] ChatGPT 第二次修复：提交 072d3a91d3bb5a5819ea41a75e590383b156546d 将展开/收起按钮移到备注正文之前，使 2,000 字正文增长不再把按钮推离原位置；状态公告延后 700ms，避免与展开正文 TTS 同时触发。提交 782d1400274bf90c7788088f0130f883c3d0caec 更新 instrumentation，要求展开后按钮无需测试主动滚动即保持可见。
 - [ ] 当前修复仅为代码假设，尚未经过 CI / QA 签名包 / MI9 真机复测；D1 展开与 D2 展开仍为 FAIL，不能提前关闭。
 - PR #4 继续 Draft/Open，不合并。
+
+
+## 2027-01-02 — D1/D2 第二次修复后真机验收收口（head 05c2f3b）
+
+### 构建与制品
+- [x] 前置 Android CI #756 / run `53234169844` 与 Supabase Database CI #352 / run `53234169873` 均 success；QA workflow #757 / run `53235180696` 对准确 head `05c2f3b202e785659f2ba35deea2fe13c7e1d11e` 的 verify / qa-signing 均 success。
+- [x] QA 主 APK artifact `18441070585`，`app-qa.apk` 21,984,685 B，SHA-256 `e903210924ac0abe6626b09be0daa119de5a46874cc433da38d62c8b9159c254`；QA instrumentation APK artifact `18439674354`，`app-qa-androidTest.apk` 1,162,578 B，SHA-256 `7222af7b662c418287e7e82101cf7ef0cd729d9bec220d6aca552735a72d3b84`。ChatGPT 已从 Actions artifact 独立下载、解包、复算，两者与 Muse 交付值一致。
+- [x] 主 APK 14 个 DEX 未发现测试专用 `createNonEmptyWatchlistFixture`；fixture 存在于 instrumentation 包 classes4.dex，测试代码未混入主包。
+
+### Doubao 真机结果（V-05）
+- [x] Doubao 在 Xiaomi MI 9（cepheus）/ Android 10 / API 29 / TalkBack 8.0.0.255370584，使用准确 QA 主包 `cn.jiangu.app.qa`，通过 evdev 单指触摸事件经 InputReader / AccessibilityInputFilter / TouchExplorer 执行真实 TalkBack 触摸探索；未使用 DPAD 或 instrumentation 替代。报告见 PR 评论 `8297936543`。
+- [x] **D1 展开播报 PASS（3/3）**：每次恰好播报「研究备注已展开」1 次；2.5 s / 8.5 s 观察窗口内无 2005 字正文抢占、无重复公告。附带「点按两次即可激活。」为 TalkBack 按钮操作提示，不计状态播报。
+- [x] **D1 收起播报 PASS（3/3）**：每次恰好播报「研究备注已收起」1 次，无重复。
+- [x] **D2 展开焦点 PASS（3/3）**：展开 2000 字备注后，2.5 s / 8.5 s 截图中的 TalkBack 绿色焦点框均精确落在「收起备注」按钮本体，不是备注正文；随后左右滑动从当前位置连续移动，不跳页首/页尾、不丢焦点。
+- [x] **D2 收起焦点 PASS（3/3）**：收起后焦点框回到「展开备注」按钮，后续左右滑动连续。
+- [x] 回归 PASS：折叠摘要 80 字可读、展开全文 2005 字可读；详情按钮独立焦点且描述只出现一次；详情动作不重复朗读；详情页浏览、返回自选页通过。
+- [x] 数据/隔离 PASS（按报告）：QA DB 测前/测后各 69 行 SQL dump diff 0；integrity_check=ok；foreign_key_check 为空；关键表行数不变；logcat 22,541 行无 FATAL EXCEPTION；正式包 `cn.jiangu.app` 未触碰；TalkBack 已关闭、font_scale=1.0 / ui_night_mode=1 未改、脚本已清理、adb 已 unroot。
+
+### 报告与审阅边界
+- Doubao 报告：https://aka.doubaocdn.com/s/1UEqPfCk43（报告文件 SHA-256 `be6c62040ddfc29de205284d911535cceee46cfe0ea97edc75ed790bb61bc7d9`）；证据 ZIP：https://aka.doubaocdn.com/s/Q8erAxyBfl（报告给出的 SHA-256 `7dd77ec4cc350714227f416172c7150b012b1d44b449170026dbd1bd6d800efd`，244 项）；摘要：https://aka.doubaocdn.com/s/0NIyMttI4m。
+- [x] ChatGPT 已通过 Firecrawl 完整读取报告 Markdown，审阅测试方法、逐次 TTS 时间/原文、2.5 s/8.5 s 焦点框截图索引、展开/收起滑动顺序、DB 校验及环境恢复记录；报告内部证据索引相互一致。
+- [!] 证据 ZIP 原始 244 项未能在当前读取通道逐文件展开；因此本结论是对完整报告文本和其中逐步记录/证据索引的独立审阅，不声称独立逐文件复核 ZIP 原始截图、日志或数据库文件。未录屏；报告说明以 TTS 原文、逐步 logcat 与截图为证。
+- [x] D1 展开与 D2 展开两项同时 PASS，按本轮明确验收标准关闭 D1/D2 阻断。
+- [ ] 其他未覆盖项仍保留：自选空状态、非自选详情入口、深色模式；V-06 输入控件描边对比度 1.27:1 的后续评估仍是独立改进项。D1/D2 收口不代表全产品无障碍覆盖完成。
+- PR #4 继续 Draft/Open，不合并。
