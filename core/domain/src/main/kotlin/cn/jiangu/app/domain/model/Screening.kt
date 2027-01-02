@@ -89,6 +89,23 @@ object ScreeningRuleValidator {
             if (condition.operator !in field.allowedOperators) {
                 errors += "$prefix：字段不支持该操作符"
             }
+            val typeCompatible = when (field.valueType) {
+                ScreeningValueType.NUMBER -> condition.operator in setOf(
+                    ScreeningOperator.EQ, ScreeningOperator.NE, ScreeningOperator.GT,
+                    ScreeningOperator.GTE, ScreeningOperator.LT, ScreeningOperator.LTE,
+                    ScreeningOperator.BETWEEN
+                )
+                ScreeningValueType.TEXT -> condition.operator in setOf(
+                    ScreeningOperator.EQ, ScreeningOperator.NE,
+                    ScreeningOperator.IN, ScreeningOperator.NOT_IN
+                )
+                ScreeningValueType.BOOLEAN -> condition.operator in setOf(
+                    ScreeningOperator.IS_TRUE, ScreeningOperator.IS_FALSE
+                )
+            }
+            if (!typeCompatible) {
+                errors += "$prefix：操作符与字段类型不兼容"
+            }
             val validCount = when (condition.operator) {
                 ScreeningOperator.BETWEEN -> condition.values.size == 2
                 ScreeningOperator.IS_TRUE, ScreeningOperator.IS_FALSE -> condition.values.isEmpty()
@@ -110,9 +127,12 @@ object ScreeningRuleValidator {
                     errors += "$prefix：区间下限不能大于上限"
                 }
             }
-            if (condition.operator in setOf(ScreeningOperator.IN, ScreeningOperator.NOT_IN) &&
-                condition.values.isEmpty()
-            ) errors += "$prefix：集合阈值不能为空"
+            if (condition.operator in setOf(ScreeningOperator.IN, ScreeningOperator.NOT_IN)) {
+                if (condition.values.isEmpty()) errors += "$prefix：集合阈值不能为空"
+                if (condition.values.distinct().size != condition.values.size) {
+                    errors += "$prefix：集合阈值不能重复"
+                }
+            }
         }
         return errors
     }
@@ -179,6 +199,9 @@ object ScreeningEvaluator {
         if (observed.unit != field.canonicalUnit) {
             return unknown("UNIT_MISMATCH", "数据单位与字段定义不一致")
         }
+        if (valueType(observed.value) != field.valueType) {
+            return unknown("VALUE_TYPE_MISMATCH", "观察值类型与字段定义不一致")
+        }
         val passed = compare(condition.operator, observed.value, condition.values)
             ?: return unknown("TYPE_MISMATCH", "观察值类型与规则不匹配")
         return ScreeningConditionResult(
@@ -187,6 +210,12 @@ object ScreeningEvaluator {
             observed, null,
             if (passed) "满足条件" else "不满足条件"
         )
+    }
+
+    private fun valueType(value: ScreeningValue): ScreeningValueType = when (value) {
+        is ScreeningValue.Number -> ScreeningValueType.NUMBER
+        is ScreeningValue.Text -> ScreeningValueType.TEXT
+        is ScreeningValue.BooleanValue -> ScreeningValueType.BOOLEAN
     }
 
     private fun compare(
