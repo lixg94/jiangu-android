@@ -352,3 +352,15 @@
 - [ ] 等待当前最新 head CI 与 instrumentation 全绿；随后 QA 签名出准确 head 双 APK 并独立核验哈希。
 - [ ] Doubao 在 MI9 用真实 TalkBack 左右滑动复测：D1 展开/收起播报均各一次；D2 展开后焦点停留在“收起备注”按钮、按钮可见；D2 收起后焦点回“展开备注”；连续左右滑动不跳首尾。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — D1/D2 真机门禁最终收口（head 05c2f3b）
+
+- [x] Android CI #756 / run `53234169844` success；Supabase Database CI #352 / run `53234169873` success。
+- [x] Muse 对准确 head `05c2f3b202e785659f2ba35deea2fe13c7e1d11e` 触发受保护 QA workflow #757 / run `53235180696`；verify / qa-signing 均 success。
+- [x] ChatGPT 独立下载解包并核验 QA 双 APK：主包 artifact `18441070585` SHA-256 `e903210924ac0abe6626b09be0daa119de5a46874cc433da38d62c8b9159c254`；测试包 artifact `18439674354` SHA-256 `7222af7b662c418287e7e82101cf7ef0cd729d9bec220d6aca552735a72d3b84`。大小、哈希与 Muse 报告一致；测试 fixture 未混入主包。
+- [x] Doubao 使用准确 QA 主包在 Xiaomi MI 9 / Android 10 / API 29 / TalkBack 8.0.0.255370584 完成 V-05 真实触摸探索复测（PR 评论 `8297936543`）：D1 展开/收起播报均 PASS 3/3；D2 展开焦点落在「收起备注」按钮 PASS 3/3；D2 收起焦点回「展开备注」PASS 3/3；展开/收起后左右滑动连续，不跳页首尾；备注摘要/全文、详情按钮及详情返回回归 PASS。
+- [x] 按 Doubao 报告，QA DB 测前/测后 SQL dump diff 0、integrity_check=ok、foreign_key_check 为空；正式包未触碰；TalkBack/设备设置恢复，adb unroot。
+- [x] ChatGPT 已独立读取并审阅 Doubao 完整 Markdown 报告，包含逐次 TTS 原文/时间、焦点框截图索引、滑动焦点顺序、DB 校验和环境恢复记录。报告链接：https://aka.doubaocdn.com/s/1UEqPfCk43；证据 ZIP：https://aka.doubaocdn.com/s/Q8erAxyBfl（SHA-256 `7dd77ec4cc350714227f416172c7150b012b1d44b449170026dbd1bd6d800efd`）。ZIP 未能逐文件展开，未声称独立检查其中每个原始文件；本轮未录屏。
+- [x] **D1/D2 真机阻断关闭。** 后续仅保留非本轮阻断项：自选空状态、非自选详情入口、深色模式未覆盖/未实现；V-06 描边对比度后续评估独立跟踪。
+- PR #4 继续 Draft/Open，不合并；本次无源码改动，只有验收文档更新。
