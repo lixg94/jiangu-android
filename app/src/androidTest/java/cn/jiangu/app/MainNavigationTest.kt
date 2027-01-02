@@ -13,7 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -45,7 +46,7 @@ import org.junit.runner.RunWith
 class MainNavigationTest {
 
     private fun captureVisualState(name: String) {
-        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val bitmap = composeRule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
         val directory = requireNotNull(composeRule.activity.getExternalFilesDir("visual-qa"))
         directory.mkdirs()
         File(directory, "$name.png").outputStream().use { output ->
