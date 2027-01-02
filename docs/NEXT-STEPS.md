@@ -239,5 +239,8 @@
 - [x] 新增 `docs/SCREENING-MVP.md`，明确第一版选股规则的字段/类型/操作符约束、ALL/ANY 组合语义、PASS/FAIL/UNKNOWN 三态结果、可解释性、版本化与数据源启用门槛。
 - [x] 明确选股 Run 在真实行情/财务数据源、字段定义、单位、时间戳、质量与覆盖率通过验收前保持禁用；不使用假数据或硬编码结果。
 - [x] 将下一阶段执行顺序调整为先实现纯 Kotlin domain model、验证和确定性 evaluator，再实现规则编辑 UI；真实数据源接入独立验收。
-- [ ] 待实现 domain 模型、三态求值及单元测试。
+- [x] 已实现纯 Kotlin 选股规则模型、字段类型/操作符校验、阈值数量与 BETWEEN 区间校验、ALL/ANY 三态求值及缺失/过期/无效/单位不匹配处理；未引入 Android、Compose、数据库或网络依赖。
+- [x] 追加类型不兼容操作符、IN/NOT_IN 重复集合项、观察值类型不匹配的拒绝/UNKNOWN 测试；当前模型测试已纳入 Android CI。
+- [x] Android CI #804（run `53309205416`）与 Supabase Database CI #396（run `53309205380`）均 success；对应 PR head `6ee15c9ed22ec3432040bcf8fb41b4480769851c`。
+- [ ] 下一步审查并补齐 evaluator 真值表覆盖、结果元数据/确定性合同；之后才进入本地规则持久化与编辑 UI。
 - PR #4 保持 Draft/Open，不合并。
