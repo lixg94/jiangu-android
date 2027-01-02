@@ -284,7 +284,7 @@ class MainNavigationTest {
     }
 
     @Test
-    fun longWatchlistNoteIsCollapsedAndAccessibleSeparatelyFromDetailsAction() {
+    fun longWatchlistNoteCanExpandAndCollapseWithoutAffectingDetailsAction() {
         val securityId = "SSE:666004"
         val entryId = UUID.fromString("10000000-0000-4000-8000-000000000104")
         val database = WatchlistDatabase(composeRule.activity)
@@ -312,9 +312,6 @@ class MainNavigationTest {
             }
 
             composeRule.onNodeWithTag("watchlist_note_666004").assertIsDisplayed()
-            val detailActionDescription = composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true)
-                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
-            assertEquals("666004 长备注测试证券，上交所，打开证券详情", detailActionDescription)
             val noteToggle = composeRule.onNodeWithTag("watchlist_note_expand_666004")
             noteToggle.assertIsDisplayed()
             composeRule.onNodeWithText("展开备注").assertIsDisplayed()

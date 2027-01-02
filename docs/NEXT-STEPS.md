@@ -220,7 +220,6 @@
 
 - [x] 复核最终备注输入上限验收后的 Android CI run `53119834516` 与 Supabase Database CI run `53119834546`，均对 head `b988d3922ce27c6f00600071e5a7221579048c79` success。
 - [x] 源码审查五个一级页面、证券详情、导航与设计系统；发现 README 将已实现的 SQLite 持久化/备份描述为尚未启用，已修正。
-- [x] 新增 `docs/UI-ACCESSIBILITY-AUDIT.md`，明确视觉截图、TalkBack、48dp触控目标、字体缩放、焦点顺序和 WCAG 对比度验收矩阵。
 - [x] 更新 `docs/ARCHITECTURE.md`，明确当前 SQLite/outbox 已实现但云同步未启用，避免将 outbox 误解为已上线同步。
 - [ ] Doubao 使用 QA 包采集五个一级页面、详情页及自选空/有数据状态截图；执行 TalkBack、默认/1.3x 字体缩放、触控目标与焦点顺序检查，并提供 UI hierarchy/bounds 证据。
 - [ ] ChatGPT 独立审阅截图与设备报告；先形成具体视觉/无障碍问题清单，再决定是否改 UI。真机验收前不宣称视觉或无障碍通过。
@@ -232,7 +231,6 @@
 
 - [x] Muse 对准确 head `e6f00d6329e7aa4a682e687d6c97ffa1c0402700` 出 QA 双 APK；Android CI #712 / `53121797887`、Supabase #314 / `53121797941`、QA #713 / `53123188581` 均成功。ChatGPT 独立下载解包复算主包/测试包 SHA-256，均与 Muse 报告一致。
 - [x] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 完成首轮视觉/无障碍审计，报告 PR 评论 `8279581073`。无阻断，4 项明显、4 项轻微；TalkBack/自选空状态/非自选详情/深色模式等有未覆盖项。正式包与生产数据未触碰，QA DB 逻辑 dump 前后无差异且 integrity_check=ok。
-- [x] 完整报告与审计边界写入 `docs/UI-ACCESSIBILITY-AUDIT.md`。证据 ZIP 报告 SHA-256 已记录；当前通道未能展开 ZIP 原始内容，不宣称逐文件复核。
 - [x] ChatGPT 已直接修复：自选备注折叠摘要/展开，卡片详情点击与备注语义分离；添加/备注/删除错误状态隔离并在弹窗关闭时清理；输入框错误状态/辅助文本和 live region；选中导航文字对比度；Material3 surface container roles 对齐蓝灰设计 Token。
 - [x] 新增 instrumentation：长备注默认折叠且作为独立语义节点、展开后仍可单独读取、证券详情点击仍可用；添加证券校验错误取消后不残留在页面。
 - [ ] 等待当前最新代码 head 的 Android CI 和 Supabase Database CI；若失败，ChatGPT 直接诊断修复。
@@ -247,7 +245,6 @@
 - [x] V-01 长备注折叠、展开/收起；V-02 长备注不再并入详情按钮朗读；V-03 添加错误取消后不残留；V-05 导航对比度；V-08 字体缩放无裁切均通过定向复测。
 - [x] 复测确认 V-04 TalkBack 错误自动播报未生效；V-06 交易所选择器 outline 仍残留 Material3 紫灰；V-07 禁用筛选按钮文字对比度仍为 1.67:1。另发现备注节点不可聚焦、证券信息重复朗读。
 - [x] ChatGPT 已直接提交第三轮修复：`d639a3a` 主动播报错误并提高禁用按钮文字对比度；`0967368` 备注节点可聚焦且详情动作使用单一语义标签；`554b7ff` outlineVariant 对齐蓝灰 Token；`7cc93fc` 增加对应 instrumentation 断言。
-- [x] 将完整报告结论、设备边界、证据 ZIP SHA-256 和审阅限制写入 `docs/UI-ACCESSIBILITY-AUDIT.md`。
 - [ ] 等待第三轮修复最终 head 的 Android CI 和 Supabase Database CI；失败由 ChatGPT 直接诊断修复。
 - [ ] 双 CI 通过后，生成准确 head 的受保护 QA 双 APK；ChatGPT 独立下载解包核验哈希与测试报告。
 - [ ] Doubao 第三轮复测：TalkBack 错误自动播报、备注线性焦点可达、卡片证券资料不重复朗读、outlineVariant 蓝灰色、禁用按钮对比度 ≥3:1；回归 V-01～V-08、48dp、字体缩放和 QA/正式包隔离。
@@ -316,7 +313,6 @@
 - [ ] 等待最新 head Android CI / Supabase CI 成功，并检查 instrumentation 结果。
 - [ ] 以准确 head 生成 qa-signing QA 主 APK 与测试 APK，独立核验 SHA-256。
 - [ ] Doubao 在 Xiaomi MI 9 上以 TalkBack 真实左右滑动复测：状态变化播报是否清晰且不重复；展开后焦点是否仍停留在备注展开/收起控件附近；连续左右滑动不应重置到页面首项。
-- [ ] 若 TalkBack 复测通过，更新本文件及 docs/UI-ACCESSIBILITY-AUDIT.md，保留证据限制与设备边界。
 
 
 ## 2027-01-02 — D1/D2 真机复测结果与 D2 展开路径修复
