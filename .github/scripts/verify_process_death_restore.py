@@ -318,19 +318,37 @@ def main() -> None:
     # Start the launcher activity and prove the initial screen is responsive.
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     root = wait_for_ui(lambda tree: has_text(tree, "市场概览"), "Market screen")
-    before_pid = pid()
-    if before_pid is None:
-        raise AssertionError("App process is not running after launch")
+    if not is_selected(root, "行情"):
+        raise AssertionError("Market screen loaded but 行情 is not selected")
+    save_screenshot("screen-market.png")
 
-    # Compose exposes NavigationBarItem semantics on a clickable parent in
-    # some UIAutomator hierarchies. Resolve fresh accessibility bounds and
-    # retry only while the expected destination state is not observable.
+    # Capture every primary destination from the same emulator session. These
+    # are visual-review evidence, not pixel-perfect golden-image assertions.
+    for label, filename in (
+        ("选股", "screen-screening.png"),
+        ("策略", "screen-strategy.png"),
+        ("自选", "screen-watchlist.png"),
+        ("我的", "screen-settings.png"),
+    ):
+        root = tap_navigation_until_state(
+            label,
+            lambda tree, selected=label: is_selected(tree, selected),
+            f"{label} primary destination selected for screenshot",
+        )
+        time.sleep(1)
+        save_screenshot(filename)
+
+    # Return to the known empty Watchlist state before the process-death test.
     root = tap_navigation_until_state(
         "自选",
         lambda tree: has_text(tree, "还没有添加自选证券") and is_selected(tree, "自选"),
         "Watchlist screen with 自选 selected before process death",
     )
+    time.sleep(1)
     save_screenshot("process-death-before.png")
+    before_pid = pid()
+    if before_pid is None:
+        raise AssertionError("App process is not running after launch")
 
     # Home backgrounds the task and allows Android to save Activity state.
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
