@@ -323,3 +323,17 @@
 - [ ] QA 数据约束：只用隔离 QA 包；不得清空或重置已有 QA 数据。优先用独立 instrumentation fixture 创建/清理空列表测试前置条件；测试前后 SQL dump diff、integrity_check、foreign_key_check 必须报告；正式包不触碰。
 - [!] 当前仅完成源码与测试断言，不代表 CI、QA 制品或真机无障碍通过。V-07 保持 OPEN。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — V-07 自动化与 QA 制品门禁通过，真机验收待执行
+
+- [x] 准确代码 head `6d5589f54fbf25915f5476b56d725347a141ef26` 的 Android CI #766 / run `53269543636` 成功，instrumentation 已在 API 35 模拟器执行。
+- [x] 同一 head 的 Supabase Database CI #359 / run `53269543618` 成功。
+- [x] QA workflow #767 / run `53271384380` 对准确 head 出包，verify 与受保护 qa-signing 均成功。
+- [x] CI instrumentation artifact #18455105746 与 QA workflow instrumentation artifact #18455461248：均为 113 tests、0 failures、0 errors、0 skipped；空状态 heading/说明/按钮语义断言随 `selectedTabSurvivesActivityRecreation` 执行通过。
+- [x] QA 主 APK artifact #18454934307，21,984,685 B，SHA-256 `e3af28a70271d2742795ccd06f8d9f29a6776d766e7633bc11bf1eeda38b5d06`；QA instrumentation APK artifact #18455017805，1,162,814 B，SHA-256 `318deca6a0e20420e78d925ff42586f5eeff58dd2b945e35917072d2a1b921a5`。ChatGPT 独立下载并复算哈希通过。
+- [x] 测试 fixture 隔离：主 APK 14 个 DEX 未发现 `createNonEmptyWatchlistFixture`；fixture 仅存在于 instrumentation APK 的 `classes4.dex`。
+- [ ] Doubao 使用准确 head QA 包在 Xiaomi MI 9 / Android 10 / API 29 执行真实 TalkBack 触摸探索、Heading 导航、添加证券取消/保存、空态到有数据的焦点恢复、默认及 1.3x 字体布局、48dp 触控目标、DB 完整性和环境恢复检查；任务见 PR 评论 `8302845948`。
+- [ ] ChatGPT 独立审阅真机报告与原始证据后再决定 V-07 是否关闭。
+- **状态：自动化/QA 制品门禁 PASS；真机无障碍验收 OPEN。** 不将 CI 语义断言等同于 TalkBack 真机体验通过。
+- PR #4 继续 Draft/Open，不合并。
