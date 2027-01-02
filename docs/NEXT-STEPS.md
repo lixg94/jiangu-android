@@ -20,7 +20,7 @@
 - [x] Validate account-scoped conflict read/resolve APIs and five conflict repository instrumentation tests; Android CI #196 passed on `fecb9a0`.
 - [x] Validate the explicit conflict-review Compose screen and confirmation-flow instrumentation test. Android CI #203 passed all 27 instrumentation tests (0 failures, 0 errors, 0 skipped), including conflict review, navigation, database, and process-restoration checks.
 - [x] Add app-layer Supabase wire DTO mapping and serialization contract tests (9 cases); Android CI #219 passed `:app:testDebugUnitTest`, lint/build/release assembly, and emulator instrumentation.
-- [ ] Capture and inspect actual device screenshots across primary screens; process-restoration screenshots alone do not constitute visual acceptance.
+- [x] Capture and inspect actual API 35 emulator screenshots across all five primary screens; Android CI #784 passed and the post-fix status/navigation system-bar icon contrast was visually confirmed from artifact `18463875445`.
 
 ## P1 — shared foundations
 - [x] Extract :core:domain as a pure Kotlin module.
@@ -51,7 +51,7 @@
 
 ## P3 — product verticals
 - [x] Implement the local-first Watchlist MVP core in WATCHLIST-MVP.md: add/remove securities, notes, SQLite durability, tombstones and undo. Local CRUD passed focused QA-device regression; cloud sync, export/import expansion and recovery remain separate gates.
-- [ ] Capture screenshot-based visual QA for empty, populated, validation-error and note-edit states;  Pending-sync/conflict visuals remain blocked on authenticated sync UI.
+- [ ] Capture screenshot-based visual QA for populated watchlist, security detail, validation-error and note-edit states; Pending-sync/conflict visuals remain blocked on authenticated sync UI.
 - [x] Add the initial securities-detail navigation shell from watchlist rows; CI #677 passed. Full security information and research-note integration remain pending.
 - [ ] Add screening rule builder with explanation.
 - [ ] Add strategy DSL and deterministic backtest engine.
@@ -220,6 +220,6 @@
 - [x] 从 instrumentation artifact `18463410805` 取回并检查五个真实 API 35 模拟器截图：行情、选股、策略、自选、我的；进程恢复前后截图也成功生成。
 - [x] 首轮审查确认五个主入口标题、底部选中态、页面层级和缺失数据提示清晰；没有发现虚构行情。选股/策略仍明确处于建设中，页面留白较多但与当前未实现功能的产品状态一致，不以装饰性内容填充。
 - [x] 发现浅色背景下状态栏/导航栏系统图标为白色、对比度不足；已在 `MainActivity` 设置浅色系统栏图标（WindowCompat），修复提交 `2d331fc8ce1b01074e9cfe4efdca6c48e91a91c3`。
-- [ ] 等待 Android CI #783 对系统栏修复重新构建并生成新截图，复核状态栏/导航栏图标对比度；通过后完成首轮五主页面视觉验收。
-- [ ] 当前截图仅覆盖空自选状态和默认页面；自选有数据、证券详情、输入校验错误、备注编辑弹窗等状态仍需单独视觉检查。
+- [x] Android CI #784（run `53291481530`，head `2c2598a4186ce2e63f6ae8bcff5aa872de67edd9`）与 Supabase Database CI #376（run `53291481536`）均 success；重新取回 artifact `18463875445` 并逐图复核，状态栏与导航栏系统图标已呈深色，首轮五主页面视觉验收完成。
+- [ ] 当前截图仅覆盖空自选状态和默认页面；自选有数据、证券详情、输入校验错误、备注编辑弹窗等状态仍需单独视觉检查。该任务作为下一轮重点，优先复用现有 SQLite instrumentation fixture，避免额外测试数据污染。
 - PR #4 继续 Draft/Open，不合并。
