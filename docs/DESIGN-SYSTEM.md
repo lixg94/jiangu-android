@@ -43,12 +43,11 @@ Components must remain data-neutral: they render values and states supplied by f
 Five stable primary destinations: 行情 / 选股 / 策略 / 自选 / 我的.
 Individual security analysis is a contextual destination opened from lists/search, not a sixth primary tab.
 
-## Accessibility
-- Minimum touch target 48dp.
-- Support font scaling.
-- Contrast must meet WCAG AA for normal text where practical.
+## Usability baseline
+- Keep interactive controls comfortably tappable.
+- Support system font scaling without clipping key content.
+- Use readable text/background combinations.
 - Never communicate quote quality or movement by color alone.
-- Provide content descriptions for icon-only controls and accessible state labels.
 
 ## Screen rules
 - Market: overview, breadth, sectors, source freshness.
