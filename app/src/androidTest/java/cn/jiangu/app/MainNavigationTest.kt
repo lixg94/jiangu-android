@@ -45,10 +45,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainNavigationTest {
 
-    private fun captureVisualState(name: String) {
+    private fun captureVisualState(name: String, rootIndex: Int = 0) {
+        // Dialogs are rendered in a separate Compose window/root. Capture that
+        // root explicitly for modal states instead of the underlying activity.
         // MediaStore survives the instrumentation uninstall that clears
         // app-specific external files, so CI can pull the screenshots after.
-        val bitmap = composeRule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
+        composeRule.waitForIdle()
+        val bitmap = composeRule.onAllNodes(isRoot()).get(rootIndex).captureToImage().asAndroidBitmap()
         val resolver = composeRule.activity.contentResolver
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         resolver.delete(
@@ -179,7 +182,8 @@ class MainNavigationTest {
             composeRule.onNodeWithText("持久化备注甲").assertIsDisplayed()
             captureVisualState("security-detail")
             composeRule.onNodeWithTag("security_detail_edit_note").performClick()
-            captureVisualState("note-edit-dialog")
+            composeRule.onNodeWithTag("security_detail_note_input").assertIsDisplayed()
+            captureVisualState("note-edit-dialog", rootIndex = 1)
             composeRule.onNodeWithTag("security_detail_note_input").performTextClearance()
             composeRule.onNodeWithTag("security_detail_note_input").performTextInput("详情页直接编辑后的备注")
             composeRule.onNodeWithTag("security_detail_note_save").performClick()
@@ -365,7 +369,8 @@ class MainNavigationTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
-            captureVisualState("watchlist-validation-error")
+            composeRule.onNodeWithTag("watchlist_add_error").assertIsDisplayed()
+            captureVisualState("watchlist-validation-error", rootIndex = 1)
             composeRule.onNodeWithText("取消").performClick()
 
             // The details action remains separately clickable; expanding the
