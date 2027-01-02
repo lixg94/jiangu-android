@@ -89,12 +89,13 @@ object ScreeningRuleValidator {
             if (condition.operator !in field.allowedOperators) {
                 errors += "$prefix：字段不支持该操作符"
             }
-            val expectedCount = when (condition.operator) {
-                ScreeningOperator.BETWEEN -> 2
-                ScreeningOperator.IS_TRUE, ScreeningOperator.IS_FALSE -> 0
-                else -> 1
+            val validCount = when (condition.operator) {
+                ScreeningOperator.BETWEEN -> condition.values.size == 2
+                ScreeningOperator.IS_TRUE, ScreeningOperator.IS_FALSE -> condition.values.isEmpty()
+                ScreeningOperator.IN, ScreeningOperator.NOT_IN -> condition.values.isNotEmpty()
+                else -> condition.values.size == 1
             }
-            if (condition.values.size != expectedCount) {
+            if (!validCount) {
                 errors += "$prefix：阈值数量不正确"
                 return@forEachIndexed
             }
@@ -192,40 +193,42 @@ object ScreeningEvaluator {
         operator: ScreeningOperator,
         observed: ScreeningValue,
         thresholds: List<ScreeningValue>
-    ): Boolean? = when (observed) {
-        is ScreeningValue.Number -> {
-            val first = (thresholds.firstOrNull() as? ScreeningValue.Number)?.value ?: return null
-            val comparison = observed.value.compareTo(first)
-            when (operator) {
-                ScreeningOperator.EQ -> comparison == 0
-                ScreeningOperator.NE -> comparison != 0
-                ScreeningOperator.GT -> comparison > 0
-                ScreeningOperator.GTE -> comparison >= 0
-                ScreeningOperator.LT -> comparison < 0
-                ScreeningOperator.LTE -> comparison <= 0
-                ScreeningOperator.BETWEEN -> {
-                    val upper = (thresholds.getOrNull(1) as? ScreeningValue.Number)?.value ?: return null
-                    observed.value >= first && observed.value <= upper
+    ): Boolean? {
+        return when (observed) {
+            is ScreeningValue.Number -> {
+                val first = (thresholds.firstOrNull() as? ScreeningValue.Number)?.value ?: return null
+                val comparison = observed.value.compareTo(first)
+                when (operator) {
+                    ScreeningOperator.EQ -> comparison == 0
+                    ScreeningOperator.NE -> comparison != 0
+                    ScreeningOperator.GT -> comparison > 0
+                    ScreeningOperator.GTE -> comparison >= 0
+                    ScreeningOperator.LT -> comparison < 0
+                    ScreeningOperator.LTE -> comparison <= 0
+                    ScreeningOperator.BETWEEN -> {
+                        val upper = (thresholds.getOrNull(1) as? ScreeningValue.Number)?.value ?: return null
+                        observed.value >= first && observed.value <= upper
+                    }
+                    else -> return null
                 }
+            }
+            is ScreeningValue.Text -> {
+                val first = (thresholds.firstOrNull() as? ScreeningValue.Text)?.value
+                when (operator) {
+                    ScreeningOperator.EQ -> first?.let { observed.value == it } ?: return null
+                    ScreeningOperator.NE -> first?.let { observed.value != it } ?: return null
+                    ScreeningOperator.IN -> thresholds.filterIsInstance<ScreeningValue.Text>().any { it.value == observed.value }
+                    ScreeningOperator.NOT_IN -> thresholds.filterIsInstance<ScreeningValue.Text>().none { it.value == observed.value }
+                    else -> return null
+                }
+            }
+            is ScreeningValue.BooleanValue -> when (operator) {
+                ScreeningOperator.IS_TRUE -> observed.value
+                ScreeningOperator.IS_FALSE -> !observed.value
+                ScreeningOperator.EQ -> (thresholds.firstOrNull() as? ScreeningValue.BooleanValue)?.value?.let { observed.value == it } ?: return null
+                ScreeningOperator.NE -> (thresholds.firstOrNull() as? ScreeningValue.BooleanValue)?.value?.let { observed.value != it } ?: return null
                 else -> return null
             }
-        }
-        is ScreeningValue.Text -> {
-            val first = (thresholds.firstOrNull() as? ScreeningValue.Text)?.value ?: return null
-            when (operator) {
-                ScreeningOperator.EQ -> observed.value == first
-                ScreeningOperator.NE -> observed.value != first
-                ScreeningOperator.IN -> thresholds.filterIsInstance<ScreeningValue.Text>().any { it.value == observed.value }
-                ScreeningOperator.NOT_IN -> thresholds.filterIsInstance<ScreeningValue.Text>().none { it.value == observed.value }
-                else -> return null
-            }
-        }
-        is ScreeningValue.BooleanValue -> when (operator) {
-            ScreeningOperator.IS_TRUE -> observed.value
-            ScreeningOperator.IS_FALSE -> !observed.value
-            ScreeningOperator.EQ -> (thresholds.firstOrNull() as? ScreeningValue.BooleanValue)?.value?.let { observed.value == it } ?: return null
-            ScreeningOperator.NE -> (thresholds.firstOrNull() as? ScreeningValue.BooleanValue)?.value?.let { observed.value != it } ?: return null
-            else -> return null
         }
     }
 }
