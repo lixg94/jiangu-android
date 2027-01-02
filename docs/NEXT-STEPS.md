@@ -242,5 +242,7 @@
 - [x] 已实现纯 Kotlin 选股规则模型、字段类型/操作符校验、阈值数量与 BETWEEN 区间校验、ALL/ANY 三态求值及缺失/过期/无效/单位不匹配处理；未引入 Android、Compose、数据库或网络依赖。
 - [x] 追加类型不兼容操作符、IN/NOT_IN 重复集合项、观察值类型不匹配的拒绝/UNKNOWN 测试；当前模型测试已纳入 Android CI。
 - [x] Android CI #804（run `53309205416`）与 Supabase Database CI #396（run `53309205380`）均 success；对应 PR head `6ee15c9ed22ec3432040bcf8fb41b4480769851c`。
-- [ ] 下一步审查并补齐 evaluator 真值表覆盖、结果元数据/确定性合同；之后才进入本地规则持久化与编辑 UI。
+- [x] 补齐 ALL/ANY 两条件九种 PASS/FAIL/UNKNOWN 组合真值表，并增加相同规则与数据快照重复求值结果一致性测试。
+- [x] Android CI #808（run `53313129094`，PR head `294cc8f25c2a00277552124b58b6a281eea96259`）success；Supabase Database CI #400（run `53313129075`）success。此前 #807 因新增真值表测试断言失败，已定位并修正测试期望，最终 #808 全绿。
+- [ ] 下一步补齐结果元数据/确定性合同和规则序列化/反序列化测试；之后才进入本地规则持久化与编辑 UI。
 - PR #4 保持 Draft/Open，不合并。
