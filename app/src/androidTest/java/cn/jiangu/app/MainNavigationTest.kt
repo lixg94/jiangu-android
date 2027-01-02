@@ -319,6 +319,11 @@ class MainNavigationTest {
                 "备注已展开",
                 noteToggle.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
             )
+            // The production screen must scroll the toggle back into the viewport
+            // after the 2,000-character note expands, before focus is restored.
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                runCatching { noteToggle.assertIsDisplayed() }.isSuccess
+            }
 
             val expandedDescription = composeRule.onNodeWithTag("watchlist_note_666004")
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
