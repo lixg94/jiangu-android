@@ -399,3 +399,17 @@
 - [!] 证据边界：证据 ZIP 106 项（SHA-256 `5ebe512f5d83235d497af0b553984a5bf63c473961e843794efc70766bf22e9a`）无法在当前通道展开；未逐文件独立检查原始截图/日志/DB 文件。未录屏；TalkBack 本轮一次完整回归，未重复 V-05 的三连测试。完整报告与报告内的逐像素采样、TTS 时间记录和数据检查已审阅。
 - [x] V-06 阻断关闭。后续未覆盖：自选空状态、非自选详情入口、深色模式，仍需单独排期。
 - PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — V-07 自选空状态无障碍审计启动
+
+- [x] ChatGPT 审阅 `WatchlistScreen` 状态分支：loading / loadError / empty / populated 分离；空态文案为「还没有添加自选证券」及说明，页面顶部有「添加证券」按钮。
+- [x] 发现空状态标题缺少 heading 语义；已为共享 `EmptyState` 标题增加 Compose `heading()`，保留标题和说明的独立语义节点。
+- [x] instrumentation 扩展：检查空状态标题 Heading 语义、说明可见、添加按钮具备点击动作；Activity recreation 后空状态原断言保留。
+- [ ] Muse 对最新 head 执行 Android CI（instrumentation 全量）与 Supabase Database CI；完整报告失败和重跑。
+- [ ] Muse 对准确 head 执行受保护 qa-signing 出包；ChatGPT 独立验包 SHA-256、测试 fixture 隔离。
+- [ ] Doubao 在 Xiaomi MI 9 / Android 10 / API 29 用准确 QA APK 做 TalkBack 真机验证：标题导航、朗读顺序、添加证券 CTA、空态→有数据状态焦点恢复、取消/保存返回。
+- [ ] 视觉与缩放检查：默认、1.3x（必要时 1.5x）字体；48dp 触控目标；无裁切/重叠/导航遮挡；截图与 UI bounds 证据。
+- [ ] 保持 QA 数据：不得清空既有 QA 数据或触碰正式包；独立 instrumentation fixture 隔离空态前置条件，记录 DB dump diff / integrity / foreign keys。
+- [ ] ChatGPT 审阅 CI、QA 制品和 Doubao 原始报告后再决定是否关闭 V-07。
+- PR #4 保持 Draft/Open，不合并。
