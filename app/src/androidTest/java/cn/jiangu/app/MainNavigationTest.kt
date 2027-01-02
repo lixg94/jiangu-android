@@ -336,9 +336,8 @@ class MainNavigationTest {
             composeRule.onNodeWithText("该证券已在自选列表中").assertIsDisplayed()
             composeRule.onNodeWithText("取消").performClick()
 
-            // The details action remains a separate, independently clickable
-            // semantics node; the note and its expand control are not merged
-            // into the card's navigation action.
+            // The details action remains separately clickable; expanding the
+            // note does not affect navigation to the details page.
             composeRule.onNodeWithTag("watchlist_entry_666004", useUnmergedTree = true).performClick()
             composeRule.onNodeWithText("证券基本资料").assertIsDisplayed()
             composeRule.onNodeWithText("长备注测试证券").assertIsDisplayed()
