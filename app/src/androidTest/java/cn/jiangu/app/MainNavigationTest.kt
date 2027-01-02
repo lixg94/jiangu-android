@@ -269,6 +269,14 @@ class MainNavigationTest {
                 cleanup.close()
                 activity.refreshWatchlistEntries()
             }
+            // Let the async refresh finish before the rule destroys the
+            // activity; disposing the composition while the IO reload
+            // resumes corrupts the slot table (seen in CI #744/#750).
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("666003  交互测试证券", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isEmpty()
+            }
+            composeRule.waitForIdle()
         }
     }
 
