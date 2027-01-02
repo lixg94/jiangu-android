@@ -303,34 +303,45 @@ def save_screenshot(name: str) -> None:
 
 
 def main() -> None:
-    # Compose instrumentation runs against the QA flavor, whose application id
-    # is distinct from the debug APK used by the process-restoration check below.
-    # Pull from the known app-specific external-files directory directly: broad
-    # find scans under Android/data can be restricted on newer emulator images.
+    # Instrumentation writes visual-QA captures to the shared MediaStore
+    # Pictures/visual-qa collection (not the app-specific external-files dir).
+    # Pull that public media path after connectedAndroidTest has completed.
     OUTPUT.mkdir(parents=True, exist_ok=True)
     visual_dir = OUTPUT / "business-states"
     visual_dir.mkdir(parents=True, exist_ok=True)
-    qa_visual_dir = "/sdcard/Pictures/visual-qa"
+    media_dir = "/sdcard/Pictures/visual-qa"
     listing = subprocess.run(
-        [ADB, "shell", "ls", "-la", qa_visual_dir],
+        [ADB, "shell", "ls", "-la", media_dir],
         check=False, capture_output=True, text=True, timeout=30,
     )
-    print(f"QA visual-QA directory listing ({qa_visual_dir}): "
+    print(f"MediaStore visual-QA directory listing ({media_dir}): "
           f"rc={listing.returncode}; stdout={listing.stdout.strip()}; "
           f"stderr={listing.stderr.strip()}")
-    if listing.returncode == 0:
-        pulled = subprocess.run(
-            [ADB, "pull", f"{qa_visual_dir}/.", str(visual_dir)],
-            check=False, capture_output=True, text=True, timeout=60,
-        )
-        print(f"Pull QA visual-QA directory: rc={pulled.returncode}; "
-              f"stdout={pulled.stdout.strip()}; stderr={pulled.stderr.strip()}")
-        if pulled.returncode != 0:
-            raise AssertionError("QA visual-QA directory exists but adb pull failed")
-    else:
+    if listing.returncode != 0:
         raise AssertionError(
-            "QA visual-QA directory is missing or inaccessible; "
+            "MediaStore visual-QA directory is missing; "
             "Compose screenshot generation cannot be verified"
+        )
+    pulled = subprocess.run(
+        [ADB, "pull", f"{media_dir}/.", str(visual_dir)],
+        check=False, capture_output=True, text=True, timeout=60,
+    )
+    print(f"Pull MediaStore visual-QA directory: rc={pulled.returncode}; "
+          f"stdout={pulled.stdout.strip()}; stderr={pulled.stderr.strip()}")
+    if pulled.returncode != 0:
+        raise AssertionError("MediaStore visual-QA directory exists but adb pull failed")
+    expected_visuals = {
+        "watchlist-populated.png",
+        "security-detail.png",
+        "note-edit-dialog.png",
+        "watchlist-validation-error.png",
+    }
+    collected_visuals = {p.name for p in visual_dir.glob("*.png")}
+    missing_visuals = sorted(expected_visuals - collected_visuals)
+    print(f"Collected business-state screenshots: {sorted(collected_visuals)}")
+    if missing_visuals:
+        raise AssertionError(
+            "Missing business-state screenshots: " + ", ".join(missing_visuals)
         )
 
     # connectedAndroidTest may leave the target APK absent on some runner
