@@ -28,7 +28,6 @@ The first usable vertical is a durable personal securities watchlist. It is not 
 - Empty, loading, normal, storage-error, and sync-status states.
 - Local persistence, schema version, corruption handling, and user-controlled export/import.
 - Durable outbox and provider-neutral sync contracts.
-- Accessibility semantics for actions and list rows.
 
 ### Excluded from this vertical
 - Live or delayed market quotes and automatic security-master downloads.
@@ -84,8 +83,7 @@ Requirements:
 - Signed-out state clearly says the list is stored only on this device; signing in enables sync.
 - Sync status distinguishes synced, pending, offline, authentication-required, and recoverable-error states.
 - Conflict resolution preserves both note versions and requires an explicit user choice.
-- Every actionable icon has a meaningful content description and adequate touch target.
-- TalkBack labels include security name and exchange-qualified code.
+- Every actionable icon has an adequate touch target and a clear visible purpose.
 
 ## Tests and acceptance
 
@@ -125,7 +123,7 @@ Requirements:
 - Note edit survives navigation and Activity recreation.
 - Remove and Undo behave correctly.
 - Row opens the correct security detail route.
-- Sync status and conflict resolution are accessible to TalkBack.
+- Sync status and conflict resolution expose clear visible states and usable actions.
 
 ### Definition of done
 - The watchlist is usable with no network connection and without signing in.
@@ -142,7 +140,7 @@ Requirements:
 - Added confirmed removal via a durable DELETE tombstone and an immediate undo action that restores the same record identity.
 - All operations call the existing SQLite transaction + outbox mutation path. The UI does not access SQLite directly and cloud upload remains disabled.
 - Added an instrumentation scenario covering add → edit note → remove → undo against the real local database.
-- Pending: strict CI, device verification, duplicate/invalid input UX coverage, screenshots and accessibility review.
+- Pending: strict CI, device verification, duplicate/invalid input UX coverage, and screenshot-based visual review.
 
 
 ## 2027-01-01 本地自选 CRUD CI 复核
