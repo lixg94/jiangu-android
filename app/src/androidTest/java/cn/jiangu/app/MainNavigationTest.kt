@@ -4,7 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
-import java.io.File
+import android.content.ContentValues
+import android.provider.MediaStore
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Assert.assertEquals
@@ -45,10 +46,23 @@ import org.junit.runner.RunWith
 class MainNavigationTest {
 
     private fun captureVisualState(name: String) {
+        // MediaStore survives the instrumentation uninstall that clears
+        // app-specific external files, so CI can pull the screenshots after.
         val bitmap = composeRule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
-        val directory = requireNotNull(composeRule.activity.getExternalFilesDir("visual-qa"))
-        directory.mkdirs()
-        File(directory, "$name.png").outputStream().use { output ->
+        val resolver = composeRule.activity.contentResolver
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        resolver.delete(
+            collection,
+            "${MediaStore.Images.Media.DISPLAY_NAME} = ? AND ${MediaStore.Images.Media.RELATIVE_PATH} = ?",
+            arrayOf("$name.png", "Pictures/visual-qa/"),
+        )
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/visual-qa")
+        }
+        val uri = requireNotNull(resolver.insert(collection, values))
+        requireNotNull(resolver.openOutputStream(uri)).use { output ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
         }
     }

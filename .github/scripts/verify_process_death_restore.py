@@ -310,7 +310,7 @@ def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     visual_dir = OUTPUT / "business-states"
     visual_dir.mkdir(parents=True, exist_ok=True)
-    qa_visual_dir = "/sdcard/Android/data/cn.jiangu.app.qa/files/visual-qa"
+    qa_visual_dir = "/sdcard/Pictures/visual-qa"
     listing = subprocess.run(
         [ADB, "shell", "ls", "-la", qa_visual_dir],
         check=False, capture_output=True, text=True, timeout=30,
