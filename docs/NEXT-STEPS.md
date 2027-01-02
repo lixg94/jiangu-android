@@ -53,7 +53,8 @@
 - [x] Implement the local-first Watchlist MVP core in WATCHLIST-MVP.md: add/remove securities, notes, SQLite durability, tombstones and undo. Local CRUD passed focused QA-device regression; cloud sync, export/import expansion and recovery remain separate gates.
 - [x] Complete screenshot-based visual QA for populated watchlist, security detail, validation-error and note-edit states; Pending-sync/conflict visuals remain blocked on authenticated sync UI.
 - [x] Add the initial securities-detail navigation shell from watchlist rows; CI #677 passed. Full security information and research-note integration remain pending.
-- [ ] Add screening rule builder with explanation.
+- [ ] Implement the provider-neutral screening domain model, typed validation and deterministic PASS/FAIL/UNKNOWN evaluator per SCREENING-MVP.md; add exhaustive unit tests.
+- [ ] Build the screening rule editor against real domain objects; keep Run disabled until a verified data source and snapshot are available.
 - [ ] Add strategy DSL and deterministic backtest engine.
 - [ ] Add market overview with explicit source/freshness/quality state; no fabricated quotes.
 
@@ -231,4 +232,12 @@
 - [x] 同一 head 的 Supabase Database CI #390（run `53307280638`）success。
 - [x] 第二轮指定四种业务状态视觉验收完成；首轮五主页面视觉验收也已完成。
 - [ ] Pending-sync/冲突界面视觉验收等待真实认证与同步 UI，不构造虚假同步状态。
+- PR #4 保持 Draft/Open，不合并。
+
+
+## 2027-01-02 — 选股 MVP 规则模型基线
+- [x] 新增 `docs/SCREENING-MVP.md`，明确第一版选股规则的字段/类型/操作符约束、ALL/ANY 组合语义、PASS/FAIL/UNKNOWN 三态结果、可解释性、版本化与数据源启用门槛。
+- [x] 明确选股 Run 在真实行情/财务数据源、字段定义、单位、时间戳、质量与覆盖率通过验收前保持禁用；不使用假数据或硬编码结果。
+- [x] 将下一阶段执行顺序调整为先实现纯 Kotlin domain model、验证和确定性 evaluator，再实现规则编辑 UI；真实数据源接入独立验收。
+- [ ] 待实现 domain 模型、三态求值及单元测试。
 - PR #4 保持 Draft/Open，不合并。
